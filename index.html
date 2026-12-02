@@ -1,0 +1,1173 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="分镜草图本">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}[hidden]{display:none!important}</style>
+</head>
+<body>
+<title>分镜草图本</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap">
+<style>
+/* Layout: grey desk around a white sheet of paper. Tools on the left, the material shelf on the right, the frame strip along the bottom. On narrow screens they stack. */
+:root{
+  --desk:#E4E7EB; --panel:#F5F6F8; --raise:#FFFFFF; --ink:#1C1F24; --muted:#646B75; --line:#D0D5DC;
+  --accent:#C93A2A; --accent-soft:#F7E1DD; --paper:#FFFFFF; --paper-ink:#1C1F24; --paper-muted:#6B717A;
+  --scrim:rgba(18,20,24,.45); --shadow:0 1px 2px rgba(20,24,30,.10),0 8px 24px rgba(20,24,30,.12);
+  --hand:"ZCOOL KuaiLe","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  --ui:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --desk:#14171B; --panel:#1D2127; --raise:#262B32; --ink:#E7E9EC; --muted:#9AA1AB; --line:#333941;
+  --accent:#EE6A55; --accent-soft:#3A2522; --scrim:rgba(0,0,0,.6); --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.45); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --desk:#14171B; --panel:#1D2127; --raise:#262B32; --ink:#E7E9EC; --muted:#9AA1AB; --line:#333941;
+  --accent:#EE6A55; --accent-soft:#3A2522; --scrim:rgba(0,0,0,.6); --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.45); color-scheme:dark}
+
+html{height:100%;box-sizing:border-box}
+*,*::before,*::after{box-sizing:border-box}
+body{height:100%;margin:0;background:var(--desk);color:var(--ink);font-family:var(--ui);font-size:14px;overflow:hidden;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+#app{height:100%;display:grid;gap:10px;
+  grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr) auto;
+  grid-template-areas:"head head head" "tools stage lib" "pages pages pages";
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:10px}
+
+/* header */
+header{grid-area:head;display:flex;align-items:center;gap:8px;min-width:0}
+.brand{font-family:var(--hand);font-size:24px;letter-spacing:.04em;white-space:nowrap;margin-right:6px}
+.seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:2px}
+.seg button{padding:6px 10px;border-radius:8px;font-size:13px;color:var(--muted);white-space:nowrap}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--desk)}
+.grow{flex:1}
+.hbtn{display:flex;align-items:center;gap:6px;padding:7px 10px;border-radius:10px;background:var(--panel);border:1px solid var(--line);white-space:nowrap}
+.hbtn:disabled{opacity:.35;cursor:default}
+.hbtn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+
+/* tools */
+#tools{grid-area:tools;display:flex;flex-direction:column;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px 6px;overflow-y:auto;overflow-x:hidden}
+.tool{display:flex;flex-direction:column;align-items:center;gap:3px;width:58px;padding:7px 0 6px;border-radius:10px;font-size:11px;color:var(--muted);flex:none}
+.tool[aria-pressed="true"]{background:var(--ink);color:var(--panel)}
+.sep{height:1px;background:var(--line);margin:4px 6px;flex:none}
+.swatches{display:grid;grid-template-columns:repeat(2,22px);gap:8px;justify-content:center;padding:4px 0;flex:none}
+.sw{width:22px;height:22px;border-radius:50%;border:2px solid var(--panel);box-shadow:0 0 0 1px var(--line)}
+.sw[aria-pressed="true"]{box-shadow:0 0 0 2px var(--accent)}
+.widths{display:flex;flex-direction:column;align-items:center;gap:2px;flex:none}
+.wd{width:46px;height:26px;border-radius:8px;display:grid;place-items:center}
+.wd i{display:block;width:24px;border-radius:9px;background:var(--ink)}
+.wd[aria-pressed="true"]{background:var(--accent-soft)}
+.toggle{font-size:11px;color:var(--muted);text-align:center;padding:6px 2px;border-radius:10px;line-height:1.3;width:58px;flex:none}
+.toggle[aria-pressed="true"]{color:var(--accent);background:var(--accent-soft)}
+
+/* stage */
+#stage{grid-area:stage;display:flex;flex-direction:column;gap:8px;min-width:0;min-height:0}
+#wrap{flex:1;min-height:0;position:relative}
+#board{position:absolute;inset:0;margin:auto;background:var(--paper);border-radius:3px;box-shadow:var(--shadow);touch-action:none;display:block}
+#below{min-height:42px;display:flex;align-items:center;justify-content:center;min-width:0}
+#noteRow{display:flex;align-items:center;gap:8px;width:100%;max-width:720px}
+#noteRow label{font-family:var(--hand);font-size:16px;color:var(--muted);white-space:nowrap}
+#note{flex:1;min-width:0;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--raise);color:var(--ink);padding:0 12px;font:inherit;-webkit-user-select:text;user-select:text}
+#ctxbar{display:flex;gap:4px;background:var(--ink);color:var(--desk);border-radius:12px;padding:4px;overflow-x:auto;max-width:100%;scrollbar-width:none}
+#ctxbar button{padding:7px 11px;border-radius:9px;white-space:nowrap;font-size:13px}
+#ctxbar button:hover{background:rgba(127,127,127,.25)}
+#ctxbar button.danger{color:#FF8A78}
+#ctxbar .on{background:rgba(127,127,127,.3)}
+
+/* library */
+#lib{grid-area:lib;width:284px;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:14px;min-height:0;overflow:hidden}
+.libhead{display:flex;align-items:center;gap:6px;padding:8px 8px 6px}
+.tabs{display:flex;gap:2px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}
+.tabs button{padding:6px 9px;border-radius:8px;font-size:13px;color:var(--muted);white-space:nowrap}
+.tabs button[aria-pressed="true"]{background:var(--ink);color:var(--panel)}
+#libToggle{display:none;padding:6px 8px;border-radius:8px;font-size:12px;color:var(--muted)}
+#grid{flex:1;min-height:0;overflow-y:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:4px 8px 10px;align-content:start}
+.tile{position:relative;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:4px 2px 5px;display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0}
+.tile:active{transform:scale(.96)}
+.tile canvas{width:64px;height:64px;display:block}
+.tile span{font-size:11px;color:var(--paper-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.tile .x{position:absolute;top:2px;right:2px;width:22px;height:22px;border-radius:50%;font-size:12px;line-height:22px;color:var(--paper-muted);background:var(--paper)}
+.tile .x.armed{background:var(--accent);color:#fff;width:auto;padding:0 7px;border-radius:11px}
+.empty{grid-column:1/-1;color:var(--muted);font-size:13px;line-height:1.6;padding:10px 6px}
+.empty b{color:var(--ink);font-weight:600}
+
+/* pages */
+#pages{grid-area:pages;display:flex;gap:10px;align-items:stretch;min-width:0}
+.pgacts{display:grid;grid-template-columns:auto auto;gap:4px;flex:none}
+.pgacts button{padding:5px 9px;border-radius:8px;background:var(--panel);border:1px solid var(--line);font-size:12px;white-space:nowrap}
+.pgacts button.armed{background:var(--accent);border-color:var(--accent);color:#fff}
+#strip{display:flex;gap:8px;overflow-x:auto;min-width:0;flex:1;padding:2px 2px 4px;scroll-snap-type:x proximity}
+.pg{position:relative;flex:none;height:72px;display:grid;place-items:center;border-radius:6px;scroll-snap-align:start}
+.pg canvas{display:block;background:var(--paper);border-radius:3px;box-shadow:0 0 0 1px var(--line)}
+.pg[aria-current="true"] canvas{box-shadow:0 0 0 2.5px var(--accent)}
+.pg b{position:absolute;left:4px;bottom:3px;font-family:var(--hand);font-weight:400;font-size:13px;color:var(--paper-ink);background:var(--paper);border-radius:4px;padding:0 4px;font-variant-numeric:tabular-nums}
+
+/* modal */
+.modal{position:fixed;inset:0;background:var(--scrim);display:grid;place-items:center;z-index:50;
+  padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.card{background:var(--panel);color:var(--ink);border-radius:16px;box-shadow:var(--shadow);padding:16px;width:min(440px,100%);display:flex;flex-direction:column;gap:12px;max-height:100%}
+.card h2{margin:0;font-family:var(--hand);font-weight:400;font-size:22px}
+.card textarea{width:100%;min-height:84px;resize:vertical;border-radius:10px;border:1px solid var(--line);background:var(--raise);color:var(--ink);padding:10px;font:16px/1.5 var(--ui);-webkit-user-select:text;user-select:text}
+.row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.row button{padding:9px 16px;border-radius:10px;background:var(--raise);border:1px solid var(--line)}
+.row button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.card.wide{width:min(920px,100%)}
+.shot{overflow:auto;min-height:0;border-radius:10px;background:var(--desk);padding:8px;display:grid;place-items:center}
+.shot img{max-width:100%;height:auto;display:block;border-radius:4px;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto;box-shadow:var(--shadow)}
+.hint{color:var(--muted);font-size:13px;line-height:1.5;margin:0}
+.choice{display:grid;gap:8px}
+.choice button{text-align:left;padding:12px 14px;border-radius:12px;background:var(--raise);border:1px solid var(--line)}
+.choice button small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--desk);padding:9px 16px;border-radius:12px;z-index:60;font-size:13px;max-width:calc(100% - 32px);text-align:center}
+
+/* narrow: stack everything */
+@media (max-width: 899px){
+  #app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto auto;
+    grid-template-areas:"head" "tools" "stage" "lib" "pages";gap:8px;padding-block:8px}
+  #tools{flex-direction:row;align-items:center;overflow-x:auto;overflow-y:hidden;padding:4px 6px;scrollbar-width:none}
+  .tool{width:50px;padding:5px 0 4px}
+  .sep{width:1px;height:36px;margin:0 4px}
+  .swatches{grid-template-columns:repeat(4,22px);padding:0 4px}
+  .widths{flex-direction:row}
+  .wd{width:34px}
+  .toggle{width:auto;white-space:nowrap;padding:6px 8px}
+  #lib{width:auto;height:200px}
+  #lib.collapsed{height:auto}
+  #lib.collapsed #grid{display:none}
+  #libToggle{display:block}
+  #grid{grid-template-columns:repeat(auto-fill,minmax(74px,1fr))}
+  .tile canvas{width:54px;height:54px}
+  .pg{height:56px}
+  .brand{font-size:20px}
+}
+@media (max-width: 520px){
+  .brand{display:none}
+  .hbtn span{display:none}
+  .pgacts{grid-template-columns:auto}
+  .pgacts button:nth-child(n+3){display:none}
+}
+@media (max-height: 560px) and (max-width: 899px){ #lib{height:150px} }
+@media (prefers-reduced-motion: reduce){ .tile:active{transform:none} }
+</style>
+
+<div id="app">
+  <header>
+    <div class="brand">分镜草图本</div>
+    <div class="seg" id="ratioSeg" role="group" aria-label="画幅">
+      <button data-r="16:9">横 16:9</button><button data-r="9:16">竖 9:16</button><button data-r="4:3">4:3</button>
+    </div>
+    <div class="grow"></div>
+    <button class="hbtn" id="undoBtn" title="撤销 (⌘Z)"><svg class="i" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg><span>撤销</span></button>
+    <button class="hbtn" id="redoBtn" title="重做 (⇧⌘Z)"><svg class="i" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/></svg><span>重做</span></button>
+    <button class="hbtn primary" id="exportBtn"><svg class="i" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M7 8l5-5 5 5"/><path d="M5 21h14"/></svg><span>导出</span></button>
+  </header>
+
+  <nav id="tools" aria-label="工具">
+    <button class="tool" data-tool="select" title="选择/移动 (V)"><svg class="i" viewBox="0 0 24 24"><path d="M5 3l13 8-6 1.5L9 19z"/></svg>选择</button>
+    <button class="tool" data-tool="pen" title="画笔 (P)"><svg class="i" viewBox="0 0 24 24"><path d="M4 20l4-1L19 8l-3-3L5 16z"/><path d="M14 7l3 3"/></svg>画笔</button>
+    <button class="tool" data-tool="eraser" title="橡皮 (E)"><svg class="i" viewBox="0 0 24 24"><path d="M9 20h11"/><path d="M5 15l9-9 5 5-9 9H8z"/><path d="M9.5 10.5l5 5"/></svg>橡皮</button>
+    <button class="tool" data-tool="arrow" title="箭头 (A)"><svg class="i" viewBox="0 0 24 24"><path d="M4 20L19 5"/><path d="M10 5h9v9"/></svg>箭头</button>
+    <button class="tool" data-tool="text" title="文字 (T)"><svg class="i" viewBox="0 0 24 24"><path d="M5 7V4h14v3"/><path d="M12 4v16"/><path d="M9 20h6"/></svg>文字</button>
+    <div class="sep"></div>
+    <div class="swatches" id="swatches"></div>
+    <div class="sep"></div>
+    <div class="widths" id="widths"></div>
+    <div class="sep"></div>
+    <button class="toggle" id="pencilBtn" title="开启后：Apple Pencil 画画，手指只用来选择和移动">只用笔画</button>
+  </nav>
+
+  <section id="stage">
+    <div id="wrap"><canvas id="board" aria-label="画纸"></canvas></div>
+    <div id="below">
+      <div id="noteRow"><label for="note">本格备注</label><input id="note" type="text" placeholder="台词、动作、秒数……导出分镜表时会印在画下面" autocomplete="off"></div>
+      <div id="ctxbar" hidden></div>
+    </div>
+  </section>
+
+  <aside id="lib" aria-label="素材">
+    <div class="libhead"><div class="tabs" id="tabs"></div><button id="libToggle">收起</button></div>
+    <div id="grid"></div>
+  </aside>
+
+  <footer id="pages">
+    <div class="pgacts">
+      <button id="addPage">＋ 新格</button><button id="dupPage">复制本格</button>
+      <button id="clearPage">清空本格</button><button id="delPage">删除本格</button>
+    </div>
+    <div id="strip"></div>
+  </footer>
+</div>
+
+<div class="modal" id="dlg" hidden>
+  <div class="card" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
+    <h2 id="dlgTitle">输入文字</h2>
+    <textarea id="dlgText"></textarea>
+    <div class="row"><button id="dlgCancel">取消</button><button class="primary" id="dlgOk">确定</button></div>
+  </div>
+</div>
+
+<div class="modal" id="expChoose" hidden>
+  <div class="card" role="dialog" aria-modal="true">
+    <h2>导出</h2>
+    <div class="choice">
+      <button id="expOne">导出本格<small>当前这一格，一张图</small></button>
+      <button id="expAll">导出整套分镜表<small>所有格排成一张，带镜号和备注</small></button>
+    </div>
+    <div class="row"><button id="expCancel">取消</button></div>
+  </div>
+</div>
+
+<div class="modal" id="expShow" hidden>
+  <div class="card wide" role="dialog" aria-modal="true">
+    <h2 id="expTitle">导出图片</h2>
+    <p class="hint">在 iPhone / iPad 上：长按下面的图片，选「存储到"照片"」。电脑上：右键图片另存为。</p>
+    <div class="shot"><img id="expImg" alt="导出的分镜图"></div>
+    <div class="row"><button id="expCopy">复制图片</button><button class="primary" id="expClose">完成</button></div>
+  </div>
+</div>
+
+<div id="toast" hidden></div>
+
+<script>
+(() => {
+'use strict';
+const HAND = '"ZCOOL KuaiLe","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif';
+const RATIOS = {'16:9':[1600,900],'9:16':[900,1600],'4:3':[1600,1200]};
+const COLORS = [['#1C1F24','黑'],['#C93A2A','红'],['#2D5BD0','蓝'],['#8A9099','灰']];
+const WIDTHS = [[3,'细'],[5,'中'],[9,'粗']];
+const SEL = '#C93A2A';
+let W = 1600, H = 900;
+const $ = s => document.querySelector(s);
+const uid = () => Math.random().toString(36).slice(2, 10);
+const clone = o => JSON.parse(JSON.stringify(o));
+const PI = Math.PI, TAU = Math.PI * 2;
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+
+/* ---------- text helpers ---------- */
+const mctx = document.createElement('canvas').getContext('2d');
+function textW(str, size) { mctx.font = `${size}px ${HAND}`; return mctx.measureText(str).width; }
+const linesOf = t => String(t == null ? '' : t).split('\n');
+function blockSize(t, size) { const ls = linesOf(t); return [Math.max(size * 0.6, ...ls.map(l => textW(l, size))), ls.length * size * 1.22]; }
+const fontAsked = new Set();
+function ensureFont(str) {
+  if (!str || fontAsked.has(str) || !document.fonts || !document.fonts.load) return;
+  fontAsked.add(str);
+  document.fonts.load('40px "ZCOOL KuaiLe"', str).then(() => { requestRender(); refreshThumbsSoon(); }).catch(() => {});
+}
+function T(ctx, it, str, x, y, size, align) {
+  if (str == null || str === '') return;
+  ensureFont(str);
+  ctx.save(); ctx.translate(x, y);
+  const f = (it && it.flip ? 1 : 0) ^ (ctx.__pflip ? 1 : 0);
+  if (f) ctx.scale(-1, 1);
+  ctx.font = `${size}px ${HAND}`; ctx.textAlign = align || 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = ctx.__ink || '#000';
+  const ls = linesOf(str), lh = size * 1.22, y0 = -(ls.length - 1) * lh / 2;
+  ls.forEach((l, i) => ctx.fillText(l, 0, y0 + i * lh));
+  ctx.restore();
+}
+
+/* ---------- drawing helpers (local units) ---------- */
+function FW(ctx) { ctx.fillStyle = '#fff'; ctx.fill(); ctx.fillStyle = ctx.__ink; }
+function FI(ctx) { ctx.fillStyle = ctx.__ink; ctx.fill(); }
+function P(ctx, pts, close, fill) {
+  ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+  if (close) ctx.closePath();
+  if (fill === 'w') FW(ctx); else if (fill === 'i') FI(ctx);
+  ctx.stroke();
+}
+function O(ctx, x, y, r, fill) { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); if (fill === 'w') FW(ctx); else if (fill === 'i') FI(ctx); ctx.stroke(); }
+function R(ctx, x0, y0, x1, y1, fill) { P(ctx, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], true, fill); }
+function head(ctx, x, y, a, s) { s = s || 14; P(ctx, [[x + Math.cos(a + 2.6) * s, y + Math.sin(a + 2.6) * s], [x, y], [x + Math.cos(a - 2.6) * s, y + Math.sin(a - 2.6) * s]]); }
+function dash(ctx, on) { const w = ctx.lineWidth; ctx.setLineDash(on ? [w * 2.4, w * 2.2] : []); }
+function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function mini(ctx, s, fn) { ctx.save(); ctx.scale(s, s); ctx.lineWidth /= s; fn(); ctx.restore(); }
+function starPath(ctx, n, Ro, Ri) {
+  ctx.beginPath();
+  for (let i = 0; i < n * 2; i++) {
+    const a = i / (n * 2) * TAU - PI / 2, r = (i % 2 ? Ri : Ro) * (1 + 0.1 * Math.sin(i * 2.3));
+    const x = Math.cos(a) * r, y = Math.sin(a) * r; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+  }
+  ctx.closePath();
+}
+
+/* ---------- stick figures ---------- */
+const STAND = { h: [0, -80], n: [0, -60], hip: [0, 12], la: [[-16, -28], [-24, 6]], ra: [[16, -28], [24, 6]], ll: [[-8, 56], [-12, 100]], rl: [[8, 56], [12, 100]] };
+const POSE = {
+  stand: STAND,
+  walk: { h: [4, -80], n: [3, -60], hip: [0, 12], la: [[-12, -30], [-26, -4]], ra: [[16, -30], [30, -8]], ll: [[14, 54], [24, 98]], rl: [[-6, 56], [-22, 98]] },
+  run: { h: [18, -74], n: [13, -55], hip: [0, 10], la: [[-10, -30], [-30, -16]], ra: [[32, -36], [46, -56]], ll: [[30, 34], [22, 70]], rl: [[-4, 54], [-36, 86]] },
+  sit: { h: [0, -50], n: [0, -31], hip: [0, 40], la: [[6, 4], [30, 30]], ra: [[-2, 6], [22, 34]], ll: [[40, 40], [42, 100]], rl: [[34, 44], [34, 100]] },
+  point: Object.assign({}, STAND, { ra: [[30, -58], [66, -60]] }),
+  cheer: Object.assign({}, STAND, { la: [[-28, -78], [-36, -108]], ra: [[28, -78], [36, -108]] }),
+  wave: Object.assign({}, STAND, { ra: [[28, -66], [34, -98]], front(ctx) { ctx.beginPath(); ctx.arc(34, -98, 16, -1.2, 0.2); ctx.stroke(); ctx.beginPath(); ctx.arc(34, -98, 26, -1.1, 0.1); ctx.stroke(); } }),
+  shock: { h: [-4, -80], n: [-2, -60], hip: [2, 12], la: [[-30, -64], [-30, -92]], ra: [[28, -64], [26, -92]], ll: [[-10, 56], [-16, 100]], rl: [[10, 56], [14, 100]],
+    front(ctx) { P(ctx, [[-4, -110], [-4, -122]]); P(ctx, [[-22, -106], [-30, -116]]); P(ctx, [[14, -106], [22, -116]]); } },
+  hover: { h: [0, -80], n: [0, -60], hip: [0, 12], la: [[-16, -28], [-26, 4]], ra: [[18, -30], [30, -44]], ll: [[-6, 56], [-12, 100]], rl: [[28, 34], [30, 70]] },
+  pulled: { h: [-42, -58], n: [-26, -44], hip: [18, 22], la: [[8, -54], [44, -58]], ra: [[6, -40], [42, -30]], ll: [[36, 58], [46, 100]], rl: [[44, 50], [72, 84]], face: -1 },
+  jump: { h: [0, -92], n: [0, -72], hip: [0, -2], la: [[-24, -90], [-40, -114]], ra: [[24, -90], [40, -114]], ll: [[-20, 30], [-10, 62]], rl: [[20, 30], [10, 62]],
+    front(ctx) { P(ctx, [[-22, 80], [-22, 96]]); P(ctx, [[0, 84], [0, 102]]); P(ctx, [[22, 80], [22, 96]]); } },
+  crouch: { h: [6, -22], n: [4, -3], hip: [-8, 52], la: [[16, 20], [34, 40]], ra: [[10, 24], [28, 48]], ll: [[28, 40], [22, 100]], rl: [[20, 46], [10, 100]] },
+  lie: { h: [-84, 82], n: [-64, 84], hip: [10, 86], la: [[-40, 70], [-14, 64]], ra: [[-40, 96], [-14, 100]], ll: [[52, 84], [96, 90]], rl: [[52, 92], [94, 100]], feet: false, dress: false },
+  chibi: { r: 36, h: [0, -52], n: [0, -16], hip: [0, 46], la: [[-14, 4], [-28, 24]], ra: [[14, 4], [28, 24]], ll: [[-8, 72], [-12, 100]], rl: [[8, 72], [12, 100]],
+    faceDraw(ctx, x, y) { O(ctx, x - 12, y + 2, 2.5, 'i'); O(ctx, x + 12, y + 2, 2.5, 'i'); ctx.beginPath(); ctx.arc(x, y + 10, 8, 0.3, PI - 0.3); ctx.stroke(); } },
+  windgirl: Object.assign({}, STAND, {
+    la: [[-14, -28], [-20, 6]], ra: [[14, -28], [20, 6]],
+    back(ctx) {
+      for (let i = 0; i < 5; i++) {
+        const sx = -12 + i * 2, sy = -94 + i * 7, ex = -78 - i * 5 + (i % 2) * 10, ey = -106 + i * 12;
+        ctx.beginPath(); ctx.moveTo(sx, sy); ctx.bezierCurveTo(sx - 22, sy - 12, ex + 26, ey + 10, ex, ey); ctx.stroke();
+      }
+    },
+    dressFn(ctx) {
+      ctx.beginPath(); ctx.moveTo(4, -56); ctx.lineTo(20, 28); ctx.quadraticCurveTo(-6, 22, -26, 30);
+      ctx.quadraticCurveTo(-46, 34, -62, 22); ctx.quadraticCurveTo(-40, 8, -30, -6); ctx.quadraticCurveTo(-18, -34, -4, -56); ctx.closePath();
+      FW(ctx); ctx.stroke();
+      P(ctx, [[-66, 14], [-84, 10]]); P(ctx, [[-60, 30], [-80, 32]]);
+    }
+  })
+};
+function stdDress(ctx, p) {
+  const vx = p.hip[0] - p.n[0], vy = p.hip[1] - p.n[1], L = Math.hypot(vx, vy) || 1, ux = vx / L, uy = vy / L, qx = -uy, qy = ux;
+  const t = [p.n[0] + ux * 8, p.n[1] + uy * 8], c = [p.hip[0] + ux * 16, p.hip[1] + uy * 16];
+  P(ctx, [[t[0] + qx * 5, t[1] + qy * 5], [c[0] + qx * 25, c[1] + qy * 25], [c[0] - qx * 25, c[1] - qy * 25], [t[0] - qx * 5, t[1] - qy * 5]], true, 'w');
+}
+function figure(ctx, it, p) {
+  const o = it.opts || {}, r = p.r || 19, hx = p.h[0], hy = p.h[1], face = p.face || 1;
+  const dress = o.dress && p.dress !== false;
+  if (p.back) p.back(ctx, it);
+  [p.ll, p.rl].forEach(l => {
+    P(ctx, [p.hip, l[0], l[1]]);
+    if (p.feet !== false) P(ctx, [l[1], [l[1][0] + 9 * face, l[1][1]]]);
+  });
+  if (dress) (p.dressFn || stdDress)(ctx, p); else P(ctx, [p.n, p.hip]);
+  [p.la, p.ra].forEach(a => P(ctx, [p.n, a[0], a[1]]));
+  if (o.hair === 'long') {
+    ctx.beginPath(); ctx.moveTo(hx - r * 0.3, hy - r * 0.98); ctx.quadraticCurveTo(hx - r * 1.6, hy - r * 0.5, hx - r * 1.2, hy + r * 1.9); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(hx + r * 0.3, hy - r * 0.98); ctx.quadraticCurveTo(hx + r * 1.6, hy - r * 0.5, hx + r * 1.2, hy + r * 1.9); ctx.stroke();
+  } else if (o.hair === 'pony') {
+    ctx.beginPath(); ctx.moveTo(hx - face * r * 0.85, hy - r * 0.5); ctx.quadraticCurveTo(hx - face * r * 2.3, hy - r * 0.3, hx - face * r * 1.9, hy + r * 1.4); ctx.stroke();
+  }
+  ctx.beginPath(); ctx.arc(hx, hy, r, 0, TAU); FW(ctx); ctx.stroke();
+  if (o.hair === 'long' || o.hair === 'pony') { ctx.beginPath(); ctx.arc(hx, hy, r * 1.1, PI * 1.08, PI * 1.92); ctx.stroke(); }
+  if (o.hair === 'short') { for (let i = -2; i <= 2; i++) P(ctx, [[hx + i * r * 0.32, hy - r * 0.95], [hx + i * r * 0.42, hy - r * 1.4]]); }
+  if (p.faceDraw) p.faceDraw(ctx, hx, hy, r);
+  if (p.front) p.front(ctx, it);
+  if (o.name) T(ctx, it, o.name, hx, hy - r - 28, 30);
+}
+
+/* ---------- material library ---------- */
+const DEFS = {}, ORDER = [];
+function def(cat, id, name, o) { o.cat = cat; o.id = id; o.name = name; DEFS[id] = o; ORDER.push(o); }
+const FIGBOX = [-62, -108, 62, 106];
+function fig(id, name, pose, extra) {
+  def('fig', id, name, Object.assign({ box: FIGBOX, fig: true, s: 1.4, opts: {}, draw: (ctx, it) => figure(ctx, it, POSE[pose]) }, extra || {}));
+}
+fig('stand', '站立', 'stand');
+fig('girl', '女生', 'stand', { opts: { hair: 'long', dress: true } });
+fig('walk', '走路', 'walk');
+fig('run', '跑', 'run', { box: [-60, -98, 70, 100] });
+fig('sit', '坐', 'sit', { box: [-40, -74, 60, 104] });
+fig('point', '指', 'point', { box: [-50, -108, 80, 106] });
+fig('cheer', '举双手', 'cheer', { box: [-60, -122, 60, 106] });
+fig('wave', '挥手', 'wave', { box: [-50, -128, 70, 106] });
+fig('shock', '吓到', 'shock', { box: [-56, -126, 56, 106] });
+fig('windgirl', '狂风中', 'windgirl', { box: [-112, -112, 50, 106], opts: { hair: 'none', dress: true } });
+fig('pulled', '被拉/打滑', 'pulled', { box: [-72, -84, 90, 104] });
+fig('hover', '悬停抬腿', 'hover', { box: [-50, -108, 60, 106] });
+fig('jump', '跳起', 'jump', { box: [-56, -122, 56, 106] });
+fig('crouch', '蹲', 'crouch', { box: [-40, -48, 56, 104] });
+fig('lie', '倒地', 'lie', { box: [-112, 56, 112, 106] });
+fig('chibi', 'Q版小人', 'chibi', { box: [-60, -94, 60, 104] });
+
+/* external force & motion */
+def('force', 'wind', '狂风线', { box: [-80, -50, 82, 50], s: 1.2, draw(ctx) {
+  [-32, 0, 32].forEach((y, i) => { const x0 = 76 - i * 4, x1 = -64; ctx.beginPath(); ctx.moveTo(x0, y); ctx.bezierCurveTo(x0 - 45, y - 14, x0 - 90, y + 14, x1, y); ctx.stroke(); head(ctx, x1, y, PI, 13); });
+} });
+def('force', 'pull', '无形拉', { box: [-70, -30, 70, 30], s: 1.2, draw(ctx) {
+  [-14, 14].forEach(y => { ctx.save(); dash(ctx, true); P(ctx, [[60, y], [-58, y]]); ctx.restore(); head(ctx, -62, y, PI, 13); });
+} });
+def('force', 'pause', '停顿', { text: '停0.5秒', s: 1.2, box(it) { const w = Math.max(80, blockSize(it.text || ' ', 30)[0] + 20); return [-w / 2, -60, w / 2, it.text ? 56 : 12]; }, draw(ctx, it) {
+  ctx.fillRect(-19, -56, 12, 62); ctx.fillRect(7, -56, 12, 62); T(ctx, it, it.text, 0, 34, 30);
+} });
+def('force', 'speed', '速度线', { box: [-104, -48, 84, 48], draw(ctx) {
+  [[-90, -36, 60], [-60, -16, 80], [-100, 4, 70], [-70, 22, 50], [-40, 40, 60]].forEach(([a, y, b]) => P(ctx, [[a, y], [b, y]]));
+} });
+def('force', 'shake', '震动', { box: [-64, -40, 64, 40], draw(ctx) {
+  for (let i = 0; i < 3; i++) { const r = 24 + i * 14; ctx.beginPath(); ctx.arc(0, 0, r, -0.5, 0.5); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 0, r, PI - 0.5, PI + 0.5); ctx.stroke(); }
+} });
+def('force', 'jumparc', '跳跃弧线', { box: [-96, -40, 100, 48], draw(ctx) {
+  ctx.save(); dash(ctx, true); ctx.beginPath(); ctx.moveTo(-90, 40); ctx.quadraticCurveTo(0, -110, 90, 40); ctx.stroke(); ctx.restore();
+  head(ctx, 90, 40, Math.atan2(150, 90), 14);
+} });
+def('force', 'turn', '转身', { box: [-50, -50, 50, 50], draw(ctx) {
+  const a1 = 0.25 * PI, a2 = 1.75 * PI; ctx.beginPath(); ctx.arc(0, 0, 40, a1, a2); ctx.stroke();
+  head(ctx, Math.cos(a2) * 40, Math.sin(a2) * 40, a2 + PI / 2, 14);
+} });
+def('force', 'focus', '集中线', { box: [-114, -114, 114, 114], s: 1.4, draw(ctx) {
+  for (let i = 0; i < 28; i++) { const a = i / 28 * TAU + Math.sin(i * 3.1) * 0.06, r1 = 70 + (i % 3) * 9; P(ctx, [[Math.cos(a) * r1, Math.sin(a) * r1], [Math.cos(a) * 110, Math.sin(a) * 110]]); }
+} });
+def('force', 'fall', '下落', { box: [-44, -60, 44, 64], draw(ctx) {
+  [-30, 0, 30].forEach((x, i) => { const y0 = -52 + (i % 2) * 14; ctx.save(); dash(ctx, true); P(ctx, [[x, y0], [x, 52]]); ctx.restore(); head(ctx, x, 56, PI / 2, 12); });
+} });
+def('force', 'dust', '烟尘', { box: [-66, -14, 62, 40], draw(ctx) {
+  O(ctx, -40, 20, 14, 'w'); O(ctx, 40, 22, 12, 'w'); O(ctx, -14, 12, 18, 'w'); O(ctx, 16, 14, 16, 'w'); P(ctx, [[-60, 34], [56, 34]]);
+} });
+def('force', 'impact', '撞击', { box: [-46, -46, 46, 46], draw(ctx) {
+  for (let i = 0; i < 10; i++) { const a = i / 10 * TAU, r2 = i % 2 ? 30 : 42; P(ctx, [[Math.cos(a) * 12, Math.sin(a) * 12], [Math.cos(a) * r2, Math.sin(a) * r2]]); }
+} });
+def('force', 'spark', '闪光', { box: [-44, -50, 54, 44], draw(ctx) {
+  ctx.beginPath(); ctx.moveTo(0, -40); ctx.quadraticCurveTo(0, 0, 40, 0); ctx.quadraticCurveTo(0, 0, 0, 40); ctx.quadraticCurveTo(0, 0, -40, 0); ctx.quadraticCurveTo(0, 0, 0, -40); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(36, -46); ctx.quadraticCurveTo(36, -32, 50, -32); ctx.quadraticCurveTo(36, -32, 36, -18); ctx.quadraticCurveTo(36, -32, 22, -32); ctx.quadraticCurveTo(36, -32, 36, -46); ctx.stroke();
+} });
+
+/* shot & sketch symbols */
+def('sym', 'blackcut', '挡黑转场', { box: [-104, -54, 104, 54], draw(ctx) {
+  P(ctx, [[-100, 0], [98, 0]]); head(ctx, 100, 0, 0, 16);
+  R(ctx, -36, -50, 36, 50, 'i');
+  ctx.save(); ctx.strokeStyle = '#fff'; P(ctx, [[-30, 0], [30, 0]]); ctx.restore();
+} });
+def('sym', 'mute', '突然安静', { box: [-72, -42, 88, 42], draw(ctx) {
+  P(ctx, [[-62, -12], [-46, -12], [-26, -32], [-26, 32], [-46, 12], [-62, 12]], true);
+  ctx.beginPath(); ctx.arc(-22, 0, 14, -0.9, 0.9); ctx.stroke(); ctx.beginPath(); ctx.arc(-22, 0, 26, -0.9, 0.9); ctx.stroke();
+  P(ctx, [[-68, -36], [4, 36]]); P(ctx, [[4, -36], [-68, 36]]);
+  O(ctx, 52, 0, 32); T(ctx, null, '静', 52, 2, 36);
+} });
+def('sym', 'scare', '吓一跳', { box: [-100, -100, 100, 100], s: 1.2, draw(ctx) {
+  starPath(ctx, 14, 92, 62); FW(ctx); ctx.stroke();
+  O(ctx, 0, -12, 20, 'w'); O(ctx, -7, -16, 2.5, 'i'); O(ctx, 7, -16, 2.5, 'i'); O(ctx, 0, -4, 5);
+  ctx.beginPath(); ctx.arc(0, 40, 26, PI * 1.15, PI * 1.85); ctx.stroke(); P(ctx, [[0, 8], [0, 14]]);
+} });
+def('sym', 'boom', '爆发字', { text: '砰！', s: 1.1, box(it) { const R0 = Math.max(90, blockSize(it.text || ' ', 46)[0] / 2 + 52); return [-R0 * 1.1, -R0 * 1.1, R0 * 1.1, R0 * 1.1]; }, draw(ctx, it) {
+  const R0 = Math.max(90, blockSize(it.text || ' ', 46)[0] / 2 + 52);
+  starPath(ctx, 14, R0, R0 * 0.7); FW(ctx); ctx.stroke(); T(ctx, it, it.text, 0, 2, 46);
+} });
+function bubbleBox(it) { const [tw, th] = blockSize(it.text || ' ', 34); const w = Math.max(130, tw + 72), h = Math.max(86, th + 46); return [-w / 2, -h / 2, w / 2, h / 2 + 34]; }
+def('sym', 'say', '说话', { text: '说话', s: 1.1, box: bubbleBox, draw(ctx, it) {
+  const b = bubbleBox(it), rx = (b[2] - b[0]) / 2, ry = (b[3] - 34 - b[1]) / 2, cy = b[1] + ry;
+  const t1 = 1.95, t2 = 1.42, tip = [-rx * 0.6, b[3]];
+  ctx.beginPath(); ctx.ellipse(0, cy, rx, ry, 0, t1, t2 + TAU); ctx.lineTo(tip[0], tip[1]); ctx.closePath(); FW(ctx); ctx.stroke();
+  T(ctx, it, it.text, 0, cy, 34);
+} });
+function thinkBox(it) { const [tw, th] = blockSize(it.text || ' ', 32); const w = Math.max(150, tw + 90), h = Math.max(96, th + 60); return [-w / 2, -h / 2, w / 2, h / 2 + 44]; }
+def('sym', 'think', '心里想', { text: '心里想', s: 1.1, box: thinkBox, draw(ctx, it) {
+  const b = thinkBox(it), rx = (b[2] - b[0]) / 2 - 8, ry = (b[3] - 44 - b[1]) / 2 - 8, cy = b[1] + 8 + ry;
+  const n = Math.max(9, Math.round((rx + ry) * PI / 40));
+  ctx.beginPath();
+  for (let i = 0; i <= n; i++) {
+    const a = i / n * TAU, x = Math.cos(a) * rx, y = cy + Math.sin(a) * ry;
+    if (!i) { ctx.moveTo(x, y); continue; }
+    const am = (i - 0.5) / n * TAU; ctx.quadraticCurveTo(Math.cos(am) * rx * 1.22, cy + Math.sin(am) * ry * 1.22, x, y);
+  }
+  ctx.closePath(); FW(ctx); ctx.save(); dash(ctx, true); ctx.stroke(); ctx.restore();
+  O(ctx, -rx * 0.55, cy + ry + 18, 9); O(ctx, -rx * 0.78, cy + ry + 36, 5);
+  T(ctx, it, it.text, 0, cy, 32);
+} });
+function narrBox(it) { const [tw, th] = blockSize(it.text || ' ', 30); const w = Math.max(200, tw + 50), h = Math.max(70, th + 46); return [-w / 2, -h / 2 - 16, w / 2, h / 2]; }
+def('sym', 'narr', '旁白/画外音', { text: '画外音：……', s: 1, box: narrBox, draw(ctx, it) {
+  const b = narrBox(it), y0 = b[1] + 16; R(ctx, b[0], y0, b[2], b[3], 'w');
+  rr(ctx, b[0] + 12, y0 - 16, 70, 30, 6); FI(ctx); ctx.stroke();
+  const ink = ctx.__ink; ctx.__ink = '#fff'; T(ctx, it, '旁白', b[0] + 47, y0 - 1, 20); ctx.__ink = ink;
+  T(ctx, it, it.text, 0, (y0 + b[3]) / 2 + 4, 30);
+} });
+function shotFrame(ctx, label) { R(ctx, -38, -58, 38, 42); T(ctx, null, label, 0, 66, 24); }
+def('sym', 'shotfull', '全景(露脚)', { box: [-44, -62, 44, 82], draw(ctx) { shotFrame(ctx, '全景'); mini(ctx, 0.42, () => figure(ctx, { opts: {} }, STAND)); } });
+def('sym', 'shotmid', '中景(半身)', { box: [-44, -62, 44, 82], draw(ctx) {
+  shotFrame(ctx, '中景'); O(ctx, 0, -26, 13); P(ctx, [[0, -13], [0, 42]]); P(ctx, [[0, -8], [-14, 14], [-18, 36]]); P(ctx, [[0, -8], [14, 14], [18, 36]]);
+} });
+def('sym', 'shotclose', '近景(拍脸)', { box: [-44, -62, 44, 82], draw(ctx) {
+  shotFrame(ctx, '近景'); O(ctx, 0, -14, 22); ctx.beginPath(); ctx.arc(0, -10, 10, 0.4, PI - 0.4); ctx.stroke();
+  O(ctx, -8, -18, 2, 'i'); O(ctx, 8, -18, 2, 'i'); P(ctx, [[-6, 8], [-30, 22], [-36, 42]]); P(ctx, [[6, 8], [30, 22], [36, 42]]);
+} });
+def('sym', 'shotecu', '特写', { box: [-44, -62, 44, 82], draw(ctx) {
+  shotFrame(ctx, '特写'); ctx.beginPath(); ctx.moveTo(-30, -8); ctx.quadraticCurveTo(0, -36, 30, -8); ctx.quadraticCurveTo(0, 18, -30, -8); ctx.stroke(); O(ctx, 0, -8, 9, 'i');
+} });
+function frameArrows(ctx, inward, label) {
+  R(ctx, -45, -45, 45, 45);
+  [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([sx, sy]) => {
+    const a = [sx * 37, sy * 37], b = [sx * 12, sy * 12], [f, t] = inward ? [a, b] : [b, a];
+    P(ctx, [f, t]); head(ctx, t[0], t[1], Math.atan2(t[1] - f[1], t[0] - f[0]), 9);
+  });
+  T(ctx, null, label, 0, 70, 24);
+}
+def('sym', 'pushin', '推近', { box: [-50, -50, 50, 86], draw(ctx) { frameArrows(ctx, true, '推近'); } });
+def('sym', 'pullout', '拉远', { box: [-50, -50, 50, 86], draw(ctx) { frameArrows(ctx, false, '拉远'); } });
+def('sym', 'pan', '摇镜', { box: [-56, -40, 56, 74], draw(ctx) {
+  R(ctx, -50, -34, 50, 34); P(ctx, [[-32, 0], [32, 0]]); head(ctx, 32, 0, 0, 10); head(ctx, -32, 0, PI, 10); T(ctx, null, '摇', 0, 58, 24);
+} });
+def('sym', 'camframe', '镜头框', { box: [-164, -94, 164, 94], s: 1, draw(ctx) {
+  ctx.save(); dash(ctx, true); R(ctx, -160, -90, 160, 90); ctx.restore();
+  [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([sx, sy]) => P(ctx, [[sx * 160, sy * 64], [sx * 160, sy * 90], [sx * 132, sy * 90]]));
+  T(ctx, null, '镜头框', -150, -70, 20, 'left');
+} });
+def('sym', 'num', '编号圈', { text: '1', s: 1, box(it) { const r = Math.max(26, blockSize(it.text || ' ', 34)[0] / 2 + 14); return [-r - 2, -r - 2, r + 2, r + 2]; }, draw(ctx, it) {
+  const r = Math.max(26, blockSize(it.text || ' ', 34)[0] / 2 + 14); O(ctx, 0, 0, r, 'w'); T(ctx, it, it.text, 0, 2, 34);
+} });
+def('sym', 'sweat', '汗', { box: [-24, -36, 24, 30], draw(ctx) {
+  ctx.beginPath(); ctx.moveTo(0, -32); ctx.bezierCurveTo(16, -6, 22, 22, 0, 24); ctx.bezierCurveTo(-22, 22, -16, -6, 0, -32); ctx.stroke();
+} });
+def('sym', 'q', '问号', { box: [-30, -50, 30, 50], draw(ctx) { T(ctx, null, '?', 0, 0, 90); } });
+def('sym', 'ex', '感叹号', { box: [-24, -50, 24, 50], draw(ctx) { T(ctx, null, '!', 0, 0, 90); } });
+def('sym', 'anger', '生气', { box: [-34, -34, 34, 34], draw(ctx) {
+  [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([sx, sy]) => { ctx.beginPath(); ctx.moveTo(sx * 8, sy * 30); ctx.quadraticCurveTo(sx * 8, sy * 8, sx * 30, sy * 8); ctx.stroke(); });
+} });
+def('sym', 'heart', '心动', { box: [-44, -46, 44, 34], draw(ctx) {
+  ctx.beginPath(); ctx.moveTo(0, 30); ctx.bezierCurveTo(-60, -10, -30, -52, 0, -22); ctx.bezierCurveTo(30, -52, 60, -10, 0, 30); ctx.stroke();
+} });
+def('sym', 'bulb', '想到了', { box: [-46, -66, 46, 40], draw(ctx) {
+  O(ctx, 0, -16, 26); P(ctx, [[-12, 10], [-12, 26], [12, 26], [12, 10]]); P(ctx, [[-9, 34], [9, 34]]);
+  [-2.4, -1.9, -1.57, -1.24, -0.74].forEach(a => P(ctx, [[Math.cos(a) * 34, -16 + Math.sin(a) * 34], [Math.cos(a) * 46, -16 + Math.sin(a) * 46]]));
+} });
+def('sym', 'zzz', '睡着', { box: [-44, -44, 48, 44], draw(ctx) { T(ctx, null, 'Z', -20, 20, 44); T(ctx, null, 'z', 10, -4, 34); T(ctx, null, 'z', 32, -26, 26); } });
+
+/* props & places */
+def('prop', 'ground', '地面', { box: [-152, -10, 152, 18], s: 1.2, draw(ctx) {
+  P(ctx, [[-150, 0], [150, 0]]); for (let x = -130; x <= 130; x += 52) P(ctx, [[x, 0], [x - 10, 12]]);
+} });
+def('prop', 'gate', '山门/大门', { text: '山门', s: 1.4, box: [-124, -84, 124, 104], draw(ctx, it) {
+  P(ctx, [[-120, -58], [-100, -78], [100, -78], [120, -58]], true, 'w');
+  P(ctx, [[-104, -36], [104, -36]]);
+  P(ctx, [[-80, -58], [-80, 100]]); P(ctx, [[80, -58], [80, 100]]); P(ctx, [[-90, 100], [-70, 100]]); P(ctx, [[70, 100], [90, 100]]);
+  R(ctx, -36, -32, 36, -2, 'w'); T(ctx, it, it.text, 0, -16, 22);
+} });
+def('prop', 'house', '房子', { box: [-76, -86, 76, 84], draw(ctx) {
+  P(ctx, [[-56, -22], [-56, 80], [56, 80], [56, -22]]); P(ctx, [[-72, -8], [0, -80], [72, -8]]);
+  P(ctx, [[-14, 80], [-14, 30], [14, 30], [14, 80]]); R(ctx, 24, 0, 46, 22); P(ctx, [[35, 0], [35, 22]]); P(ctx, [[24, 11], [46, 11]]);
+} });
+def('prop', 'door', '门', { box: [-48, -100, 48, 100], draw(ctx) { R(ctx, -42, -95, 42, 95); R(ctx, -30, -82, 30, -10); O(ctx, 26, 6, 5, 'i'); } });
+def('prop', 'window', '窗', { box: [-56, -56, 56, 56], draw(ctx) { R(ctx, -50, -50, 50, 50); P(ctx, [[0, -50], [0, 50]]); P(ctx, [[-50, 0], [50, 0]]); } });
+def('prop', 'table', '桌子', { box: [-100, -40, 100, 64], draw(ctx) { R(ctx, -95, -34, 95, -20, 'w'); P(ctx, [[-82, -20], [-82, 60]]); P(ctx, [[82, -20], [82, 60]]); } });
+def('prop', 'chair', '椅子', { box: [-36, -86, 40, 76], draw(ctx) {
+  P(ctx, [[-28, -80], [-28, 70]]); P(ctx, [[-28, 10], [32, 10], [32, 70]]); P(ctx, [[-28, -80], [-14, -80], [-14, 10]]); P(ctx, [[-28, -40], [-14, -40]]);
+} });
+def('prop', 'bed', '床', { box: [-116, -66, 116, 56], draw(ctx) {
+  P(ctx, [[-110, -60], [-110, 50]]); P(ctx, [[110, -22], [110, 50]]); R(ctx, -110, -10, 110, 28, 'w');
+  ctx.beginPath(); ctx.ellipse(-80, -22, 22, 11, 0, 0, TAU); FW(ctx); ctx.stroke();
+} });
+def('prop', 'tree', '树', { box: [-72, -70, 72, 104], draw(ctx) {
+  P(ctx, [[-10, 100], [-8, 18]]); P(ctx, [[10, 100], [8, 18]]); O(ctx, -36, 4, 30, 'w'); O(ctx, 36, 4, 30, 'w'); O(ctx, 0, -22, 44, 'w');
+} });
+def('prop', 'mountain', '山', { box: [-114, -54, 114, 64], draw(ctx) {
+  P(ctx, [[-110, 60], [-40, -50], [0, 10], [40, -30], [110, 60]]); P(ctx, [[-56, -24], [-46, -18], [-38, -26], [-26, -20]]);
+} });
+def('prop', 'cloud', '云', { box: [-80, -46, 80, 30], draw(ctx) {
+  ctx.beginPath(); ctx.moveTo(-62, 24); ctx.quadraticCurveTo(-82, 0, -52, -6); ctx.quadraticCurveTo(-48, -40, -14, -30);
+  ctx.quadraticCurveTo(6, -54, 32, -30); ctx.quadraticCurveTo(66, -30, 60, 0); ctx.quadraticCurveTo(80, 24, 56, 24); ctx.closePath(); FW(ctx); ctx.stroke();
+} });
+def('prop', 'sun', '太阳', { box: [-60, -60, 60, 60], draw(ctx) {
+  O(ctx, 0, 0, 30); for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; P(ctx, [[Math.cos(a) * 40, Math.sin(a) * 40], [Math.cos(a) * 54, Math.sin(a) * 54]]); }
+} });
+def('prop', 'moon', '月亮', { box: [-40, -44, 16, 44], draw(ctx) {
+  ctx.beginPath(); ctx.moveTo(10, -40); ctx.bezierCurveTo(-52, -40, -52, 40, 10, 40); ctx.bezierCurveTo(-24, 26, -24, -26, 10, -40); ctx.stroke();
+} });
+def('prop', 'sword', '剑', { box: [-72, -24, 108, 24], s: 1.3, draw(ctx) {
+  P(ctx, [[-22, -7], [88, -7], [104, 0], [88, 7], [-22, 7]], true, 'w'); P(ctx, [[-22, -20], [-22, 20]]);
+  R(ctx, -58, -5, -22, 5); O(ctx, -64, 0, 6);
+} });
+def('prop', 'phone', '手机', { text: '', box: [-40, -70, 40, 70], draw(ctx, it) {
+  rr(ctx, -34, -64, 68, 128, 12); FW(ctx); ctx.stroke(); R(ctx, -26, -50, 26, 46); P(ctx, [[-8, 55], [8, 55]]);
+  if (it.text) { const s = Math.min(18, 44 / Math.max(1, ...linesOf(it.text).map(l => l.length))); T(ctx, it, it.text, 0, -2, s); }
+} });
+def('prop', 'letter', '信', { box: [-64, -42, 64, 42], draw(ctx) { R(ctx, -60, -38, 60, 38, 'w'); P(ctx, [[-60, -38], [0, 6], [60, -38]]); } });
+def('prop', 'book', '书', { box: [-74, -44, 74, 50], draw(ctx) {
+  P(ctx, [[0, -30], [-70, -40], [-70, 36], [0, 46]], true, 'w'); P(ctx, [[0, -30], [70, -40], [70, 36], [0, 46]], true, 'w');
+  [-14, 2, 18].forEach(y => { P(ctx, [[-56, y - 12], [-14, y - 6]]); P(ctx, [[14, y - 6], [56, y - 12]]); });
+} });
+def('prop', 'cup', '杯子', { box: [-32, -70, 48, 46], draw(ctx) {
+  P(ctx, [[-26, -30], [26, -30], [20, 40], [-20, 40]], true, 'w'); ctx.beginPath(); ctx.arc(26, 0, 14, -PI / 2, PI / 2); ctx.stroke();
+  [-10, 8].forEach(x => { ctx.beginPath(); ctx.moveTo(x, -40); ctx.bezierCurveTo(x - 10, -50, x + 10, -56, x, -66); ctx.stroke(); });
+} });
+def('prop', 'lamp', '灯', { box: [-50, -64, 50, 74], draw(ctx) { P(ctx, [[-30, -60], [30, -60], [48, -10], [-48, -10]], true, 'w'); P(ctx, [[0, -10], [0, 70]]); P(ctx, [[-30, 70], [30, 70]]); } });
+def('prop', 'mirror', '镜子', { box: [-48, -92, 48, 84], draw(ctx) {
+  ctx.beginPath(); ctx.ellipse(0, -30, 42, 58, 0, 0, TAU); FW(ctx); ctx.stroke(); ctx.beginPath(); ctx.ellipse(0, -30, 33, 49, 0, 0, TAU); ctx.stroke();
+  P(ctx, [[-18, -56], [-6, -68]]); P(ctx, [[-20, -40], [4, -64]]); P(ctx, [[0, 28], [0, 80]]); P(ctx, [[-30, 80], [30, 80]]);
+} });
+def('prop', 'car', '车', { box: [-106, -48, 106, 42], draw(ctx) {
+  P(ctx, [[-100, 20], [-100, -6], [-60, -10], [-36, -42], [40, -42], [64, -10], [100, -4], [100, 20]], true, 'w');
+  P(ctx, [[-30, -36], [0, -36], [0, -12], [-48, -12]], true); P(ctx, [[8, -36], [36, -36], [54, -12], [8, -12]], true);
+  O(ctx, -56, 22, 16, 'w'); O(ctx, 58, 22, 16, 'w');
+} });
+function signBox(it) { const w = Math.max(180, blockSize(it.text || ' ', 40)[0] + 50); return [-w / 2 - 6, -74, w / 2 + 6, 36]; }
+def('prop', 'sign', '招牌', { text: '招牌', box: signBox, draw(ctx, it) {
+  const b = signBox(it), x0 = b[0] + 6, x1 = b[2] - 6;
+  P(ctx, [[x0 + 30, -72], [x0 + 40, -40]]); P(ctx, [[x1 - 30, -72], [x1 - 40, -40]]); R(ctx, x0, -40, x1, 30, 'w'); T(ctx, it, it.text, 0, -5, 40);
+} });
+def('prop', 'stele', '石碑', { text: '石碑', s: 1.2, box: [-68, -94, 68, 106], draw(ctx, it) {
+  ctx.beginPath(); ctx.moveTo(-50, 90); ctx.lineTo(-50, -50); ctx.quadraticCurveTo(-50, -90, 0, -90); ctx.quadraticCurveTo(50, -90, 50, -50); ctx.lineTo(50, 90); ctx.closePath(); FW(ctx); ctx.stroke();
+  R(ctx, -66, 90, 66, 104, 'w');
+  const chars = Array.from(String(it.text || '').replace(/\n/g, '')); if (chars.length) {
+    const sz = Math.min(36, 150 / chars.length); chars.forEach((c, i) => T(ctx, it, c, 0, -64 + sz * 0.6 + i * sz * 1.02 + (150 - chars.length * sz * 1.02) / 2, sz));
+  }
+} });
+
+/* ---------- document state ---------- */
+const ink0 = COLORS[0][0];
+function makeStamp(d, x, y, extra) {
+  const it = { id: uid(), kind: 'stamp', def: d.id, x, y, s: d.s || 1.2, r: 0, flip: false, color: ink0, lw: 5 };
+  if (d.text !== undefined) it.text = d.text;
+  if (d.fig) it.opts = Object.assign({}, d.opts || {});
+  return Object.assign(it, extra || {});
+}
+function makeText(text, x, y, s) { return { id: uid(), kind: 'text', text, x, y, s: s || 1, r: 0, flip: false, color: ink0, lw: 5 }; }
+function defaultDoc() {
+  const S = (id, x, y, s) => makeStamp(DEFS[id], x, y, { s });
+  return { v: 1, ratio: '16:9', pages: [{ note: '示例页：外力与停顿。可以直接改、删，也可以点「＋ 新格」从空白开始', items: [
+    S('ground', 300, 700, 1.2), S('windgirl', 310, 540, 1.6), S('wind', 570, 400, 1.2), makeText('狂风', 570, 290), makeText('衣吹飞', 120, 610, 0.9),
+    S('ground', 820, 700, 1.2), S('pulled', 830, 540, 1.6), S('pull', 640, 470, 1.1), makeText('无形拉', 900, 360), makeText('脚打滑', 1030, 620, 0.9),
+    S('ground', 1300, 700, 1.2), S('hover', 1290, 540, 1.6), S('pause', 1460, 420, 1.2),
+    makeText('1. 狂风', 300, 800), makeText('2. 无形拉', 820, 800), makeText('3. 悬停', 1300, 800)
+  ] }] };
+}
+let doc = store.get('sbk.doc', null);
+if (!doc || !Array.isArray(doc.pages) || !doc.pages.length || !RATIOS[doc.ratio]) doc = defaultDoc();
+let cur = Math.max(0, Math.min(store.get('sbk.cur', 0) | 0, doc.pages.length - 1));
+let mine = store.get('sbk.mine', []); if (!Array.isArray(mine)) mine = [];
+const prefs = Object.assign({ tool: 'select', color: ink0, width: 5, pencil: false, pencilAuto: false, cat: 'fig', libOpen: true }, store.get('sbk.prefs', {}));
+const page = () => doc.pages[cur];
+const items = () => page().items;
+let sel = [];
+const undoS = [], redoS = [];
+let before = null, saveTimer = 0;
+
+function savePrefs() { store.set('sbk.prefs', prefs); }
+function saveDoc() { clearTimeout(saveTimer); saveTimer = setTimeout(() => { store.set('sbk.doc', doc); store.set('sbk.cur', cur); }, 200); }
+function begin() { if (before == null) before = JSON.stringify(doc); }
+function end() {
+  if (before == null) return;
+  const now = JSON.stringify(doc);
+  if (now !== before) { undoS.push(before); if (undoS.length > 80) undoS.shift(); redoS.length = 0; saveDoc(); thumbSoon(cur); }
+  before = null; updUndo();
+}
+function mutate(fn) { begin(); fn(); end(); requestRender(); updCtx(); }
+function restore(json) { doc = JSON.parse(json); cur = Math.min(cur, doc.pages.length - 1); sel = []; applyRatio(); buildPages(); syncNote(); updCtx(); saveDoc(); }
+function undo() { if (!undoS.length) return; redoS.push(JSON.stringify(doc)); restore(undoS.pop()); updUndo(); }
+function redo() { if (!redoS.length) return; undoS.push(JSON.stringify(doc)); restore(redoS.pop()); updUndo(); }
+function updUndo() { $('#undoBtn').disabled = !undoS.length; $('#redoBtn').disabled = !redoS.length; }
+
+/* ---------- geometry of items ---------- */
+const isT = it => it.kind === 'stamp' || it.kind === 'text' || it.kind === 'custom';
+function localBox(it) {
+  if (it.kind === 'text') { const [w, h] = blockSize(it.text, 44); return [-w / 2 - 8, -h / 2 - 6, w / 2 + 8, h / 2 + 6]; }
+  if (it.kind === 'custom') return it.box;
+  const d = DEFS[it.def]; if (!d) return [-20, -20, 20, 20];
+  return typeof d.box === 'function' ? d.box(it) : d.box;
+}
+function toLocal(it, x, y) {
+  const dx = x - it.x, dy = y - it.y, c = Math.cos(-it.r), s = Math.sin(-it.r);
+  let lx = (dx * c - dy * s) / it.s; const ly = (dx * s + dy * c) / it.s; if (it.flip) lx = -lx; return [lx, ly];
+}
+function toWorld(it, lx, ly) {
+  if (it.flip) lx = -lx; lx *= it.s; ly *= it.s; const c = Math.cos(it.r), s = Math.sin(it.r);
+  return [it.x + lx * c - ly * s, it.y + lx * s + ly * c];
+}
+function segDist(p, a, b) {
+  const vx = b[0] - a[0], vy = b[1] - a[1], L = vx * vx + vy * vy;
+  let t = L ? ((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / L : 0; t = Math.max(0, Math.min(1, t));
+  return Math.hypot(p[0] - a[0] - t * vx, p[1] - a[1] - t * vy);
+}
+function worldBox(it) {
+  let xs = [], ys = [];
+  if (it.kind === 'stroke') { it.pts.forEach(p => { xs.push(p[0]); ys.push(p[1]); }); const h = it.w / 2; return [Math.min(...xs) - h, Math.min(...ys) - h, Math.max(...xs) + h, Math.max(...ys) + h]; }
+  if (it.kind === 'arrow') return [Math.min(it.x1, it.x2), Math.min(it.y1, it.y2), Math.max(it.x1, it.x2), Math.max(it.y1, it.y2)];
+  const b = localBox(it); [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]].forEach(([x, y]) => { const p = toWorld(it, x, y); xs.push(p[0]); ys.push(p[1]); });
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+}
+function hit(it, p, tol) {
+  if (it.kind === 'stroke') {
+    const pts = it.pts; if (pts.length === 1) return dist(p, pts[0]) < it.w / 2 + tol;
+    for (let i = 1; i < pts.length; i++) if (segDist(p, pts[i - 1], pts[i]) < it.w / 2 + tol) return true; return false;
+  }
+  if (it.kind === 'arrow') return segDist(p, [it.x1, it.y1], [it.x2, it.y2]) < tol + it.w;
+  const b = localBox(it), l = toLocal(it, p[0], p[1]), t = tol / it.s;
+  return l[0] >= b[0] - t && l[0] <= b[2] + t && l[1] >= b[1] - t && l[1] <= b[3] + t;
+}
+function moveItem(it, dx, dy) {
+  if (it.kind === 'stroke') it.pts.forEach(p => { p[0] += dx; p[1] += dy; });
+  else if (it.kind === 'arrow') { it.x1 += dx; it.x2 += dx; it.y1 += dy; it.y2 += dy; }
+  else { it.x += dx; it.y += dy; }
+}
+function recolor(it, c) { it.color = c; if (it.kind === 'custom') it.items.forEach(ch => recolor(ch, c)); }
+
+/* ---------- rendering ---------- */
+function drawItem(ctx, it, mul) {
+  mul = mul || 1;
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if (it.kind === 'stroke') {
+    const p = it.pts; ctx.strokeStyle = it.color; ctx.fillStyle = it.color; ctx.lineWidth = it.w * mul;
+    if (p.length === 1) { ctx.beginPath(); ctx.arc(p[0][0], p[0][1], it.w * mul / 2, 0, TAU); ctx.fill(); return; }
+    ctx.beginPath(); ctx.moveTo(p[0][0], p[0][1]);
+    for (let i = 1; i < p.length - 1; i++) ctx.quadraticCurveTo(p[i][0], p[i][1], (p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2);
+    ctx.lineTo(p[p.length - 1][0], p[p.length - 1][1]); ctx.stroke(); return;
+  }
+  if (it.kind === 'arrow') {
+    ctx.save(); ctx.strokeStyle = it.color; ctx.lineWidth = it.w * mul;
+    const a = Math.atan2(it.y2 - it.y1, it.x2 - it.x1), hs = 16 + it.w * 2;
+    if (it.dash) ctx.setLineDash([it.w * mul * 2.6, it.w * mul * 2.4]);
+    ctx.beginPath(); ctx.moveTo(it.x1, it.y1); ctx.lineTo(it.x2, it.y2); ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(it.x2 + Math.cos(a + 2.6) * hs, it.y2 + Math.sin(a + 2.6) * hs); ctx.lineTo(it.x2, it.y2);
+    ctx.lineTo(it.x2 + Math.cos(a - 2.6) * hs, it.y2 + Math.sin(a - 2.6) * hs); ctx.stroke(); ctx.restore(); return;
+  }
+  ctx.save(); ctx.translate(it.x, it.y); ctx.rotate(it.r); ctx.scale(it.s * (it.flip ? -1 : 1), it.s);
+  ctx.lineWidth = (it.lw || 5) * mul / it.s; ctx.strokeStyle = it.color; ctx.fillStyle = it.color; ctx.__ink = it.color;
+  if (it.kind === 'text') T(ctx, it, it.text, 0, 0, 44);
+  else if (it.kind === 'custom') { const pf = ctx.__pflip; ctx.__pflip = !!it.flip ^ !!pf; it.items.forEach(c => drawItem(ctx, c, mul / it.s)); ctx.__pflip = pf; }
+  else { const d = DEFS[it.def]; if (d) d.draw(ctx, it); }
+  ctx.restore();
+}
+function drawItems(ctx, list, mul) { for (const it of list) drawItem(ctx, it, mul); }
+
+const canvas = $('#board'), bctx = canvas.getContext('2d'), wrap = $('#wrap');
+const view = { k: 1, css: 1 };
+let raf = 0, hoverP = null;
+function requestRender() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; render(); }); }
+function layout() {
+  const r = wrap.getBoundingClientRect(); if (!r.width || !r.height) return;
+  const k = Math.min(r.width / W, r.height / H), cw = Math.max(1, Math.floor(W * k)), ch = Math.max(1, Math.floor(H * k));
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  canvas.style.width = cw + 'px'; canvas.style.height = ch + 'px';
+  canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr);
+  view.css = cw / W; view.k = canvas.width / W; render();
+}
+function handles() {
+  if (sel.length !== 1) return [];
+  const it = sel[0], u = 1 / view.css;
+  if (isT(it)) {
+    const b = localBox(it), sc = toWorld(it, b[2], b[3]), tc = toWorld(it, (b[0] + b[2]) / 2, b[1]);
+    const dx = Math.sin(it.r), dy = -Math.cos(it.r);
+    return [{ k: 'scale', p: sc }, { k: 'rotate', p: [tc[0] + dx * 34 * u, tc[1] + dy * 34 * u], from: tc }];
+  }
+  if (it.kind === 'arrow') return [{ k: 'end1', p: [it.x1, it.y1] }, { k: 'end2', p: [it.x2, it.y2] }];
+  return [];
+}
+function render() {
+  const ctx = bctx; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.setTransform(view.k, 0, 0, view.k, 0, 0);
+  drawItems(ctx, items());
+  const u = 1 / view.css;
+  ctx.save(); ctx.lineWidth = 1.5 * u; ctx.strokeStyle = SEL; ctx.setLineDash([6 * u, 5 * u]);
+  for (const it of sel) {
+    if (isT(it)) { const b = localBox(it); ctx.beginPath(); [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]].forEach((q, i) => { const w = toWorld(it, q[0], q[1]); i ? ctx.lineTo(w[0], w[1]) : ctx.moveTo(w[0], w[1]); }); ctx.closePath(); ctx.stroke(); }
+    else { const b = worldBox(it); ctx.strokeRect(b[0] - 4 * u, b[1] - 4 * u, b[2] - b[0] + 8 * u, b[3] - b[1] + 8 * u); }
+  }
+  ctx.setLineDash([]);
+  for (const h of handles()) {
+    if (h.from) { ctx.beginPath(); ctx.moveTo(h.from[0], h.from[1]); ctx.lineTo(h.p[0], h.p[1]); ctx.stroke(); }
+    ctx.beginPath(); ctx.arc(h.p[0], h.p[1], 10 * u, 0, TAU); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 2 * u; ctx.stroke();
+    ctx.fillStyle = SEL;
+    if (h.k === 'rotate') { ctx.beginPath(); ctx.arc(h.p[0], h.p[1], 5 * u, -0.3, PI * 1.4); ctx.stroke(); }
+    else { ctx.beginPath(); ctx.arc(h.p[0], h.p[1], 4 * u, 0, TAU); ctx.fill(); }
+    ctx.lineWidth = 1.5 * u;
+  }
+  if (drag && drag.mode === 'marquee') {
+    const a = drag.a, b = drag.b; ctx.fillStyle = 'rgba(201,58,42,.07)'; ctx.setLineDash([6 * u, 5 * u]);
+    ctx.fillRect(a[0], a[1], b[0] - a[0], b[1] - a[1]); ctx.strokeRect(a[0], a[1], b[0] - a[0], b[1] - a[1]);
+  }
+  ctx.restore();
+  if (hoverP && prefs.tool === 'eraser') { ctx.save(); ctx.strokeStyle = 'rgba(28,31,36,.5)'; ctx.lineWidth = u; ctx.beginPath(); ctx.arc(hoverP[0], hoverP[1], eraserR(), 0, TAU); ctx.stroke(); ctx.restore(); }
+}
+const eraserR = () => Math.max(10, 16 / view.css);
+
+/* ---------- pointer input ---------- */
+const pointers = new Map();
+let drag = null, lastTap = { id: null, t: 0 }, insertN = 0;
+function toBoard(e) { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; }
+function effTool(e) { if (prefs.pencil && e.pointerType === 'touch' && (prefs.tool === 'pen' || prefs.tool === 'eraser' || prefs.tool === 'arrow')) return 'select'; return prefs.tool; }
+function topHit(p) { const tol = 10 / view.css, L = items(); for (let i = L.length - 1; i >= 0; i--) if (hit(L[i], p, tol)) return L[i]; return null; }
+function removeItem(it) { const L = items(), i = L.indexOf(it); if (i >= 0) L.splice(i, 1); sel = sel.filter(s => s !== it); }
+function addPt(st, p) {
+  const last = st.pts[st.pts.length - 1], d = dist(last, p); if (d < 1.2) return;
+  const n = Math.floor(d / 4); for (let i = 1; i < n; i++) st.pts.push([last[0] + (p[0] - last[0]) * i / n, last[1] + (p[1] - last[1]) * i / n]);
+  st.pts.push([p[0], p[1]]);
+}
+function eraseAt(p) {
+  const r = eraserR(), L = items(), out = [];
+  for (const it of L) {
+    if (it.kind === 'arrow') { if (segDist(p, [it.x1, it.y1], [it.x2, it.y2]) < r + it.w / 2) continue; out.push(it); continue; }
+    if (it.kind !== 'stroke') { out.push(it); continue; }
+    const b = worldBox(it); if (p[0] < b[0] - r || p[0] > b[2] + r || p[1] < b[1] - r || p[1] > b[3] + r) { out.push(it); continue; }
+    let seg = [], segs = [], cut = false;
+    for (const q of it.pts) { if (dist(q, p) < r + it.w / 2) { cut = true; if (seg.length) segs.push(seg); seg = []; } else seg.push(q); }
+    if (seg.length) segs.push(seg);
+    if (!cut) { out.push(it); continue; }
+    segs.forEach(s => out.push(Object.assign({}, it, { id: uid(), pts: s })));
+  }
+  page().items = out;
+}
+function startPinch() {
+  const [a, b] = [...pointers.values()];
+  if (drag && (drag.mode === 'draw' || drag.mode === 'arrow')) removeItem(drag.it);
+  if (sel.length === 1 && isT(sel[0])) { const it = sel[0]; drag = { mode: 'pinch', it, d0: dist(a, b) || 1, a0: Math.atan2(b[1] - a[1], b[0] - a[0]), c0: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], s0: it.s, r0: it.r, x0: it.x, y0: it.y }; }
+  else drag = { mode: 'none' };
+  requestRender();
+}
+function autoPencil() {
+  if (prefs.pencil || prefs.pencilAuto) return;
+  prefs.pencilAuto = true; prefs.pencil = true; savePrefs(); updTools();
+  toast('已认出 Apple Pencil：笔画画，手指用来选和挪。左边「只用笔画」可以关掉');
+}
+canvas.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+  const p = toBoard(e); pointers.set(e.pointerId, p);
+  if (pointers.size === 2) { startPinch(); return; }
+  if (pointers.size > 2) return;
+  if (e.pointerType === 'pen') autoPencil();
+  const tool = effTool(e);
+  begin();
+  if (tool === 'pen') {
+    const st = { id: uid(), kind: 'stroke', pts: [p], color: prefs.color, w: prefs.width };
+    items().push(st); drag = { mode: 'draw', it: st }; if (sel.length) { sel = []; updCtx(); }
+  } else if (tool === 'eraser') { drag = { mode: 'erase' }; eraseAt(p); hoverP = p; }
+  else if (tool === 'arrow') {
+    const ar = { id: uid(), kind: 'arrow', x1: p[0], y1: p[1], x2: p[0], y2: p[1], color: prefs.color, w: prefs.width, dash: false };
+    items().push(ar); drag = { mode: 'arrow', it: ar };
+  } else if (tool === 'text') {
+    drag = null; end(); pointers.delete(e.pointerId);
+    ask('写字', '', '比如：衣吹飞、停0.5秒、镜头慢推').then(t => {
+      if (!t) return; const it = makeText(t, p[0], p[1]); it.color = prefs.color;
+      mutate(() => items().push(it)); sel = [it]; setTool('select'); updCtx(); requestRender();
+    });
+    return;
+  } else {
+    const hz = 22 / view.css, hh = handles().find(h => dist(h.p, p) < hz);
+    if (hh) {
+      const it = sel[0];
+      if (hh.k === 'scale') drag = { mode: 'scale', it, p0: p, s0: it.s };
+      else if (hh.k === 'rotate') drag = { mode: 'rotate', it, p0: p, r0: it.r };
+      else drag = { mode: hh.k, it };
+    } else {
+      const h = topHit(p);
+      if (h) {
+        const now = performance.now();
+        if (lastTap.id === h.id && now - lastTap.t < 380 && (h.kind === 'text' || h.text !== undefined)) { lastTap = { id: null, t: 0 }; drag = null; end(); editText(h); return; }
+        lastTap = { id: h.id, t: now };
+        if (!sel.includes(h)) sel = [h];
+        drag = { mode: 'move', last: p };
+      } else { sel = []; drag = { mode: 'marquee', a: p, b: p }; }
+      updCtx();
+    }
+  }
+  requestRender();
+});
+canvas.addEventListener('pointermove', e => {
+  const p = toBoard(e);
+  if (!pointers.has(e.pointerId)) { if (prefs.tool === 'eraser' && e.pointerType !== 'touch') { hoverP = p; requestRender(); } return; }
+  pointers.set(e.pointerId, p);
+  if (!drag) return;
+  if (drag.mode === 'pinch') {
+    if (pointers.size < 2) return;
+    const [a, b] = [...pointers.values()], it = drag.it, c = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    it.s = Math.max(0.15, Math.min(12, drag.s0 * dist(a, b) / drag.d0));
+    it.r = drag.r0 + Math.atan2(b[1] - a[1], b[0] - a[0]) - drag.a0;
+    it.x = drag.x0 + c[0] - drag.c0[0]; it.y = drag.y0 + c[1] - drag.c0[1];
+  } else if (drag.mode === 'draw') {
+    const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    (evs.length ? evs : [e]).forEach(ev => addPt(drag.it, toBoard(ev)));
+  } else if (drag.mode === 'erase') { hoverP = p; eraseAt(p); }
+  else if (drag.mode === 'arrow' || drag.mode === 'end2') { drag.it.x2 = p[0]; drag.it.y2 = p[1]; }
+  else if (drag.mode === 'end1') { drag.it.x1 = p[0]; drag.it.y1 = p[1]; }
+  else if (drag.mode === 'move') { const dx = p[0] - drag.last[0], dy = p[1] - drag.last[1]; sel.forEach(it => moveItem(it, dx, dy)); drag.last = p; }
+  else if (drag.mode === 'scale') { const it = drag.it, c = [it.x, it.y]; it.s = Math.max(0.15, Math.min(12, drag.s0 * dist(c, p) / Math.max(1, dist(c, drag.p0)))); }
+  else if (drag.mode === 'rotate') {
+    const it = drag.it; let r = drag.r0 + Math.atan2(p[1] - it.y, p[0] - it.x) - Math.atan2(drag.p0[1] - it.y, drag.p0[0] - it.x);
+    const step = PI / 12, sn = Math.round(r / step) * step; if (Math.abs(r - sn) < 0.05) r = sn; it.r = r;
+  } else if (drag.mode === 'marquee') drag.b = p;
+  requestRender();
+});
+function finishPointer(e) {
+  if (!pointers.has(e.pointerId)) return;
+  pointers.delete(e.pointerId);
+  if (pointers.size > 0) { if (drag && drag.mode === 'pinch') drag = { mode: 'none' }; return; }
+  if (drag) {
+    if (drag.mode === 'arrow' && dist([drag.it.x1, drag.it.y1], [drag.it.x2, drag.it.y2]) < 12) removeItem(drag.it);
+    if (drag.mode === 'marquee') {
+      const x0 = Math.min(drag.a[0], drag.b[0]), x1 = Math.max(drag.a[0], drag.b[0]), y0 = Math.min(drag.a[1], drag.b[1]), y1 = Math.max(drag.a[1], drag.b[1]);
+      if (x1 - x0 > 6 || y1 - y0 > 6) sel = items().filter(it => { const b = worldBox(it), cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2; return cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1; });
+    }
+    if (drag.mode === 'erase' && e.pointerType === 'touch') hoverP = null;
+  }
+  drag = null; end(); updCtx(); requestRender();
+}
+canvas.addEventListener('pointerup', finishPointer);
+canvas.addEventListener('pointercancel', finishPointer);
+canvas.addEventListener('pointerleave', e => { if (!pointers.has(e.pointerId) && hoverP) { hoverP = null; requestRender(); } });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+/* ---------- dialogs & toast ---------- */
+let dlgResolve = null;
+function ask(title, value, placeholder) {
+  $('#dlgTitle').textContent = title; const ta = $('#dlgText'); ta.value = value || ''; ta.placeholder = placeholder || '';
+  $('#dlg').hidden = false; setTimeout(() => { ta.focus(); ta.select(); }, 30);
+  return new Promise(res => { dlgResolve = res; });
+}
+function closeDlg(v) { $('#dlg').hidden = true; const r = dlgResolve; dlgResolve = null; if (r) r(v); }
+$('#dlgOk').onclick = () => closeDlg($('#dlgText').value.replace(/\s+$/, ''));
+$('#dlgCancel').onclick = () => closeDlg(null);
+$('#dlgText').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); $('#dlgOk').click(); } if (e.key === 'Escape') closeDlg(null); });
+let toastT = 0;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 2800); }
+
+/* ---------- selection actions ---------- */
+function editText(it) {
+  ask(it.kind === 'text' ? '改文字' : '改「' + (DEFS[it.def] ? DEFS[it.def].name : '') + '」里的字', it.text, '可以换行').then(t => {
+    if (t == null) return; mutate(() => { it.text = t; }); if (it.kind === 'text' && !t) mutate(() => removeItem(it));
+  });
+}
+const HAIR = [['none', '无'], ['long', '长发'], ['pony', '马尾'], ['short', '短发']];
+function updCtx() {
+  const bar = $('#ctxbar'); bar.innerHTML = '';
+  const has = sel.length > 0; bar.hidden = !has; $('#noteRow').hidden = has;
+  if (!has) return;
+  const B = (label, fn, cls) => { const b = document.createElement('button'); b.textContent = label; if (cls) b.className = cls; b.onclick = fn; bar.appendChild(b); };
+  const one = sel.length === 1 ? sel[0] : null;
+  if (one && (one.kind === 'text' || one.text !== undefined)) B('改字', () => editText(one));
+  if (one && one.opts) {
+    B(one.opts.name ? '名字：' + one.opts.name : '起名字', () => ask('角色名字（显示在头顶）', one.opts.name || '', '比如：陆昭').then(t => { if (t != null) mutate(() => { one.opts.name = t; }); }));
+    const hi = Math.max(0, HAIR.findIndex(h => h[0] === (one.opts.hair || 'none')));
+    B('发型：' + HAIR[hi][1], () => mutate(() => { one.opts.hair = HAIR[(hi + 1) % HAIR.length][0]; }));
+    B(one.opts.dress ? '裙子：有' : '裙子：无', () => mutate(() => { one.opts.dress = !one.opts.dress; }));
+  }
+  if (one && one.kind === 'arrow') B(one.dash ? '虚线' : '实线', () => mutate(() => { one.dash = !one.dash; }), 'on');
+  if (one && isT(one)) {
+    B('翻转', () => mutate(() => { one.flip = !one.flip; }));
+    B('放大', () => mutate(() => { one.s = Math.min(12, one.s * 1.15); }));
+    B('缩小', () => mutate(() => { one.s = Math.max(0.15, one.s / 1.15); }));
+    if (one.r) B('摆正', () => mutate(() => { one.r = 0; }));
+  }
+  B('复制', () => {
+    const copies = sel.map(it => { const c = clone(it); c.id = uid(); moveItem(c, 30, 30); return c; });
+    mutate(() => items().push(...copies)); sel = copies; updCtx(); requestRender();
+  });
+  B('放最前', () => mutate(() => { const L = items(); sel.forEach(it => { L.splice(L.indexOf(it), 1); L.push(it); }); }));
+  B('放最后', () => mutate(() => { const L = items(); sel.slice().reverse().forEach(it => { L.splice(L.indexOf(it), 1); L.unshift(it); }); }));
+  B('存为素材', saveMaterial);
+  B(sel.length > 1 ? '删除(' + sel.length + ')' : '删除', delSel, 'danger');
+}
+function delSel() { if (!sel.length) return; mutate(() => { const set = new Set(sel); page().items = items().filter(it => !set.has(it)); }); sel = []; updCtx(); requestRender(); }
+function saveMaterial() {
+  const its = sel.map(clone); let b = [1e9, 1e9, -1e9, -1e9];
+  sel.forEach(it => { const w = worldBox(it); b = [Math.min(b[0], w[0]), Math.min(b[1], w[1]), Math.max(b[2], w[2]), Math.max(b[3], w[3])]; });
+  const cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2;
+  its.forEach(it => moveItem(it, -cx, -cy));
+  const box = [b[0] - cx - 6, b[1] - cy - 6, b[2] - cx + 6, b[3] - cy + 6];
+  const guess = sel.length === 1 && sel[0].opts && sel[0].opts.name ? sel[0].opts.name : '';
+  ask('给这个素材起个名字', guess, '比如：陆昭、宗门大门、直播镜子').then(name => {
+    if (name == null) return;
+    mine.push({ id: uid(), name: name || '我的素材', items: its, box }); store.set('sbk.mine', mine);
+    prefs.cat = 'mine'; savePrefs(); buildLib(); toast('已存到「我的」，以后点一下就能放进画里');
+  });
+}
+
+/* ---------- tools panel ---------- */
+function setTool(t) { prefs.tool = t; savePrefs(); updTools(); if (t !== 'eraser') { hoverP = null; } if (t !== 'select' && sel.length) { sel = []; updCtx(); } requestRender(); }
+function updTools() {
+  document.querySelectorAll('.tool').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tool === prefs.tool)));
+  document.querySelectorAll('.sw').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.c === prefs.color)));
+  document.querySelectorAll('.wd').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.w === prefs.width)));
+  $('#pencilBtn').setAttribute('aria-pressed', String(!!prefs.pencil));
+}
+document.querySelectorAll('.tool').forEach(b => b.onclick = () => setTool(b.dataset.tool));
+COLORS.forEach(([c, n]) => { const b = document.createElement('button'); b.className = 'sw'; b.dataset.c = c; b.style.background = c; b.title = n; b.setAttribute('aria-label', n + '色');
+  b.onclick = () => { prefs.color = c; savePrefs(); updTools(); if (sel.length) mutate(() => sel.forEach(it => recolor(it, c))); }; $('#swatches').appendChild(b); });
+WIDTHS.forEach(([w, n]) => { const b = document.createElement('button'); b.className = 'wd'; b.dataset.w = w; b.title = n; b.setAttribute('aria-label', n + '线');
+  b.innerHTML = `<i style="height:${Math.max(2, w * 0.6)}px"></i>`;
+  b.onclick = () => { prefs.width = w; savePrefs(); updTools(); if (sel.length) mutate(() => sel.forEach(it => { if (it.kind === 'stroke' || it.kind === 'arrow') it.w = w; else if (it.kind === 'stamp') it.lw = w; })); };
+  $('#widths').appendChild(b); });
+$('#pencilBtn').onclick = () => { prefs.pencil = !prefs.pencil; prefs.pencilAuto = true; savePrefs(); updTools(); toast(prefs.pencil ? '只用笔画：手指只用来选择和挪动' : '手指也能画了'); };
+
+/* ---------- library panel ---------- */
+const CATS = [['fig', '人物'], ['force', '外力'], ['sym', '符号'], ['prop', '道具场景'], ['mine', '我的']];
+function thumbCanvas(size, drawFn) {
+  const c = document.createElement('canvas'), dpr = Math.min(window.devicePixelRatio || 1, 3);
+  c.width = size * dpr; c.height = size * dpr; const ctx = c.getContext('2d'); ctx.scale(dpr, dpr); drawFn(ctx); return c;
+}
+function fitItem(it, box, size, pad) {
+  const bw = box[2] - box[0], bh = box[3] - box[1], s = Math.min((size - pad) / bw, (size - pad) / bh);
+  it.s = s; it.x = size / 2 - (box[0] + box[2]) / 2 * s; it.y = size / 2 - (box[1] + box[3]) / 2 * s; return it;
+}
+function insertItem(it) {
+  const o = (insertN++ % 5) * 34 - 68; it.x = W / 2 + o; it.y = H / 2 + o * 0.6;
+  mutate(() => items().push(it)); sel = [it]; setTool('select'); updCtx(); requestRender();
+  if (matchMedia('(max-width: 899px)').matches) canvas.scrollIntoView({ block: 'nearest' });
+}
+function buildLib() {
+  const tabs = $('#tabs'); tabs.innerHTML = '';
+  CATS.forEach(([k, n]) => { const b = document.createElement('button'); b.textContent = n; b.setAttribute('aria-pressed', String(prefs.cat === k)); b.onclick = () => { prefs.cat = k; savePrefs(); buildLib(); $('#grid').scrollTop = 0; }; tabs.appendChild(b); });
+  const g = $('#grid'); g.innerHTML = '';
+  const size = matchMedia('(max-width: 899px)').matches ? 54 : 64;
+  if (prefs.cat === 'mine') {
+    if (!mine.length) { g.innerHTML = '<div class="empty"><b>把常用角色存起来</b><br>用画笔画好你的角色，切到「选择」，在画纸空白处拖一个框把它框住，点下面的「存为素材」。以后在这里点一下就能放进画里，还能翻转、放大、转方向。</div>'; return; }
+    mine.forEach(m => {
+      const t = document.createElement('button'); t.className = 'tile'; t.title = m.name;
+      t.appendChild(thumbCanvas(size, ctx => drawItem(ctx, fitItem({ kind: 'custom', items: m.items, box: m.box, r: 0, flip: false, color: ink0 }, m.box, size, 10), 0.5)));
+      const sp = document.createElement('span'); sp.textContent = m.name; t.appendChild(sp);
+      const x = document.createElement('span'); x.className = 'x'; x.textContent = '✕'; x.setAttribute('role', 'button'); x.setAttribute('aria-label', '删除素材');
+      x.onclick = ev => { ev.stopPropagation(); if (x.classList.contains('armed')) { mine = mine.filter(q => q !== m); store.set('sbk.mine', mine); buildLib(); } else { x.classList.add('armed'); x.textContent = '删除？'; setTimeout(() => { x.classList.remove('armed'); x.textContent = '✕'; }, 2500); } };
+      t.appendChild(x);
+      t.onclick = () => insertItem({ id: uid(), kind: 'custom', name: m.name, items: clone(m.items), box: m.box.slice(), x: 0, y: 0, s: 1, r: 0, flip: false, color: ink0 });
+      g.appendChild(t);
+    });
+    return;
+  }
+  ORDER.filter(d => d.cat === prefs.cat).forEach(d => {
+    const t = document.createElement('button'); t.className = 'tile'; t.title = d.name;
+    const demo = makeStamp(d, 0, 0, { lw: 2.2 }); const box = typeof d.box === 'function' ? d.box(demo) : d.box;
+    t.appendChild(thumbCanvas(size, ctx => drawItem(ctx, fitItem(demo, box, size, 10), 1)));
+    const sp = document.createElement('span'); sp.textContent = d.name; t.appendChild(sp);
+    t.onclick = () => { const it = makeStamp(d, 0, 0, { color: prefs.color, lw: prefs.width }); if (W < H && it.s > 1) it.s *= 0.85; insertItem(it); };
+    g.appendChild(t);
+  });
+}
+$('#libToggle').onclick = () => { prefs.libOpen = !prefs.libOpen; savePrefs(); updLibOpen(); };
+function updLibOpen() { $('#lib').classList.toggle('collapsed', !prefs.libOpen); $('#libToggle').textContent = prefs.libOpen ? '收起' : '展开素材'; }
+
+/* ---------- pages ---------- */
+function thumbDims() { const bw = 120, bh = matchMedia('(max-width: 899px)').matches ? 52 : 68; const k = Math.min(bw / W, bh / H); return [Math.round(W * k), Math.round(H * k)]; }
+function drawThumb(i) {
+  const c = document.querySelector(`.pg[data-i="${i}"] canvas`); if (!c || !doc.pages[i]) return;
+  const ctx = c.getContext('2d'); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+  ctx.setTransform(c.width / W, 0, 0, c.width / W, 0, 0); drawItems(ctx, doc.pages[i].items);
+}
+const thumbTimers = {};
+function thumbSoon(i) { clearTimeout(thumbTimers[i]); thumbTimers[i] = setTimeout(() => drawThumb(i), 220); }
+let allThumbT = 0;
+function refreshThumbsSoon() { clearTimeout(allThumbT); allThumbT = setTimeout(() => { doc.pages.forEach((_, i) => drawThumb(i)); buildLibSoon(); }, 300); }
+let libT = 0; function buildLibSoon() { clearTimeout(libT); libT = setTimeout(buildLib, 50); }
+function buildPages() {
+  const s = $('#strip'); s.innerHTML = ''; const [tw, th] = thumbDims(), dpr = Math.min(window.devicePixelRatio || 1, 2);
+  doc.pages.forEach((pg, i) => {
+    const b = document.createElement('button'); b.className = 'pg'; b.dataset.i = i; b.setAttribute('aria-label', '第 ' + (i + 1) + ' 格'); b.setAttribute('aria-current', String(i === cur));
+    const c = document.createElement('canvas'); c.width = tw * dpr; c.height = th * dpr; c.style.width = tw + 'px'; c.style.height = th + 'px';
+    b.appendChild(c); const n = document.createElement('b'); n.textContent = String(i + 1).padStart(2, '0'); b.appendChild(n);
+    b.onclick = () => goPage(i); s.appendChild(b); drawThumb(i);
+  });
+  const curEl = s.querySelector('[aria-current="true"]'); if (curEl) curEl.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+function goPage(i) { if (i === cur) return; cur = i; sel = []; store.set('sbk.cur', cur); document.querySelectorAll('.pg').forEach(b => b.setAttribute('aria-current', String(+b.dataset.i === cur))); syncNote(); updCtx(); render(); }
+function syncNote() { $('#note').value = page().note || ''; }
+$('#note').addEventListener('input', () => { begin(); page().note = $('#note').value; });
+$('#note').addEventListener('change', () => end());
+$('#note').addEventListener('blur', () => end());
+$('#addPage').onclick = () => { mutate(() => doc.pages.splice(cur + 1, 0, { note: '', items: [] })); cur++; sel = []; buildPages(); syncNote(); updCtx(); render(); };
+$('#dupPage').onclick = () => { const c = clone(page()); c.items.forEach(it => it.id = uid()); mutate(() => doc.pages.splice(cur + 1, 0, c)); cur++; sel = []; buildPages(); syncNote(); updCtx(); render(); toast('已复制成第 ' + (cur + 1) + ' 格，接着改动作就行'); };
+function armed(btn, label, fn) {
+  if (btn.classList.contains('armed')) { btn.classList.remove('armed'); btn.textContent = label; fn(); return; }
+  btn.classList.add('armed'); btn.textContent = '再点一次'; setTimeout(() => { btn.classList.remove('armed'); btn.textContent = label; }, 2500);
+}
+$('#clearPage').onclick = e => { if (!items().length) return; armed(e.currentTarget, '清空本格', () => { mutate(() => { page().items = []; }); sel = []; updCtx(); render(); }); };
+$('#delPage').onclick = e => armed(e.currentTarget, '删除本格', () => {
+  mutate(() => { doc.pages.splice(cur, 1); if (!doc.pages.length) doc.pages.push({ note: '', items: [] }); });
+  cur = Math.min(cur, doc.pages.length - 1); sel = []; buildPages(); syncNote(); updCtx(); render(); toast('删掉了，点「撤销」可以找回');
+});
+
+/* ---------- ratio ---------- */
+function applyRatio() { [W, H] = RATIOS[doc.ratio]; document.querySelectorAll('#ratioSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.r === doc.ratio))); layout(); }
+document.querySelectorAll('#ratioSeg button').forEach(b => b.onclick = () => {
+  const r = b.dataset.r; if (r === doc.ratio) return; const [nw, nh] = RATIOS[r], fx = nw / W, fy = nh / H;
+  mutate(() => { doc.pages.forEach(pg => pg.items.forEach(it => { const bx = worldBox(it), cx = (bx[0] + bx[2]) / 2, cy = (bx[1] + bx[3]) / 2; moveItem(it, cx * fx - cx, cy * fy - cy); })); doc.ratio = r; });
+  sel = []; updCtx(); applyRatio(); buildPages();
+});
+
+/* ---------- export ---------- */
+function collectStrings() {
+  const out = new Set(['镜分草图备注0123456789']);
+  const walk = it => { if (it.text) out.add(it.text); if (it.opts && it.opts.name) out.add(it.opts.name); if (it.items) it.items.forEach(walk); };
+  doc.pages.forEach(pg => { if (pg.note) out.add(pg.note); pg.items.forEach(walk); });
+  return [...out];
+}
+async function fontsReady() {
+  if (!document.fonts || !document.fonts.load) return;
+  const jobs = collectStrings().map(s => document.fonts.load('40px "ZCOOL KuaiLe"', s).catch(() => {}));
+  await Promise.race([Promise.all(jobs), new Promise(r => setTimeout(r, 2500))]);
+}
+function pageCanvas(pg, scale) {
+  const c = document.createElement('canvas'); c.width = Math.round(W * scale); c.height = Math.round(H * scale);
+  const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); ctx.setTransform(scale, 0, 0, scale, 0, 0); drawItems(ctx, pg.items); return c;
+}
+function wrapLines(ctx, text, maxW, maxLines) {
+  const out = []; let line = '';
+  for (const ch of Array.from(String(text || '').replace(/\n/g, ' '))) { if (ctx.measureText(line + ch).width > maxW && line) { out.push(line); line = ch; if (out.length === maxLines) break; } else line += ch; }
+  if (out.length < maxLines && line) out.push(line);
+  if (out.length === maxLines && out.join('').length < Array.from(String(text || '')).length) out[maxLines - 1] = out[maxLines - 1].slice(0, -1) + '…';
+  return out;
+}
+function sheetCanvas() {
+  const portrait = W < H, cols = portrait ? 3 : 2, cw = portrait ? 420 : 760, chh = Math.round(cw * H / W), lab = 86, pad = 40, top = 100;
+  const n = doc.pages.length, rows = Math.ceil(n / cols);
+  const c = document.createElement('canvas'); c.width = pad * 2 + cols * cw + (cols - 1) * pad; c.height = top + rows * (chh + lab + pad) + pad / 2;
+  const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+  ctx.fillStyle = '#1C1F24'; ctx.textBaseline = 'middle'; ctx.font = `44px ${HAND}`; ctx.fillText('分镜草图', pad, 54);
+  ctx.font = `22px ${HAND}`; ctx.fillStyle = '#6B717A'; ctx.textAlign = 'right';
+  const d = new Date(); ctx.fillText(`${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}　共 ${n} 格`, c.width - pad, 58); ctx.textAlign = 'left';
+  doc.pages.forEach((pg, i) => {
+    const x = pad + (i % cols) * (cw + pad), y = top + Math.floor(i / cols) * (chh + lab + pad);
+    ctx.drawImage(pageCanvas(pg, cw / W), x, y, cw, chh);
+    ctx.strokeStyle = '#1C1F24'; ctx.lineWidth = 2; ctx.strokeRect(x, y, cw, chh);
+    ctx.fillStyle = '#C93A2A'; ctx.font = `26px ${HAND}`; ctx.fillText('镜 ' + String(i + 1).padStart(2, '0'), x, y + chh + 24);
+    if (pg.note) { ctx.fillStyle = '#1C1F24'; ctx.font = `22px ${HAND}`; wrapLines(ctx, pg.note, cw - 96, 2).forEach((l, j) => ctx.fillText(l, x + 92, y + chh + 24 + j * 30)); }
+  });
+  return c;
+}
+let lastBlobFn = null;
+async function doExport(all) {
+  $('#expChoose').hidden = true; toast('正在生成图片…');
+  await fontsReady();
+  const c = all ? sheetCanvas() : pageCanvas(page(), 1);
+  $('#expImg').src = c.toDataURL('image/png'); $('#expTitle').textContent = all ? '整套分镜表' : '第 ' + (cur + 1) + ' 格';
+  lastBlobFn = () => new Promise(res => c.toBlob(res, 'image/png'));
+  $('#toast').hidden = true; $('#expShow').hidden = false;
+}
+$('#exportBtn').onclick = () => { $('#expChoose').hidden = false; };
+$('#expCancel').onclick = () => { $('#expChoose').hidden = true; };
+$('#expOne').onclick = () => doExport(false);
+$('#expAll').onclick = () => doExport(true);
+$('#expClose').onclick = () => { $('#expShow').hidden = true; };
+$('#expCopy').onclick = () => {
+  try {
+    if (!window.ClipboardItem || !navigator.clipboard || !navigator.clipboard.write) throw new Error('no');
+    navigator.clipboard.write([new ClipboardItem({ 'image/png': lastBlobFn() })]).then(() => toast('已复制，可以粘贴到别的应用'), () => toast('这里不能直接复制，请长按图片保存'));
+  } catch (e) { toast('这里不能直接复制，请长按图片保存'); }
+};
+document.querySelectorAll('.modal').forEach(m => m.addEventListener('pointerdown', e => { if (e.target === m) { if (m.id === 'dlg') closeDlg(null); else m.hidden = true; } }));
+
+/* ---------- keyboard ---------- */
+document.addEventListener('keydown', e => {
+  const tag = (e.target && e.target.tagName) || ''; if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+  const mod = e.metaKey || e.ctrlKey;
+  if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
+  if (mod) return;
+  if (e.key === 'Delete' || e.key === 'Backspace') { if (sel.length) { e.preventDefault(); delSel(); } return; }
+  if (e.key === 'Escape') { sel = []; updCtx(); requestRender(); return; }
+  const map = { v: 'select', p: 'pen', b: 'pen', e: 'eraser', a: 'arrow', t: 'text' }; const t = map[e.key.toLowerCase()]; if (t) setTool(t);
+});
+
+/* ---------- boot ---------- */
+$('#undoBtn').onclick = undo; $('#redoBtn').onclick = redo;
+updTools(); updUndo(); updLibOpen(); buildLib(); syncNote(); updCtx();
+applyRatio(); buildPages();
+new ResizeObserver(() => layout()).observe(wrap);
+let lastNarrow = matchMedia('(max-width: 899px)').matches;
+window.addEventListener('resize', () => { const n = matchMedia('(max-width: 899px)').matches; if (n !== lastNarrow) { lastNarrow = n; buildLib(); buildPages(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { store.set('sbk.doc', doc); store.set('sbk.cur', cur); } });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { requestRender(); refreshThumbsSoon(); });
+})();
+</script>
+</body>
+</html>
