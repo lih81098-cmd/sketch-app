@@ -1,0 +1,898 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="3D动作台">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>3D 动作台</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap">
+<style>
+/* Layout: scene list left, 3D view in the middle with the camera bar under it, pose controls right, frame strip along the bottom. */
+:root{
+  --desk:#E4E7EB; --panel:#F5F6F8; --raise:#FFFFFF; --ink:#1C1F24; --muted:#646B75; --line:#D0D5DC;
+  --accent:#C93A2A; --accent-soft:#F7E1DD; --scrim:rgba(18,20,24,.45); --shadow:0 1px 2px rgba(20,24,30,.10),0 8px 24px rgba(20,24,30,.12);
+  --hand:"ZCOOL KuaiLe","PingFang SC","Microsoft YaHei",sans-serif;
+  --ui:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --desk:#14171B; --panel:#1D2127; --raise:#262B32; --ink:#E7E9EC; --muted:#9AA1AB; --line:#333941;
+  --accent:#EE6A55; --accent-soft:#3A2522; --scrim:rgba(0,0,0,.6); --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.45); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --desk:#14171B; --panel:#1D2127; --raise:#262B32; --ink:#E7E9EC; --muted:#9AA1AB; --line:#333941;
+  --accent:#EE6A55; --accent-soft:#3A2522; --scrim:rgba(0,0,0,.6); --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.45); color-scheme:dark}
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{height:100%;box-sizing:border-box}
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+body{height:100%;margin:0;background:var(--desk);color:var(--ink);font:13px/1.4 var(--ui);overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+a{color:inherit}
+
+#app{height:100%;display:grid;gap:10px;grid-template-columns:200px minmax(0,1fr) 290px;grid-template-rows:auto minmax(0,1fr) auto;
+  grid-template-areas:"head head head" "left mid right" "frames frames frames";
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:10px}
+header{grid-area:head;display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
+.brand{font-family:var(--hand);font-size:24px;white-space:nowrap;margin-right:4px}
+.grow{flex:1}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:6px 11px;border-radius:9px;background:var(--panel);border:1px solid var(--line);white-space:nowrap;text-decoration:none}
+.btn:disabled{opacity:.35;cursor:default}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.on{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.seg{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:2px}
+.seg button{padding:5px 10px;border-radius:8px;color:var(--muted);white-space:nowrap}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--desk)}
+
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;min-height:0;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:12px}
+.panel h3{margin:0 0 6px;font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.04em}
+#left{grid-area:left}
+#right{grid-area:right}
+.addgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.addgrid.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.addgrid button{padding:6px 4px;border-radius:8px;background:var(--raise);border:1px solid var(--line);white-space:nowrap;font-size:12px}
+.list{display:flex;flex-direction:column;gap:2px}
+.list button{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;text-align:left;min-width:0}
+.list button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.list button[aria-current="true"]{background:var(--accent-soft);color:var(--accent)}
+.dot{width:10px;height:10px;border-radius:50%;flex:none;box-shadow:0 0 0 1px rgba(0,0,0,.15)}
+.muted{color:var(--muted)}
+.tip{color:var(--muted);font-size:12px;line-height:1.6}
+.tip kbd{font:11px var(--ui);background:var(--raise);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+
+#mid{grid-area:mid;display:flex;flex-direction:column;gap:8px;min-width:0;min-height:0}
+#view{flex:1;min-height:0;position:relative}
+#view canvas{position:absolute;inset:0;margin:auto;border-radius:3px;box-shadow:var(--shadow);touch-action:none;display:block}
+#labels{position:absolute;pointer-events:none;overflow:hidden}
+#labels div{position:absolute;transform:translate(-50%,-100%);font-family:var(--hand);font-size:15px;color:#1C1F24;background:rgba(255,255,255,.82);padding:0 6px;border-radius:6px;white-space:nowrap}
+#topTag{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:var(--ink);color:var(--desk);padding:4px 10px;border-radius:8px;font-size:12px}
+#cambar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:center}
+.rng{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.rng input[type=range]{width:130px;accent-color:var(--accent)}
+.rng output{min-width:44px;font-variant-numeric:tabular-nums;color:var(--muted)}
+.chk{display:flex;align-items:center;gap:5px;white-space:nowrap}
+
+.presets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.presets button{padding:7px 2px;border-radius:8px;background:var(--raise);border:1px solid var(--line);font-family:var(--hand);font-size:15px}
+.presets button:active{background:var(--accent-soft)}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.chip{display:inline-flex;align-items:center;border-radius:8px;background:var(--raise);border:1px solid var(--line);overflow:hidden}
+.chip button{padding:5px 8px}
+.chip button.x{padding:5px 7px;color:var(--muted);border-left:1px solid var(--line)}
+.chip button.x.armed{background:var(--accent);color:#fff}
+.bodymap{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.bodymap button{padding:5px 2px;border-radius:7px;background:var(--raise);border:1px solid var(--line);font-size:12px}
+.bodymap button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.bodymap span{display:block}
+.jt{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.jt b{font-family:var(--hand);font-weight:400;font-size:20px}
+.sliders{display:flex;flex-direction:column;gap:6px}
+.sl{display:grid;grid-template-columns:56px minmax(0,1fr) 46px;align-items:center;gap:6px}
+.sl input{width:100%;accent-color:var(--accent)}
+.sl output{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+.row{display:flex;gap:5px;flex-wrap:wrap}
+.row .btn{padding:5px 9px;font-size:12px}
+.btn.danger{color:var(--accent)}
+
+#frames{grid-area:frames;display:flex;gap:10px;align-items:stretch;min-width:0}
+.facts{display:grid;grid-template-columns:auto auto;gap:4px;flex:none}
+.facts .btn{padding:5px 9px;font-size:12px}
+.facts .btn.armed{background:var(--accent);border-color:var(--accent);color:#fff}
+#strip{display:flex;gap:8px;overflow-x:auto;min-width:0;flex:1;padding:2px}
+.fr{position:relative;flex:none;border-radius:5px;padding:0;display:block}
+.fr img{display:block;height:68px;border-radius:4px;box-shadow:0 0 0 1px var(--line);background:#E9EBEE}
+.fr[aria-current="true"] img{box-shadow:0 0 0 2.5px var(--accent)}
+.fr b{position:absolute;left:4px;top:3px;font-family:var(--hand);font-weight:400;font-size:13px;background:rgba(255,255,255,.85);color:#1C1F24;border-radius:4px;padding:0 4px}
+
+.modal{position:fixed;inset:0;background:var(--scrim);display:grid;place-items:center;z-index:50;
+  padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.card{background:var(--panel);color:var(--ink);border-radius:16px;box-shadow:var(--shadow);padding:16px;width:min(440px,100%);display:flex;flex-direction:column;gap:12px;max-height:100%}
+.card.wide{width:min(1000px,100%)}
+.card h2{margin:0;font-family:var(--hand);font-weight:400;font-size:22px}
+.card input[type=text]{width:100%;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--raise);color:var(--ink);padding:0 12px;font:16px var(--ui);-webkit-user-select:text;user-select:text}
+.end{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.end .btn{padding:8px 16px}
+.shot{overflow:auto;min-height:0;border-radius:10px;background:var(--desk);padding:8px;display:grid;place-items:center}
+.shot img{max-width:100%;max-height:60vh;height:auto;display:block;border-radius:4px;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
+.opts{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--desk);padding:9px 16px;border-radius:12px;z-index:60;max-width:calc(100% - 32px);text-align:center}
+
+@media (max-width: 1000px){
+  body{overflow:auto}
+  #app{height:auto;min-height:100%;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 56vh auto auto auto;grid-template-areas:"head" "mid" "frames" "right" "left"}
+  .panel{overflow:visible}
+}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand">3D 动作台</div>
+    <a class="btn" href="index.html" title="回到 2D 分镜草图本">2D 草图本</a>
+    <div class="seg" id="aspectSeg" role="group" aria-label="画幅"><button data-a="16:9">横 16:9</button><button data-a="9:16">竖 9:16</button></div>
+    <div class="grow"></div>
+    <button class="btn" id="undoBtn" title="撤销 Ctrl+Z">撤销</button>
+    <button class="btn" id="redoBtn" title="重做 Ctrl+Shift+Z">重做</button>
+    <button class="btn" id="topBtn" title="从正上方看站位（T）">俯视站位</button>
+    <button class="btn primary" id="exportBtn">导出图片</button>
+  </header>
+
+  <aside class="panel" id="left">
+    <section><h3>添加人物</h3><div class="addgrid"><button id="addM">＋ 男</button><button id="addF">＋ 女</button></div></section>
+    <section><h3>兵器（先选中人物，会直接握在右手）</h3><div class="addgrid three" id="addWeapons"></div></section>
+    <section><h3>场景</h3><div class="addgrid three" id="addScene"></div></section>
+    <section><h3>破坏 / 特效（先选中人物，就落在他头上/脚下）</h3><div class="addgrid" id="addFx"></div></section>
+    <section><h3>本帧里的东西</h3><div class="list" id="outline"></div></section>
+  </aside>
+
+  <section id="mid">
+    <div id="view"><div id="labels"></div><div id="topTag" hidden>俯视站位：拖动平移，滚轮缩放。再点「俯视站位」回到机位</div></div>
+    <div id="cambar">
+      <label class="rng" title="焦段越大越像特写，越小越广">焦段 <input type="range" id="focal" min="14" max="135" step="1"><output id="focalO"></output></label>
+      <label class="rng" title="镜头左右倾斜（荷兰角）">倾斜 <input type="range" id="roll" min="-35" max="35" step="1"><output id="rollO"></output></label>
+      <label class="chk"><input type="checkbox" id="gridChk"> 地面网格</label>
+      <label class="chk"><input type="checkbox" id="nameChk"> 显示名字</label>
+      <span class="muted">左键转视角 · 右键平移 · 滚轮推拉</span>
+    </div>
+  </section>
+
+  <aside class="panel" id="right"></aside>
+
+  <footer id="frames">
+    <div class="facts">
+      <button class="btn" id="dupFrame" title="把这一帧复制一份，接着改下一个动作">＋ 下一帧</button>
+      <button class="btn" id="delFrame">删除本帧</button>
+      <button class="btn" id="leftFrame" title="往前挪">← 前移</button>
+      <button class="btn" id="rightFrame" title="往后挪">后移 →</button>
+    </div>
+    <div id="strip"></div>
+  </footer>
+</div>
+
+<div class="modal" id="dlg" hidden>
+  <div class="card" role="dialog" aria-modal="true" aria-labelledby="dlgT">
+    <h2 id="dlgT"></h2><input type="text" id="dlgIn" autocomplete="off">
+    <div class="end"><button class="btn" id="dlgNo">取消</button><button class="btn primary" id="dlgOk">确定</button></div>
+  </div>
+</div>
+<div class="modal" id="exp" hidden>
+  <div class="card wide" role="dialog" aria-modal="true">
+    <h2>导出图片</h2>
+    <div class="opts">
+      <div class="seg" id="expMode"><button data-m="one" aria-pressed="true">本帧</button><button data-m="grid" aria-pressed="false">所有帧拼宫格</button></div>
+      <label class="chk"><input type="checkbox" id="expNum" checked> 格子标序号</label>
+      <label class="chk"><input type="checkbox" id="expGrid"> 带地面网格</label>
+      <label class="chk"><input type="checkbox" id="expName"> 带名字</label>
+      <button class="btn primary" id="expGo">生成</button>
+    </div>
+    <p class="tip" id="expHint">宫格按帧的顺序排：1–4 帧拼 2×2，5–9 帧拼 3×3，更多帧每行 3 张。</p>
+    <div class="shot" id="expShot" hidden><img id="expImg" alt="导出的参考图"></div>
+    <div class="end"><a class="btn primary" id="expDl" download="参考图.png" hidden>下载图片</a><button class="btn" id="expClose">关闭</button></div>
+  </div>
+</div>
+<div id="toast" hidden></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from './vendor/OrbitControls.js';
+import { TransformControls } from './vendor/TransformControls.js';
+
+const $ = s => document.querySelector(s);
+const D = Math.PI / 180, V3 = THREE.Vector3, Q = THREE.Quaternion;
+const uid = () => Math.random().toString(36).slice(2, 9);
+const r5 = n => Math.round(n * 1e5) / 1e5;
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+function rng(seed) { let a = (seed >>> 0) || 1; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+let toastT = 0;
+function toast(m) { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2800); }
+
+/* ============ mannequin ============ */
+const SEX = {
+  m: { s: 1, shX: .19, hipX: .10, chestW: .36, waistW: .27, pelvW: .31, armR: .047, legR: .066 },
+  f: { s: .93, shX: .165, hipX: .105, chestW: .30, waistW: .23, pelvW: .345, armR: .04, legR: .062 }
+};
+const JN = { root: '整体', spine: '腰', chest: '胸', neck: '脖子', head: '头', lSh: '左肩', lEl: '左肘', lWr: '左手', rSh: '右肩', rEl: '右肘', rWr: '右手', lHip: '左胯', lKn: '左膝', lAn: '左脚', rHip: '右胯', rKn: '右膝', rAn: '右脚' };
+const JLONG = { lSh: '左肩（大臂）', rSh: '右肩（大臂）', lEl: '左肘（小臂）', rEl: '右肘（小臂）', lHip: '左胯（大腿）', rHip: '右胯（大腿）', lKn: '左膝（小腿）', rKn: '右膝（小腿）', lWr: '左手腕', rWr: '右手腕', lAn: '左脚踝', rAn: '右脚踝', root: '整个人' };
+const JOINTS = Object.keys(JN);
+const ENDS = { lWr: ['lSh', 'lEl', -1, 1], rWr: ['rSh', 'rEl', -1, -1], lAn: ['lHip', 'lKn', 1, 1], rAn: ['rHip', 'rKn', 1, -1] };
+const PCOL = ['#4F7BC4', '#C4625A', '#5C9A6B', '#C9973A', '#8065B5', '#3F9AA5', '#B5577F', '#6B6F78'];
+const BASE_Y = .98;
+
+function mat(c, extra) { return new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .55, metalness: .02 }, extra || {})); }
+function buildPerson(d) {
+  const S = SEX[d.sex] || SEX.m, col = new THREE.Color(d.color), M = mat(col), Md = mat(col.clone().multiplyScalar(.6)), Mh = mat('#3A3330');
+  const joints = {};
+  const J = (name, parent, x, y, z) => { const o = new THREE.Object3D(); o.position.set(x, y, z); o.userData = { joint: name, meshes: [] }; if (parent) parent.add(o); joints[name] = o; return o; };
+  const add = (j, geo, m, x, y, z, sx, sy, sz) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); if (sx) me.scale.set(sx, sy, sz); me.castShadow = true; me.receiveShadow = true; j.add(me); j.userData.meshes.push(me); return me; };
+  const sph = new THREE.SphereGeometry(1, 24, 16);
+  const cap = (r, L) => new THREE.CapsuleGeometry(r, Math.max(.01, L - r * 1.2), 6, 16);
+  const dot = (j, r) => add(j, new THREE.SphereGeometry(r, 16, 12), Md, 0, 0, 0);
+
+  const root = J('root', null, 0, BASE_Y, 0); root.rotation.order = 'YXZ'; root.scale.setScalar(S.s);
+  add(root, sph, M, 0, -.02, 0, S.pelvW / 2, .1, .11);
+  const spine = J('spine', root, 0, .06, 0); add(spine, sph, M, 0, .08, 0, S.waistW / 2, .12, .095);
+  const chest = J('chest', spine, 0, .2, 0); add(chest, sph, M, 0, .12, 0, S.chestW / 2, .16, .11);
+  if (d.sex === 'f') { add(chest, sph, M, .055, .1, .075, .058, .055, .05); add(chest, sph, M, -.055, .1, .075, .058, .055, .05); }
+  const neck = J('neck', chest, 0, .27, 0); add(neck, new THREE.CylinderGeometry(.045, .05, .1, 14), M, 0, .04, 0);
+  const head = J('head', neck, 0, .08, 0); add(head, sph, M, 0, .1, 0, .095, .118, .105);
+  add(head, new THREE.BoxGeometry(.022, .035, .03), Md, 0, .09, .1);
+  if (d.sex === 'f') { add(head, sph, Mh, 0, .12, -.02, .1, .122, .1); add(head, cap(.045, .26), Mh, 0, -.02, -.12); }
+  const hands = {};
+  for (const [s, sx] of [['l', 1], ['r', -1]]) {
+    const sh = J(s + 'Sh', chest, sx * S.shX, .22, 0); dot(sh, S.armR * 1.1); add(sh, cap(S.armR, .29), M, 0, -.145, 0);
+    const el = J(s + 'El', sh, 0, -.29, 0); dot(el, S.armR * .95); add(el, cap(S.armR * .85, .26), M, 0, -.13, 0);
+    const wr = J(s + 'Wr', el, 0, -.26, 0); dot(wr, S.armR * .75);
+    const open = add(wr, new THREE.BoxGeometry(.03, .16, .08), M, 0, -.085, .005);
+    const fist = add(wr, new THREE.BoxGeometry(.065, .085, .09), M, 0, -.05, .005);
+    hands[s] = { open, fist };
+    const hp = J(s + 'Hip', root, sx * S.hipX, -.04, 0); dot(hp, S.legR * .95); add(hp, cap(S.legR, .44), M, 0, -.22, 0);
+    const kn = J(s + 'Kn', hp, 0, -.44, 0); dot(kn, S.legR * .82); add(kn, cap(S.legR * .78, .43), M, 0, -.215, 0);
+    const an = J(s + 'An', kn, 0, -.43, 0); dot(an, S.legR * .62); add(an, new THREE.BoxGeometry(.085, .06, .22), M, 0, -.04, .05);
+  }
+  for (const n in joints) for (const me of joints[n].userData.meshes) me.userData = { pick: 'joint', person: d.id, joint: n };
+  const P = { d, root, joints, hands, S, mats: [M, Md, Mh] };
+  root.userData.person = P;
+  if (d.root) { root.position.fromArray(d.root.p); root.quaternion.fromArray(d.root.q); } else root.position.y = BASE_Y * S.s;
+  if (d.joints) for (const n in d.joints) if (joints[n] && n !== 'root') joints[n].quaternion.fromArray(d.joints[n]);
+  setFist(P, 'l', !!(d.fist && d.fist.l)); setFist(P, 'r', !!(d.fist && d.fist.r));
+  return P;
+}
+function setFist(P, s, v) { P.d.fist = P.d.fist || {}; P.d.fist[s] = v; P.hands[s].open.visible = !v; P.hands[s].fist.visible = v; }
+function serPerson(P) {
+  const j = {}; for (const n of JOINTS) if (n !== 'root') j[n] = P.joints[n].quaternion.toArray().map(r5);
+  return { id: P.d.id, sex: P.d.sex, name: P.d.name, color: P.d.color, fist: Object.assign({}, P.d.fist), root: { p: P.root.position.toArray().map(r5), q: P.root.quaternion.toArray().map(r5) }, joints: j };
+}
+
+/* two-bone IK: put the hand/foot of a limb at a world position */
+const _v = new V3();
+function solveIK(P, end, targetW) {
+  const [un, mn, sign, side] = ENDS[end], U = P.joints[un], M = P.joints[mn], E = P.joints[end];
+  U.parent.updateWorldMatrix(true, false);
+  const T = U.parent.worldToLocal(targetW.clone()).sub(U.position);
+  if (T.lengthSq() < 1e-8) return;
+  const a = M.position.length(), b = E.position.length();
+  const d = Math.min(Math.max(T.length(), Math.abs(a - b) + 1e-4), a + b - 1e-4);
+  const bend = Math.PI - Math.acos(Math.min(1, Math.max(-1, (a * a + b * b - d * d) / (2 * a * b))));
+  const pole0 = M.position.clone().applyQuaternion(U.quaternion);
+  M.rotation.set(sign * bend, 0, 0);
+  const h0 = E.position.clone().applyQuaternion(M.quaternion).add(M.position);
+  const Tn = T.clone().normalize();
+  const q1 = new Q().setFromUnitVectors(h0.normalize(), Tn);
+  const proj = v => v.clone().sub(Tn.clone().multiplyScalar(v.dot(Tn)));
+  let pp = proj(pole0);
+  if (pp.lengthSq() < 1e-5) pp = proj(sign < 0 ? new V3(side * .3, -.2, -1) : new V3(0, 0, 1));
+  const ep = proj(M.position.clone().applyQuaternion(q1));
+  if (pp.lengthSq() > 1e-8 && ep.lengthSq() > 1e-8) q1.premultiply(new Q().setFromAxisAngle(Tn, Math.atan2(ep.clone().cross(pp).dot(Tn), ep.dot(pp))));
+  U.quaternion.copy(q1);
+}
+
+/* ============ poses ============ */
+const PRESETS = [
+  { name: '站', j: { lSh: [0, 0, 6], rSh: [0, 0, -6], lEl: [-8, 0, 0], rEl: [-8, 0, 0] } },
+  { name: '走', y: -.02, j: { spine: [3, 0, 0], lHip: [-25, 0, 0], lKn: [10, 0, 0], lAn: [-10, 0, 0], rHip: [15, 0, 0], rKn: [22, 0, 0], rAn: [12, 0, 0], rSh: [-22, 0, -4], rEl: [-22, 0, 0], lSh: [20, 0, 4], lEl: [-12, 0, 0] } },
+  { name: '跑', y: -.05, fist: [1, 1], j: { spine: [12, 0, 0], chest: [4, 0, 0], head: [-10, 0, 0], lHip: [-62, 0, 0], lKn: [85, 0, 0], lAn: [10, 0, 0], rHip: [28, 0, 0], rKn: [75, 0, 0], rAn: [30, 0, 0], rSh: [-55, 0, -6], rEl: [-90, 0, 0], lSh: [45, 0, 6], lEl: [-80, 0, 0] } },
+  { name: '跳', y: .45, j: { spine: [-6, 0, 0], head: [-8, 0, 0], lHip: [-70, 0, 4], lKn: [95, 0, 0], lAn: [30, 0, 0], rHip: [-45, 0, -4], rKn: [105, 0, 0], rAn: [30, 0, 0], lSh: [-150, 0, 18], rSh: [-150, 0, -18], lEl: [-12, 0, 0], rEl: [-12, 0, 0] } },
+  { name: '蹲', y: -.57, j: { spine: [32, 0, 0], chest: [10, 0, 0], head: [-30, 0, 0], lHip: [-100, 0, 8], lKn: [130, 0, 0], lAn: [-30, 0, 0], rHip: [-100, 0, -8], rKn: [130, 0, 0], rAn: [-30, 0, 0], lSh: [-55, 0, 8], rSh: [-55, 0, -8], lEl: [-40, 0, 0], rEl: [-40, 0, 0] } },
+  { name: '坐', y: -.44, j: { lHip: [-90, 0, 4], lKn: [90, 0, 0], rHip: [-90, 0, -4], rKn: [90, 0, 0], lSh: [-28, 0, 6], rSh: [-28, 0, -6], lEl: [-55, 0, 0], rEl: [-55, 0, 0] } },
+  { name: '单膝跪', y: -.45, j: { lHip: [-90, 0, 6], lKn: [90, 0, 0], rHip: [0, 0, -4], rKn: [90, 0, 0], lSh: [-35, 0, 8], lEl: [-60, 0, 0], rSh: [0, 0, -8], rEl: [-10, 0, 0] } },
+  { name: '躺', y: -.85, tilt: [-90, 0], j: { lSh: [0, 0, 55], rSh: [0, 0, -55], lEl: [-10, 0, 0], rEl: [-10, 0, 0] } },
+];
+let myPoses = store.get('pose3d.mine', []); if (!Array.isArray(myPoses)) myPoses = [];
+function applyPose(P, pr) {
+  const e = new THREE.Euler().setFromQuaternion(P.root.quaternion, 'YXZ'), t = pr.tilt || [0, 0];
+  P.root.rotation.set(t[0] * D, e.y, t[1] * D, 'YXZ');
+  P.root.position.y = (BASE_Y + (pr.y || 0)) * P.S.s;
+  for (const n of JOINTS) { if (n === 'root') continue; const v = (pr.j && pr.j[n]) || [0, 0, 0]; P.joints[n].rotation.set(v[0] * D, v[1] * D, v[2] * D); }
+  if (pr.fist) { setFist(P, 'l', !!pr.fist[0]); setFist(P, 'r', !!pr.fist[1]); }
+}
+function capturePose(P, name) {
+  const e = new THREE.Euler().setFromQuaternion(P.root.quaternion, 'YXZ'), j = {};
+  for (const n of JOINTS) { if (n === 'root') continue; const r = P.joints[n].rotation; j[n] = [r.x / D, r.y / D, r.z / D].map(v => Math.round(v * 10) / 10); }
+  return { name, y: r5(P.root.position.y / P.S.s - BASE_Y), tilt: [Math.round(e.x / D), Math.round(e.z / D)], j, fist: [P.d.fist.l ? 1 : 0, P.d.fist.r ? 1 : 0] };
+}
+function mirrorPose(P) {
+  const m = q => new Q(q.x, -q.y, -q.z, q.w);
+  for (const n of ['spine', 'chest', 'neck', 'head']) P.joints[n].quaternion.copy(m(P.joints[n].quaternion));
+  for (const b of ['Sh', 'El', 'Wr', 'Hip', 'Kn', 'An']) { const L = P.joints['l' + b], R = P.joints['r' + b], ql = m(L.quaternion), qr = m(R.quaternion); L.quaternion.copy(qr); R.quaternion.copy(ql); }
+  const fl = P.d.fist.l, fr = P.d.fist.r; setFist(P, 'l', fr); setFist(P, 'r', fl);
+  P.root.children.forEach(c => { if (c.userData.propId) { /* weapons stay in their hand */ } });
+}
+
+/* ============ props ============ */
+const steel = () => mat('#A9B1BA', { metalness: .55, roughness: .35 }), dark = () => mat('#3B3632'), stone = c => mat(c || '#9C958A', { flatShading: true, roughness: .9 });
+function rockGeo(seed, detail) {
+  const R = rng(seed), g = new THREE.IcosahedronGeometry(1, detail == null ? 2 : detail), p = g.attributes.position, ks = [];
+  for (let i = 0; i < 5; i++) ks.push([new V3(R() - .5, R() - .5, R() - .5).normalize().multiplyScalar(2 + R() * 3), R() * 6.28, .05 + R() * .09]);
+  for (let i = 0; i < p.count; i++) {
+    _v.fromBufferAttribute(p, i).normalize(); let f = 1;
+    for (const [k, ph, amp] of ks) f += Math.sin(_v.dot(k) + ph) * amp;
+    p.setXYZ(i, _v.x * f, _v.y * f * .86, _v.z * f);
+  }
+  g.computeVertexNormals(); return g;
+}
+function trail(g, color, len, n) {
+  const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .32, depthWrite: false });
+  for (let i = 0; i < n; i++) {
+    const a = i / n * Math.PI * 2, L = len * (.7 + .3 * Math.sin(i * 2.7) * Math.sin(i * 2.7)), r = .55 + .25 * Math.cos(i * 1.9);
+    const c = new THREE.Mesh(new THREE.ConeGeometry(.16, L, 10, 1, true), m); c.position.set(Math.cos(a) * r, .6 + L / 2, Math.sin(a) * r); g.add(c);
+  }
+  const core = new THREE.Mesh(new THREE.ConeGeometry(.75, len * 1.1, 20, 1, true), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .16, depthWrite: false, side: THREE.DoubleSide }));
+  core.position.y = .5 + len * .55; g.add(core);
+}
+function crackGeo(seed, radius) {
+  const R = rng(seed), pos = [];
+  const quad = (a, b, w) => { const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1, nx = -dz / L * w / 2, nz = dx / L * w / 2;
+    pos.push(a[0] + nx, 0, a[1] + nz, b[0] + nx, 0, b[1] + nz, b[0] - nx, 0, b[1] - nz, a[0] + nx, 0, a[1] + nz, b[0] - nx, 0, b[1] - nz, a[0] - nx, 0, a[1] - nz); };
+  const walk = (x, z, ang, len, w, depth) => {
+    let p = [x, z]; const steps = Math.max(3, Math.round(len / .18));
+    for (let i = 0; i < steps; i++) {
+      ang += (R() - .5) * .9; const s = len / steps, q = [p[0] + Math.cos(ang) * s, p[1] + Math.sin(ang) * s];
+      quad(p, q, w * (1 - i / steps * .7)); p = q;
+      if (depth < 2 && R() < .22) walk(p[0], p[1], ang + (R() < .5 ? 1 : -1) * (.5 + R() * .7), len * (.3 + R() * .3), w * .6, depth + 1);
+    }
+  };
+  const n = 6 + Math.floor(R() * 4);
+  for (let i = 0; i < n; i++) walk(0, 0, i / n * 6.283 + R() * .5, radius * (.55 + R() * .45), .07, 0);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g;
+}
+const PROPS = {
+  sword: { name: '剑', cat: 'w', build(g) {
+    const gr = new THREE.Mesh(new THREE.CylinderGeometry(.014, .014, .2, 10), dark()); gr.rotation.x = Math.PI / 2; g.add(gr);
+    const pm = new THREE.Mesh(new THREE.SphereGeometry(.022, 10, 8), steel()); pm.position.z = -.11; g.add(pm);
+    const gu = new THREE.Mesh(new THREE.BoxGeometry(.15, .025, .03), steel()); gu.position.z = .1; g.add(gu);
+    const bl = new THREE.Mesh(new THREE.BoxGeometry(.04, .008, .72), steel()); bl.position.z = .47; g.add(bl);
+    const tp = new THREE.Mesh(new THREE.ConeGeometry(.02, .07, 4), steel()); tp.rotation.x = Math.PI / 2; tp.position.z = .865; tp.scale.set(1, .2, 1); g.add(tp);
+  } },
+  dao: { name: '刀', cat: 'w', build(g) {
+    const gr = new THREE.Mesh(new THREE.CylinderGeometry(.016, .016, .24, 10), dark()); gr.rotation.x = Math.PI / 2; gr.position.z = -.02; g.add(gr);
+    const gu = new THREE.Mesh(new THREE.CylinderGeometry(.045, .045, .014, 16), steel()); gu.rotation.x = Math.PI / 2; gu.position.z = .1; g.add(gu);
+    const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(.035, 0); sh.quadraticCurveTo(.05, .4, .02, .7); sh.lineTo(-.03, .62); sh.quadraticCurveTo(-.03, .3, -.03, 0); sh.lineTo(0, 0);
+    const bl = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: .008, bevelEnabled: false }), steel()); bl.rotation.set(Math.PI / 2, Math.PI / 2, 0); bl.position.set(-.004, 0, .1); g.add(bl);
+  } },
+  spear: { name: '长枪', cat: 'w', build(g) {
+    const sh = new THREE.Mesh(new THREE.CylinderGeometry(.017, .017, 2.1, 10), mat('#7A5A3A')); sh.rotation.x = Math.PI / 2; sh.position.z = .3; g.add(sh);
+    const hd = new THREE.Mesh(new THREE.ConeGeometry(.035, .26, 4), steel()); hd.rotation.x = Math.PI / 2; hd.position.z = 1.48; g.add(hd);
+    const ts = new THREE.Mesh(new THREE.SphereGeometry(.05, 10, 8), mat('#B0362A')); ts.position.z = 1.32; ts.scale.set(1, 1, .5); g.add(ts);
+  } },
+  staff: { name: '棍', cat: 'w', build(g) { const s = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, 1.8, 10), mat('#7A5A3A')); s.rotation.x = Math.PI / 2; g.add(s); } },
+  fan: { name: '扇', cat: 'w', build(g) {
+    const f = new THREE.Mesh(new THREE.CircleGeometry(.3, 24, -Math.PI * .3, Math.PI * .6), mat('#EDE6D6', { side: THREE.DoubleSide })); f.rotation.set(0, -Math.PI / 2, Math.PI / 2); g.add(f);
+  } },
+  stool: { name: '凳子', cat: 's', build(g) { const m = new THREE.Mesh(new THREE.CylinderGeometry(.2, .22, .45, 20), mat('#8C7358')); m.position.y = .225; g.add(m); } },
+  box: { name: '方块', cat: 's', s: [.6, .6, .6], build(g) { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat('#B8B2A7')); m.position.y = .5; g.add(m); } },
+  cyl: { name: '柱子', cat: 's', s: [.35, 2.8, .35], build(g) { const m = new THREE.Mesh(new THREE.CylinderGeometry(.5, .5, 1, 24), mat('#B8B2A7')); m.position.y = .5; g.add(m); } },
+  wall: { name: '墙', cat: 's', s: [3, 2.6, .15], build(g) { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat('#C9C3B8')); m.position.y = .5; g.add(m); } },
+  steps: { name: '台阶', cat: 's', build(g) { for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(1.6, .18 * (i + 1), .32), mat('#B8B2A7')); m.position.set(0, .09 * (i + 1), .48 - i * .32); g.add(m); } } },
+  door: { name: '门框', cat: 's', build(g) {
+    const M = mat('#8C7358'); for (const x of [-.55, .55]) { const p = new THREE.Mesh(new THREE.BoxGeometry(.12, 2.3, .14), M); p.position.set(x, 1.15, 0); g.add(p); }
+    const t = new THREE.Mesh(new THREE.BoxGeometry(1.34, .14, .14), M); t.position.y = 2.3; g.add(t);
+  } },
+  boulder: { name: '巨石', cat: 'f', seeded: true, trail: true, s: [1, 1, 1], build(g, d) { const m = new THREE.Mesh(rockGeo(d.seed), stone('#8E877C')); g.add(m); if (d.trail) trail(g, '#F4F1EA', 3.2, 9); } },
+  fireball: { name: '火球', cat: 'f', seeded: true, trail: true, s: [.8, .8, .8], build(g, d) {
+    const m = new THREE.Mesh(rockGeo(d.seed, 1), mat('#5A2A1A', { flatShading: true, emissive: '#FF5A1F', emissiveIntensity: .9 })); g.add(m);
+    const glow = new THREE.Mesh(new THREE.SphereGeometry(1.25, 24, 16), new THREE.MeshBasicMaterial({ color: '#FF9A3C', transparent: true, opacity: .28, depthWrite: false })); g.add(glow);
+    if (d.trail) trail(g, '#FF8A3C', 4, 10);
+  } },
+  pillar: { name: '断石柱', cat: 'f', seeded: true, trail: true, build(g, d) {
+    const R = rng(d.seed), M = stone('#A49C8F'), body = new THREE.Mesh(new THREE.CylinderGeometry(.45, .5, 3.2, 10), M); g.add(body);
+    for (const sy of [1, -1]) { const c = new THREE.Mesh(rockGeo(d.seed + sy, 1), M); c.scale.set(.5, .35, .5); c.position.y = sy * 1.65; c.rotation.set(R(), R(), R()); g.add(c); }
+    if (d.trail) { const t = new THREE.Group(); trail(t, '#F4F1EA', 3, 8); t.position.y = 1.4; g.add(t); }
+  } },
+  bigsword: { name: '巨剑', cat: 'f', trail: true, s: [5, 5, 5], build(g, d) {
+    const inner = new THREE.Group(); PROPS.sword.build(inner); inner.rotation.x = Math.PI / 2; inner.position.y = .87; g.add(inner);
+    if (d.trail) { const t = new THREE.Group(); trail(t, '#F4F1EA', .7, 8); t.scale.setScalar(.25); t.position.y = .95; g.add(t); }
+  } },
+  crack: { name: '地面裂缝', cat: 'f', seeded: true, s: [1.2, 1, 1.2], build(g, d) { const m = new THREE.Mesh(crackGeo(d.seed, 2.2), new THREE.MeshBasicMaterial({ color: '#2C2622', side: THREE.DoubleSide })); m.position.y = .006; g.add(m); } },
+  crater: { name: '塌陷坑', cat: 'f', seeded: true, build(g, d) {
+    const R = rng(d.seed);
+    const hole = new THREE.Mesh(new THREE.CircleGeometry(.95, 28), new THREE.MeshBasicMaterial({ color: '#2E2824' })); hole.rotation.x = -Math.PI / 2; hole.position.y = .005; g.add(hole);
+    const ck = new THREE.Mesh(crackGeo(d.seed + 7, 2.8), new THREE.MeshBasicMaterial({ color: '#2C2622', side: THREE.DoubleSide })); ck.position.y = .004; g.add(ck);
+    const M = stone('#B4AC9F'), n = 14;
+    for (let i = 0; i < n; i++) {
+      const a = i / n * Math.PI * 2 + R() * .3, r = .95 + R() * .35, w = .35 + R() * .45, h = .07 + R() * .08, L = .3 + R() * .4;
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(w, h, L), M); const piv = new THREE.Group(); piv.position.set(Math.cos(a) * r, .02, Math.sin(a) * r); piv.rotation.y = -a + Math.PI / 2;
+      slab.position.z = -L / 2; slab.rotation.x = -(.25 + R() * .7); slab.rotation.z = (R() - .5) * .4; piv.add(slab); g.add(piv);
+    }
+    for (let i = 0; i < 10; i++) { const a = R() * 6.28, r = 1.1 + R() * 1.4, s = .06 + R() * .12; const m = new THREE.Mesh(rockGeo(d.seed + 20 + i, 0), M); m.scale.setScalar(s); m.position.set(Math.cos(a) * r, s * .6, Math.sin(a) * r); m.rotation.set(R() * 3, R() * 3, 0); g.add(m); }
+  } },
+  debris: { name: '飞溅碎石', cat: 'f', seeded: true, build(g, d) {
+    const R = rng(d.seed), M = stone('#A0988B');
+    for (let i = 0; i < 16; i++) { const a = R() * 6.28, r = .3 + R() * 1.6, y = .2 + R() * 1.8 * (1 - r / 2.2), s = .05 + R() * .13; const m = new THREE.Mesh(rockGeo(d.seed + 40 + i, 0), M); m.scale.setScalar(s); m.position.set(Math.cos(a) * r, Math.max(.08, y), Math.sin(a) * r); m.rotation.set(R() * 3, R() * 3, R() * 3); g.add(m); }
+  } },
+  dust: { name: '冲击烟尘', cat: 'f', seeded: true, s: [.8, .8, .8], build(g, d) {
+    const R = rng(d.seed), M = new THREE.MeshStandardMaterial({ color: '#CFC8BC', transparent: true, opacity: .42, depthWrite: false, roughness: 1 });
+    for (let i = 0; i < 18; i++) { const a = i / 18 * 6.28 + R() * .3, r = 1 + R() * .6, s = .3 + R() * .35; const m = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), M); m.scale.set(s * 1.3, s, s * 1.3); m.position.set(Math.cos(a) * r, s * .7, Math.sin(a) * r); g.add(m); }
+  } },
+};
+function buildProp(d) {
+  const g = new THREE.Group(), def = PROPS[d.type]; def.build(g, d);
+  g.traverse(m => { if (m.isMesh) { const tr = m.material && m.material.transparent; m.castShadow = !tr && d.type !== 'crack'; m.receiveShadow = !tr; m.userData = { pick: 'prop', prop: d.id }; } });
+  g.userData.propId = d.id; g.position.fromArray(d.p); g.quaternion.fromArray(d.q); g.scale.fromArray(d.s || [1, 1, 1]);
+  return { d, obj: g };
+}
+function serProp(Pr) { const o = Pr.obj, d = Pr.d; return Object.assign({}, d, { p: o.position.toArray().map(r5), q: o.quaternion.toArray().map(r5), s: o.scale.toArray().map(r5) }); }
+
+/* ============ stage ============ */
+function makeStage(grid) {
+  const scene = new THREE.Scene(); scene.background = new THREE.Color('#E9EBEE');
+  scene.add(new THREE.HemisphereLight('#ffffff', '#8A8478', 1.15));
+  const sun = new THREE.DirectionalLight('#ffffff', 2.3); sun.position.set(4, 9, 5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, near: .5, far: 40 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .02; scene.add(sun);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ color: '#D9D5CD', roughness: .95 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+  const gridH = new THREE.GridHelper(40, 40, '#A7A296', '#C5C0B6'); gridH.position.y = .002; gridH.visible = !!grid; scene.add(gridH);
+  return { scene, gridH };
+}
+function dispose(o) { o.traverse(m => { if (m.geometry) m.geometry.dispose(); if (m.material) (Array.isArray(m.material) ? m.material : [m.material]).forEach(x => x.dispose()); }); }
+function populate(scene, fr) {
+  const ppl = {}, out = { people: [], props: [] };
+  for (const pd of fr.people) { const P = buildPerson(clone(pd)); scene.add(P.root); ppl[pd.id] = P; out.people.push(P); }
+  for (const d of fr.props) {
+    const Pr = buildProp(clone(d));
+    if (d.attach && ppl[d.attach.person]) ppl[d.attach.person].joints[d.attach.hand + 'Wr'].add(Pr.obj); else { Pr.d.attach = null; scene.add(Pr.obj); }
+    out.props.push(Pr);
+  }
+  return out;
+}
+const clone = o => JSON.parse(JSON.stringify(o));
+function applyCam(cam, c, aspect) {
+  cam.aspect = aspect; cam.filmGauge = 35; cam.setFocalLength(c.f); cam.position.fromArray(c.p); cam.up.set(0, 1, 0);
+  cam.lookAt(new V3().fromArray(c.t)); cam.rotateZ((c.roll || 0) * D); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+}
+
+/* ============ editor state ============ */
+let doc = store.get('pose3d.doc', null);
+let cur = 0;
+const view = $('#view'), labelsEl = $('#labels');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+view.prepend(renderer.domElement);
+const stage = makeStage(true);
+const persp = new THREE.PerspectiveCamera(40, 16 / 9, .05, 400);
+const ortho = new THREE.OrthographicCamera(-8, 8, 4.5, -4.5, .1, 200);
+const orbit = new OrbitControls(persp, renderer.domElement); orbit.target.set(0, 1, 0);
+const orbitTop = new OrbitControls(ortho, renderer.domElement); orbitTop.enableRotate = false; orbitTop.screenSpacePanning = true; orbitTop.enabled = false;
+const tc = new TransformControls(persp, renderer.domElement); tc.setSize(.85); stage.scene.add(tc);
+const ikProxy = new THREE.Object3D(); stage.scene.add(ikProxy);
+let people = [], props = [], sel = null, mode = 'rotate', camF = 35, camRoll = 0, topView = false, showNames = store.get('pose3d.names', true);
+let needs = true; const req = () => { needs = true; };
+orbit.addEventListener('change', req); orbitTop.addEventListener('change', req);
+
+function activeCam() { return topView ? ortho : persp; }
+function fit() {
+  const r = view.getBoundingClientRect(); if (!r.width || !r.height) return;
+  const [aw, ah] = doc.aspect === '9:16' ? [9, 16] : [16, 9], k = Math.min(r.width / aw, r.height / ah), w = Math.floor(aw * k), h = Math.floor(ah * k);
+  renderer.setSize(w, h); persp.aspect = w / h; persp.setFocalLength(camF); persp.updateProjectionMatrix();
+  const hh = 4.5; ortho.left = -hh * w / h; ortho.right = hh * w / h; ortho.top = hh; ortho.bottom = -hh; ortho.updateProjectionMatrix();
+  Object.assign(labelsEl.style, { left: (r.width - w) / 2 + 'px', top: (r.height - h) / 2 + 'px', width: w + 'px', height: h + 'px' });
+  req();
+}
+new ResizeObserver(fit).observe(view);
+const _p = new V3();
+function updLabels(cam) {
+  labelsEl.innerHTML = ''; if (!showNames) return;
+  const w = renderer.domElement.clientWidth, h = renderer.domElement.clientHeight;
+  for (const P of people) {
+    if (!P.d.name) continue; P.joints.head.getWorldPosition(_p); _p.y += .32 * P.S.s; _p.project(cam);
+    if (_p.z > 1 || Math.abs(_p.x) > 1.1 || Math.abs(_p.y) > 1.1) continue;
+    const el = document.createElement('div'); el.textContent = P.d.name; el.style.left = (_p.x + 1) / 2 * w + 'px'; el.style.top = (1 - _p.y) / 2 * h + 'px'; labelsEl.appendChild(el);
+  }
+}
+function loop() {
+  requestAnimationFrame(loop); if (!needs) return; needs = false;
+  if (!topView) { persp.up.set(0, 1, 0); persp.lookAt(orbit.target); persp.rotateZ(camRoll * D); persp.updateMatrixWorld(); }
+  renderer.render(stage.scene, activeCam()); updLabels(activeCam());
+}
+
+/* selection highlight */
+const hiMat = new THREE.MeshStandardMaterial({ color: '#F0A33C', emissive: '#E0661A', emissiveIntensity: .45, roughness: .5 });
+let hiMeshes = [];
+function setHighlight() {
+  hiMeshes.forEach(m => { m.material = m.userData._mat; }); hiMeshes = [];
+  if (sel && sel.type === 'joint') {
+    const list = sel.joint === 'root' ? sel.P.joints.root.userData.meshes : sel.P.joints[sel.joint].userData.meshes;
+    list.forEach(m => { m.userData._mat = m.material; m.material = hiMat; hiMeshes.push(m); });
+  }
+}
+function attachGizmo() {
+  tc.detach();
+  if (!sel || (topView && sel.type === 'joint' && sel.joint !== 'root')) { req(); return; }
+  if (sel.type === 'joint') {
+    const j = sel.P.joints[sel.joint];
+    if (sel.joint === 'root' && mode === 'move') { tc.setMode('translate'); tc.setSpace('world'); tc.showY = !topView; tc.attach(j); }
+    else if (ENDS[sel.joint] && mode === 'ik') { j.getWorldPosition(ikProxy.position); tc.setMode('translate'); tc.setSpace('world'); tc.showY = true; tc.attach(ikProxy); }
+    else { tc.setMode('rotate'); tc.setSpace('local'); tc.showY = true; tc.attach(j); }
+  } else if (sel.type === 'prop') {
+    tc.setMode(mode === 'move' ? 'translate' : mode === 'scale' ? 'scale' : 'rotate'); tc.setSpace(mode === 'move' ? 'world' : 'local'); tc.showY = true; tc.attach(sel.Pr.obj);
+  }
+  req();
+}
+function select(s) {
+  const wasRoot = sel && sel.type === 'joint' && sel.joint === 'root' && s && s.P === sel.P;
+  sel = s;
+  if (s && s.type === 'joint') mode = s.joint === 'root' ? (wasRoot && mode === 'rotate' ? 'rotate' : 'move') : (ENDS[s.joint] && mode === 'ik' ? 'ik' : 'rotate');
+  if (s && s.type === 'prop' && !['move', 'rotate', 'scale'].includes(mode)) mode = 'move';
+  setHighlight(); attachGizmo(); renderOutline(); renderInspector();
+}
+
+/* ============ history & persistence ============ */
+let undoS = [], redoS = [], lastSnap = null, saveT = 0;
+function serFrame() {
+  return { people: people.map(serPerson), props: props.map(serProp), cam: { p: persp.position.toArray().map(r5), t: orbit.target.toArray().map(r5), f: camF, roll: camRoll } };
+}
+function snap() { doc.frames[cur] = serFrame(); return JSON.stringify(doc); }
+function persist() { clearTimeout(saveT); saveT = setTimeout(() => { store.set('pose3d.doc', doc); store.set('pose3d.cur', cur); }, 250); }
+function commit() {
+  const s = snap(); if (s === lastSnap) return;
+  if (lastSnap) { undoS.push(lastSnap); if (undoS.length > 60) undoS.shift(); }
+  redoS.length = 0; lastSnap = s; persist(); thumbSoon(cur); updUndo();
+}
+function restoreSnap(s) { doc = JSON.parse(s); lastSnap = s; cur = Math.min(cur, doc.frames.length - 1); loadFrame(); buildStrip(); persist(); updUndo(); }
+function undo() { if (!undoS.length) return; snap(); redoS.push(lastSnap); restoreSnap(undoS.pop()); }
+function redo() { if (!redoS.length) return; undoS.push(lastSnap); restoreSnap(redoS.pop()); }
+function updUndo() { $('#undoBtn').disabled = !undoS.length; $('#redoBtn').disabled = !redoS.length; }
+
+function clearScene() {
+  tc.detach(); sel = null; hiMeshes = [];
+  for (const P of people) { stage.scene.remove(P.root); dispose(P.root); }
+  for (const Pr of props) { if (Pr.obj.parent) Pr.obj.parent.remove(Pr.obj); dispose(Pr.obj); }
+  people = []; props = [];
+}
+function loadFrame() {
+  clearScene();
+  const fr = doc.frames[cur], o = populate(stage.scene, fr); people = o.people; props = o.props;
+  camF = fr.cam.f || 35; camRoll = fr.cam.roll || 0; persp.position.fromArray(fr.cam.p); orbit.target.fromArray(fr.cam.t); orbit.update();
+  syncCamUI(); fit(); select(null);
+}
+
+/* ============ adding things ============ */
+function nextName(sex) { const base = sex === 'f' ? '女' : '男'; let i = 1; while (people.some(P => P.d.name === base + i)) i++; return base + i; }
+function addPerson(sex) {
+  const d = { id: uid(), sex, name: nextName(sex), color: PCOL[people.length % PCOL.length], fist: { l: false, r: false } };
+  if (sex === 'f' && people.length === 0) d.color = PCOL[1];
+  const P = buildPerson(d); stage.scene.add(P.root);
+  const n = people.length, t = orbit.target; P.root.position.x = t.x + (n % 2 ? 1 : -1) * Math.ceil(n / 2) * .9; P.root.position.z = t.z;
+  applyPose(P, PRESETS[0]); people.push(P); return P;
+}
+function addProp(type, opts) {
+  const def = PROPS[type], d = { id: uid(), type, p: [0, 0, 0], q: [0, 0, 0, 1], s: (def.s || [1, 1, 1]).slice(), attach: null };
+  if (def.seeded) d.seed = Math.floor(Math.random() * 1e9);
+  if (def.trail) d.trail = true;
+  const Pr = buildProp(d), t = orbit.target; props.push(Pr);
+  const P = sel && sel.type === 'joint' ? sel.P : null;
+  if (def.cat === 'w' && P && !(opts && opts.ground)) { attachTo(Pr, P, 'r'); return Pr; }
+  stage.scene.add(Pr.obj);
+  const at = P ? P.root.position : t; Pr.obj.position.set(at.x, 0, at.z);
+  if (def.cat === 'w') Pr.obj.position.y = .03;
+  if (['boulder', 'fireball', 'bigsword'].includes(type)) Pr.obj.position.y = type === 'bigsword' ? 2.2 : 2.9;
+  if (type === 'pillar') { Pr.obj.position.y = 3.4; Pr.obj.rotation.z = .5; }
+  if (type === 'wall') Pr.obj.position.z = t.z - 1.5;
+  return Pr;
+}
+function attachTo(Pr, P, hand) {
+  const wr = P.joints[hand + 'Wr']; if (Pr.obj.parent) Pr.obj.parent.remove(Pr.obj);
+  wr.add(Pr.obj); Pr.obj.position.set(0, -.055, .005); Pr.obj.quaternion.identity(); Pr.obj.scale.set(1, 1, 1);
+  Pr.d.attach = { person: P.d.id, hand }; setFist(P, hand, true);
+}
+function detach(Pr) { stage.scene.attach(Pr.obj); Pr.d.attach = null; }
+function rebuildProp(Pr) {
+  const parent = Pr.obj.parent, d = serProp(Pr), nw = buildProp(d); dispose(Pr.obj);
+  if (parent) { parent.remove(Pr.obj); parent.add(nw.obj); }
+  Pr.obj = nw.obj; Pr.d = nw.d; if (sel && sel.Pr === Pr) attachGizmo(); req();
+}
+function deletePerson(P) {
+  for (const Pr of props.filter(x => x.d.attach && x.d.attach.person === P.d.id)) detach(Pr);
+  stage.scene.remove(P.root); dispose(P.root); people = people.filter(x => x !== P);
+}
+function deleteProp(Pr) { if (Pr.obj.parent) Pr.obj.parent.remove(Pr.obj); dispose(Pr.obj); props = props.filter(x => x !== Pr); }
+function dupPerson(P) {
+  const d = serPerson(P); d.id = uid(); d.name = nextName(d.sex); d.color = PCOL[(PCOL.indexOf(P.d.color) + 1) % PCOL.length];
+  const N = buildPerson(d); N.root.position.x += .9; stage.scene.add(N.root); people.push(N); return N;
+}
+
+/* ============ picking ============ */
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+let down = null, gizmoUsed = false;
+tc.addEventListener('dragging-changed', e => { orbit.enabled = !e.value && !topView; orbitTop.enabled = !e.value && topView; if (e.value) gizmoUsed = true; });
+tc.addEventListener('objectChange', () => {
+  if (sel && sel.type === 'joint' && mode === 'ik' && ENDS[sel.joint]) solveIK(sel.P, sel.joint, ikProxy.position);
+  updSliders(); req();
+});
+tc.addEventListener('mouseUp', () => { if (sel && mode === 'ik' && ENDS[sel.joint]) sel.P.joints[sel.joint].getWorldPosition(ikProxy.position); commit(); });
+renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; }, true);
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!down) return; const moved = Math.hypot(e.clientX - down[0], e.clientY - down[1]); down = null;
+  if (gizmoUsed) { gizmoUsed = false; return; }
+  if (moved > 6) return;
+  const r = renderer.domElement.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+  ray.setFromCamera(ndc, activeCam());
+  const targets = []; for (const P of people) P.root.traverse(m => { if (m.isMesh && m.userData.pick) targets.push(m); }); for (const Pr of props) Pr.obj.traverse(m => { if (m.isMesh && m.userData.pick) targets.push(m); });
+  const hit = ray.intersectObjects(targets, false).find(h => { let o = h.object; while (o) { if (!o.visible) return false; o = o.parent; } return true; });
+  if (!hit) { select(null); return; }
+  const u = hit.object.userData;
+  if (u.pick === 'joint') { const P = people.find(x => x.d.id === u.person); if (P) select({ type: 'joint', P, joint: topView ? 'root' : u.joint }); }
+  else { const Pr = props.find(x => x.d.id === u.prop); if (Pr) select({ type: 'prop', Pr }); }
+});
+
+/* ============ UI: left panel ============ */
+function fillAdd(el, cat) {
+  el.innerHTML = '';
+  for (const k in PROPS) if (PROPS[k].cat === cat) { const b = document.createElement('button'); b.textContent = PROPS[k].name; b.onclick = () => { const Pr = addProp(k); select({ type: 'prop', Pr }); commit(); }; el.appendChild(b); }
+}
+fillAdd($('#addWeapons'), 'w'); fillAdd($('#addScene'), 's'); fillAdd($('#addFx'), 'f');
+$('#addM').onclick = () => { const P = addPerson('m'); select({ type: 'joint', P, joint: 'root' }); commit(); };
+$('#addF').onclick = () => { const P = addPerson('f'); select({ type: 'joint', P, joint: 'root' }); commit(); };
+function renderOutline() {
+  const el = $('#outline'); el.innerHTML = '';
+  if (!people.length && !props.length) { el.innerHTML = '<div class="tip">还是空的。点上面的「＋ 男」「＋ 女」加人物。</div>'; return; }
+  for (const P of people) {
+    const b = document.createElement('button'); b.innerHTML = `<i class="dot" style="background:${P.d.color}"></i><span></span>`; b.querySelector('span').textContent = P.d.name || (P.d.sex === 'f' ? '女' : '男');
+    b.setAttribute('aria-current', String(!!(sel && sel.P === P))); b.onclick = () => select({ type: 'joint', P, joint: 'root' }); el.appendChild(b);
+  }
+  for (const Pr of props) {
+    const b = document.createElement('button'), owner = Pr.d.attach && people.find(P => P.d.id === Pr.d.attach.person);
+    b.innerHTML = `<i class="dot" style="background:#B8B2A7"></i><span></span>`;
+    b.querySelector('span').textContent = PROPS[Pr.d.type].name + (owner ? `（${owner.d.name}${Pr.d.attach.hand === 'l' ? '左' : '右'}手）` : '');
+    b.setAttribute('aria-current', String(!!(sel && sel.Pr === Pr))); b.onclick = () => select({ type: 'prop', Pr }); el.appendChild(b);
+  }
+}
+
+/* ============ UI: inspector ============ */
+const MAP = [['', 'head', ''], ['rSh', 'neck', 'lSh'], ['rEl', 'chest', 'lEl'], ['rWr', 'spine', 'lWr'], ['', 'root', ''], ['rHip', '', 'lHip'], ['rKn', '', 'lKn'], ['rAn', '', 'lAn']];
+let sliderEls = [];
+function h(tag, attrs, kids) { const e = document.createElement(tag); for (const k in attrs || {}) { if (k === 'text') e.textContent = attrs[k]; else if (k === 'class') e.className = attrs[k]; else if (k.startsWith('on')) e[k] = attrs[k]; else e.setAttribute(k, attrs[k]); } (kids || []).forEach(c => c && e.appendChild(c)); return e; }
+function btn(text, fn, cls) { return h('button', { class: 'btn' + (cls ? ' ' + cls : ''), text, onclick: fn }); }
+function ask(title, val) {
+  $('#dlgT').textContent = title; const i = $('#dlgIn'); i.value = val || ''; $('#dlg').hidden = false; setTimeout(() => { i.focus(); i.select(); }, 30);
+  return new Promise(res => { const done = v => { $('#dlg').hidden = true; $('#dlgOk').onclick = $('#dlgNo').onclick = i.onkeydown = null; res(v); };
+    $('#dlgOk').onclick = () => done(i.value.trim()); $('#dlgNo').onclick = () => done(null); i.onkeydown = e => { if (e.key === 'Enter') done(i.value.trim()); if (e.key === 'Escape') done(null); }; });
+}
+function slider(label, min, max, step, get, set, fmt) {
+  const inp = h('input', { type: 'range', min, max, step }), out = h('output');
+  const sync = () => { const v = get(); inp.value = v; out.textContent = fmt ? fmt(v) : Math.round(v) + '°'; };
+  inp.oninput = () => { set(+inp.value); out.textContent = fmt ? fmt(+inp.value) : Math.round(+inp.value) + '°'; if (mode === 'ik' && sel && ENDS[sel.joint]) sel.P.joints[sel.joint].getWorldPosition(ikProxy.position); req(); };
+  inp.onchange = () => commit();
+  sliderEls.push(sync); sync();
+  return h('label', { class: 'sl' }, [h('span', { text: label }), inp, out]);
+}
+function updSliders() { sliderEls.forEach(f => f()); }
+function modeRow(opts) {
+  const r = h('div', { class: 'seg' });
+  opts.forEach(([m, t]) => { const b = h('button', { text: t, 'aria-pressed': String(mode === m) }); b.onclick = () => { mode = m; attachGizmo(); renderInspector(); }; r.appendChild(b); });
+  return r;
+}
+function renderInspector() {
+  const el = $('#right'); el.innerHTML = ''; sliderEls = [];
+  if (!sel) {
+    el.appendChild(h('section', {}, [h('h3', { text: '怎么用' }), (() => { const d = h('div', { class: 'tip' }); d.innerHTML =
+      '1. 点人物身上任意部位，就选中那个关节，拖出现的彩色圆环转动它。<br>2. 点「整体」可以移动整个人、抬到空中、转方向、翻跟头。<br>3. 选中手或脚，切到「拉动」，直接拖手脚，整条胳膊或腿跟着走。<br>4. 摆好一帧，点下面「＋ 下一帧」复制一份接着改下一招。<br><br>快捷键：<kbd>R</kbd> 转动 <kbd>G</kbd> 移动/拉动 <kbd>S</kbd> 缩放道具 <kbd>M</kbd> 镜像 <kbd>Delete</kbd> 删除 <kbd>Ctrl+Z</kbd> 撤销 <kbd>F</kbd> 镜头对准选中 <kbd>Esc</kbd> 取消选中'; return d; })()]));
+    return;
+  }
+  if (sel.type === 'prop') {
+    const Pr = sel.Pr, def = PROPS[Pr.d.type];
+    el.appendChild(h('div', { class: 'jt' }, [h('b', { text: def.name }), h('span', { class: 'muted', text: def.cat === 'f' ? '破坏 / 特效' : def.cat === 'w' ? '兵器' : '场景' })]));
+    el.appendChild(h('section', {}, [h('h3', { text: '拖动方式' }), modeRow([['move', '移动'], ['rotate', '转动'], ['scale', '缩放']])]));
+    if (def.cat === 'w') {
+      const row = h('div', { class: 'row' });
+      const P = Pr.d.attach ? people.find(x => x.d.id === Pr.d.attach.person) : null;
+      const target = P || (people[0] || null);
+      if (target) { row.appendChild(btn(`放到${target.d.name}右手`, () => { attachTo(Pr, target, 'r'); attachGizmo(); renderOutline(); renderInspector(); req(); commit(); }));
+        row.appendChild(btn(`放到${target.d.name}左手`, () => { attachTo(Pr, target, 'l'); attachGizmo(); renderOutline(); renderInspector(); req(); commit(); })); }
+      if (Pr.d.attach) row.appendChild(btn('放下（离手）', () => { detach(Pr); attachGizmo(); renderOutline(); renderInspector(); req(); commit(); }));
+      el.appendChild(h('section', {}, [h('h3', { text: '握在手里' }), row, h('div', { class: 'tip', text: '握在手里后，转手腕、挥胳膊，兵器会跟着动。想让剑换个握法，切到「转动」直接转它。' })]));
+    }
+    const row2 = h('div', { class: 'row' });
+    if (def.trail) row2.appendChild(btn(Pr.d.trail ? '下落尾迹：开' : '下落尾迹：关', () => { Pr.d.trail = !Pr.d.trail; rebuildProp(Pr); renderInspector(); commit(); }, Pr.d.trail ? 'on' : ''));
+    if (def.seeded) row2.appendChild(btn('换个样子', () => { Pr.d.seed = Math.floor(Math.random() * 1e9); rebuildProp(Pr); commit(); }));
+    row2.appendChild(btn('复制', () => { const d = serProp(Pr); d.id = uid(); d.attach = null; const N = buildProp(d); stage.scene.add(N.obj); Pr.obj.getWorldPosition(N.obj.position); N.obj.position.x += .6; props.push(N); select({ type: 'prop', Pr: N }); commit(); }));
+    row2.appendChild(btn('删除', () => { deleteProp(Pr); select(null); commit(); }, 'danger'));
+    el.appendChild(h('section', {}, [h('h3', { text: '操作' }), row2]));
+    if (def.trail) el.appendChild(h('div', { class: 'tip', text: '尾迹朝物体上方。转动物体，尾迹方向跟着变，斜着砸下来也能摆。' }));
+    return;
+  }
+  const P = sel.P, j = sel.joint;
+  const head = h('div', { class: 'jt' }, [h('b', { text: P.d.name || '人物' }), h('span', { class: 'muted', text: P.d.sex === 'f' ? '女' : '男' })]);
+  el.appendChild(head);
+  const prow = h('div', { class: 'row' });
+  prow.appendChild(btn('改名', () => ask('名字（只在编辑时显示，导出可选带不带）', P.d.name).then(v => { if (v == null) return; P.d.name = v; renderOutline(); renderInspector(); req(); commit(); })));
+  prow.appendChild(btn('换颜色', () => { P.d.color = PCOL[(PCOL.indexOf(P.d.color) + 1) % PCOL.length]; const c = new THREE.Color(P.d.color); P.mats[0].color.copy(c); P.mats[1].color.copy(c.clone().multiplyScalar(.6)); renderOutline(); req(); commit(); }));
+  prow.appendChild(btn('复制此人', () => { const N = dupPerson(P); select({ type: 'joint', P: N, joint: 'root' }); commit(); }));
+  prow.appendChild(btn('左右镜像', () => { mirrorPose(P); updSliders(); req(); commit(); }));
+  prow.appendChild(btn('删除', () => { deletePerson(P); select(null); commit(); }, 'danger'));
+  el.appendChild(prow);
+
+  const pg = h('div', { class: 'presets' });
+  PRESETS.forEach(pr => pg.appendChild(h('button', { text: pr.name, onclick: () => { applyPose(P, pr); if (mode === 'ik') attachGizmo(); updSliders(); req(); commit(); } })));
+  const chips = h('div', { class: 'chips' });
+  myPoses.forEach((pr, i) => {
+    const x = h('button', { class: 'x', text: '✕', title: '删除这个动作' });
+    x.onclick = () => { if (x.classList.contains('armed')) { myPoses.splice(i, 1); store.set('pose3d.mine', myPoses); renderInspector(); } else { x.classList.add('armed'); x.textContent = '删?'; setTimeout(() => { x.classList.remove('armed'); x.textContent = '✕'; }, 2500); } };
+    chips.appendChild(h('span', { class: 'chip' }, [h('button', { text: pr.name, onclick: () => { applyPose(P, pr); updSliders(); req(); commit(); } }), x]));
+  });
+  chips.appendChild(btn('＋ 存为我的动作', () => ask('给这个动作起个名字', '').then(v => { if (!v) return; myPoses.push(capturePose(P, v)); store.set('pose3d.mine', myPoses); renderInspector(); toast('已存为「' + v + '」，以后点一下就能套上'); })));
+  el.appendChild(h('section', {}, [h('h3', { text: '常用动作（套上后再微调）' }), pg, chips]));
+
+  const bm = h('div', { class: 'bodymap' });
+  MAP.flat().forEach(n => { if (!n) { bm.appendChild(h('span')); return; } bm.appendChild(h('button', { text: JN[n], 'aria-pressed': String(n === j), onclick: () => select({ type: 'joint', P, joint: n, keepMode: true }) })); });
+  el.appendChild(h('section', {}, [h('h3', { text: '选关节（左右按人物自己算）' }), bm]));
+
+  const js = h('section', {}, [h('div', { class: 'jt' }, [h('b', { text: JLONG[j] || JN[j] })])]);
+  const J = P.joints[j], sl = h('div', { class: 'sliders' });
+  if (j === 'root') {
+    js.appendChild(modeRow([['move', '移动'], ['rotate', '转动']]));
+    const eu = () => new THREE.Euler().setFromQuaternion(J.quaternion, 'YXZ');
+    const setE = (k, v) => { const e = eu(); e[k] = v * D; J.quaternion.setFromEuler(e); };
+    sl.appendChild(slider('离地', -1.2, 4, .01, () => J.position.y - BASE_Y * P.S.s, v => { J.position.y = BASE_Y * P.S.s + v; }, v => v.toFixed(2) + 'm'));
+    sl.appendChild(slider('朝向', -180, 180, 1, () => eu().y / D, v => setE('y', v)));
+    sl.appendChild(slider('前后翻', -180, 180, 1, () => eu().x / D, v => setE('x', v)));
+    sl.appendChild(slider('侧翻', -180, 180, 1, () => eu().z / D, v => setE('z', v)));
+  } else {
+    if (ENDS[j]) js.appendChild(modeRow([['rotate', '转动'], ['ik', j.endsWith('Wr') ? '拉动整条手臂' : '拉动整条腿']]));
+    [['x', '前后'], ['y', '扭转'], ['z', '左右']].forEach(([k, t]) => sl.appendChild(slider(t, -180, 180, 1, () => J.rotation[k] / D, v => { J.rotation[k] = v * D; })));
+  }
+  js.appendChild(sl);
+  js.appendChild(h('div', { class: 'row' }, [btn('这个关节归零', () => { if (j === 'root') { const e = new THREE.Euler().setFromQuaternion(J.quaternion, 'YXZ'); J.rotation.set(0, e.y, 0, 'YXZ'); J.position.y = BASE_Y * P.S.s; } else J.rotation.set(0, 0, 0); if (mode === 'ik') attachGizmo(); updSliders(); req(); commit(); })]));
+  el.appendChild(js);
+  const fr = h('div', { class: 'row' });
+  for (const [s, t] of [['r', '右手'], ['l', '左手']]) fr.appendChild(btn(t + (P.d.fist[s] ? '：握拳' : '：张开'), () => { setFist(P, s, !P.d.fist[s]); renderInspector(); req(); commit(); }, P.d.fist[s] ? 'on' : ''));
+  el.appendChild(h('section', {}, [h('h3', { text: '手型' }), fr]));
+}
+
+/* ============ camera bar ============ */
+function syncCamUI() { $('#focal').value = camF; $('#focalO').textContent = camF + 'mm'; $('#roll').value = camRoll; $('#rollO').textContent = camRoll + '°'; $('#gridChk').checked = doc.grid !== false; stage.gridH.visible = doc.grid !== false; $('#nameChk').checked = showNames; }
+$('#focal').oninput = e => { camF = +e.target.value; persp.setFocalLength(camF); persp.updateProjectionMatrix(); $('#focalO').textContent = camF + 'mm'; req(); };
+$('#focal').onchange = commit;
+$('#roll').oninput = e => { camRoll = +e.target.value; $('#rollO').textContent = camRoll + '°'; req(); };
+$('#roll').onchange = commit;
+$('#gridChk').onchange = e => { doc.grid = e.target.checked; stage.gridH.visible = doc.grid; req(); commit(); };
+$('#nameChk').onchange = e => { showNames = e.target.checked; store.set('pose3d.names', showNames); req(); };
+orbit.addEventListener('end', () => commit());
+orbitTop.addEventListener('end', () => req());
+function setTop(on) {
+  topView = on; $('#topBtn').classList.toggle('on', on); $('#topTag').hidden = !on;
+  orbit.enabled = !on; orbitTop.enabled = on; tc.camera = activeCam();
+  if (on) { const t = orbit.target; ortho.position.set(t.x, 40, t.z); ortho.up.set(0, 0, -1); orbitTop.target.set(t.x, 0, t.z); ortho.lookAt(t.x, 0, t.z); ortho.zoom = 1; ortho.updateProjectionMatrix(); orbitTop.update(); if (sel && sel.type === 'joint') { sel.joint = 'root'; mode = 'move'; setHighlight(); renderInspector(); } }
+  attachGizmo(); req();
+}
+$('#topBtn').onclick = () => setTop(!topView);
+document.querySelectorAll('#aspectSeg button').forEach(b => b.onclick = () => { doc.aspect = b.dataset.a; syncAspect(); fit(); commit(); buildStrip(); });
+function syncAspect() { document.querySelectorAll('#aspectSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.a === doc.aspect))); }
+
+/* ============ frames ============ */
+let xr = null;
+function offRenderer() { if (!xr) { xr = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); xr.shadowMap.enabled = true; xr.shadowMap.type = THREE.PCFSoftShadowMap; } return xr; }
+function renderFrameCanvas(fr, w, hgt, opt) {
+  const st = makeStage(opt.grid), o = populate(st.scene, fr), cam = new THREE.PerspectiveCamera(40, w / hgt, .05, 400);
+  applyCam(cam, fr.cam, w / hgt);
+  const r = offRenderer(); r.setPixelRatio(1); r.setSize(w, hgt, false); r.render(st.scene, cam);
+  const c = document.createElement('canvas'); c.width = w; c.height = hgt; const ctx = c.getContext('2d'); ctx.drawImage(r.domElement, 0, 0);
+  if (opt.names) {
+    ctx.font = `${Math.round(hgt / 26)}px "ZCOOL KuaiLe","PingFang SC","Microsoft YaHei",sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    for (const P of o.people) { if (!P.d.name) continue; P.joints.head.getWorldPosition(_p); _p.y += .32 * P.S.s; _p.project(cam); if (_p.z > 1) continue;
+      const x = (_p.x + 1) / 2 * w, y = (1 - _p.y) / 2 * hgt, tw = ctx.measureText(P.d.name).width;
+      ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(x - tw / 2 - 6, y - hgt / 26 - 6, tw + 12, hgt / 26 + 8); ctx.fillStyle = '#1C1F24'; ctx.fillText(P.d.name, x, y); }
+  }
+  dispose(st.scene); return c;
+}
+const thumbs = {}; const thumbT = {};
+function thumbSize() { return doc.aspect === '9:16' ? [68, 120] : [120, 68]; }
+function drawThumb(i) {
+  const fr = doc.frames[i]; if (!fr) return; const [w, hh] = thumbSize();
+  thumbs[i] = renderFrameCanvas(fr, w * 2, hh * 2, { grid: doc.grid !== false }).toDataURL('image/jpeg', .8);
+  const img = document.querySelector(`.fr[data-i="${i}"] img`); if (img) img.src = thumbs[i];
+}
+function thumbSoon(i) { clearTimeout(thumbT[i]); thumbT[i] = setTimeout(() => drawThumb(i), 350); }
+function buildStrip() {
+  const s = $('#strip'); s.innerHTML = '';
+  doc.frames.forEach((fr, i) => {
+    const b = h('button', { class: 'fr', 'data-i': i, 'aria-current': String(i === cur), 'aria-label': '第 ' + (i + 1) + ' 帧' }, [h('img', { alt: '' }), h('b', { text: String(i + 1) })]);
+    b.onclick = () => goFrame(i); s.appendChild(b);
+  });
+  doc.frames.forEach((_, i) => thumbSoon(i));
+  const c = s.querySelector('[aria-current="true"]'); if (c) c.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+function goFrame(i) { if (i === cur) return; snap(); cur = i; store.set('pose3d.cur', cur); loadFrame(); document.querySelectorAll('.fr').forEach(b => b.setAttribute('aria-current', String(+b.dataset.i === cur))); }
+$('#dupFrame').onclick = () => { snap(); const c = clone(doc.frames[cur]); doc.frames.splice(cur + 1, 0, c); cur++; loadFrame(); buildStrip(); commit(); toast('第 ' + (cur + 1) + ' 帧：接着改下一个动作'); };
+$('#delFrame').onclick = e => {
+  const b = e.currentTarget; if (!b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = '再点一次'; setTimeout(() => { b.classList.remove('armed'); b.textContent = '删除本帧'; }, 2500); return; }
+  b.classList.remove('armed'); b.textContent = '删除本帧'; snap();
+  if (doc.frames.length === 1) { doc.frames[0].people = []; doc.frames[0].props = []; } else { doc.frames.splice(cur, 1); cur = Math.min(cur, doc.frames.length - 1); }
+  loadFrame(); buildStrip(); commit(); toast('删掉了，点「撤销」可以找回');
+};
+function moveFrame(dir) { const n = cur + dir; if (n < 0 || n >= doc.frames.length) return; snap(); const f = doc.frames.splice(cur, 1)[0]; doc.frames.splice(n, 0, f); cur = n; buildStrip(); commit(); }
+$('#leftFrame').onclick = () => moveFrame(-1); $('#rightFrame').onclick = () => moveFrame(1);
+
+/* ============ export ============ */
+let expMode = 'one';
+$('#exportBtn').onclick = () => { snap(); $('#exp').hidden = false; $('#expShot').hidden = true; $('#expDl').hidden = true; };
+$('#expClose').onclick = () => { $('#exp').hidden = true; };
+document.querySelectorAll('#expMode button').forEach(b => b.onclick = () => { expMode = b.dataset.m; document.querySelectorAll('#expMode button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
+$('#expGo').onclick = () => {
+  const portrait = doc.aspect === '9:16', opt = { grid: $('#expGrid').checked, names: $('#expName').checked };
+  let out;
+  if (expMode === 'one') out = renderFrameCanvas(doc.frames[cur], portrait ? 1080 : 1920, portrait ? 1920 : 1080, opt);
+  else {
+    const n = doc.frames.length, cols = n === 1 ? 1 : n <= 4 ? 2 : 3, rows = Math.ceil(n / cols), cw = portrait ? 540 : 960, ch = portrait ? 960 : 540, gap = 12;
+    out = document.createElement('canvas'); out.width = cols * cw + (cols + 1) * gap; out.height = rows * ch + (rows + 1) * gap;
+    const ctx = out.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, out.width, out.height);
+    doc.frames.forEach((fr, i) => {
+      const x = gap + (i % cols) * (cw + gap), y = gap + Math.floor(i / cols) * (ch + gap); ctx.drawImage(renderFrameCanvas(fr, cw, ch, opt), x, y);
+      if ($('#expNum').checked) { ctx.fillStyle = '#1C1F24'; ctx.beginPath(); ctx.arc(x + 34, y + 34, 22, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = 'bold 26px -apple-system,"Microsoft YaHei",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(i + 1), x + 34, y + 35); }
+    });
+  }
+  const url = out.toDataURL('image/png'); $('#expImg').src = url; $('#expShot').hidden = false;
+  const dl = $('#expDl'); dl.href = url; dl.download = (expMode === 'one' ? '第' + (cur + 1) + '帧' : '宫格故事板') + '.png'; dl.hidden = false;
+};
+document.querySelectorAll('.modal').forEach(m => m.addEventListener('pointerdown', e => { if (e.target === m && m.id === 'exp') m.hidden = true; }));
+
+/* ============ keyboard ============ */
+document.addEventListener('keydown', e => {
+  const t = e.target.tagName; if (t === 'INPUT' && e.target.type === 'text') return;
+  const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
+  if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if (mod && k === 'y') { e.preventDefault(); redo(); return; }
+  if (mod) return;
+  if (k === 'escape') { select(null); return; }
+  if (k === 't') { setTop(!topView); return; }
+  if (!sel) return;
+  if (k === 'delete' || k === 'backspace') { e.preventDefault(); if (sel.type === 'prop') deleteProp(sel.Pr); else deletePerson(sel.P); select(null); commit(); return; }
+  if (k === 'r') { mode = 'rotate'; attachGizmo(); renderInspector(); }
+  if (k === 'g' || k === 'w') { if (sel.type === 'prop' || sel.joint === 'root') mode = 'move'; else if (ENDS[sel.joint]) mode = 'ik'; attachGizmo(); renderInspector(); }
+  if (k === 's' && sel.type === 'prop') { mode = 'scale'; attachGizmo(); renderInspector(); }
+  if (k === 'm' && sel.type === 'joint') { mirrorPose(sel.P); updSliders(); req(); commit(); }
+  if (k === 'f') { const o = sel.type === 'prop' ? sel.Pr.obj : sel.P.joints[sel.joint]; const w = o.getWorldPosition(new V3()); const d = w.clone().sub(orbit.target); orbit.target.copy(w); persp.position.add(d); orbit.update(); req(); commit(); }
+});
+$('#undoBtn').onclick = undo; $('#redoBtn').onclick = redo;
+
+/* ============ boot ============ */
+function demoDoc() {
+  doc = { v: 1, aspect: '16:9', grid: true, frames: [{ people: [], props: [], cam: { p: [.4, 1.45, 4.6], t: [0, 1.05, 0], f: 35, roll: 0 } }] };
+  cur = 0; loadFrame();
+  const deg = (P, j) => { for (const n in j) P.joints[n].rotation.set(j[n][0] * D, j[n][1] * D, j[n][2] * D); };
+  const A = addPerson('m'); A.root.position.set(-.75, (BASE_Y - .03) * A.S.s, 0); A.root.rotation.set(0, 90 * D, 0, 'YXZ');
+  deg(A, { spine: [-12, 0, 0], head: [8, 0, 0], lHip: [-88, 0, 6], lKn: [8, 0, 0], lAn: [25, 0, 0], rHip: [6, 0, -4], rKn: [12, 0, 0], rAn: [-4, 0, 0], lSh: [-70, 0, 14], lEl: [-110, 0, 0], rSh: [-30, 0, -12], rEl: [-115, 0, 0] });
+  setFist(A, 'l', true); setFist(A, 'r', true); A.d.name = '男1';
+  const B = addPerson('f'); B.root.position.set(.8, (BASE_Y - .05) * B.S.s, 0); B.root.rotation.set(0, -90 * D, 0, 'YXZ');
+  deg(B, { spine: [-10, 0, 0], head: [6, 0, 0], lSh: [-80, 0, 20], lEl: [-95, 0, 0], rSh: [-70, 0, -10], rEl: [-35, 0, 0], lHip: [-22, 0, 6], lKn: [28, 0, 0], rHip: [20, 0, -6], rKn: [22, 0, 0], rAn: [10, 0, 0] });
+  B.d.name = '女1';
+  select({ type: 'joint', P: B, joint: 'root' }); addProp('sword'); select(null);
+  doc.frames[0] = serFrame();
+}
+if (!doc || !Array.isArray(doc.frames) || !doc.frames.length) demoDoc();
+else { cur = Math.max(0, Math.min(store.get('pose3d.cur', 0) | 0, doc.frames.length - 1)); loadFrame(); }
+syncAspect(); fit(); lastSnap = snap(); updUndo(); buildStrip(); renderOutline(); renderInspector(); persist();
+document.addEventListener('visibilitychange', () => { if (document.hidden) { snap(); store.set('pose3d.doc', doc); store.set('pose3d.cur', cur); } });
+window.__pose = { get people() { return people; }, solveIK, select, PRESETS, applyPose, addProp, addPerson, commit, get doc() { return doc; } };
+loop();
+</script>
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}))</script>
+</body>
+</html>
