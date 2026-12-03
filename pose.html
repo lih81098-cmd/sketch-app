@@ -1430,6 +1430,7 @@ function buildSet(key) {
     const Pr = buildProp(d); stage.scene.add(Pr.obj); props.push(Pr); return Pr;
   };
   def.build(put);
+  if (!def.people) for (const P of people) { const lv = Math.round((P.root.position.y - BASE_Y * P.S.s) / FLOOR_H); if (lv > 0) P.root.position.y -= lv * FLOOR_H; }
   if (def.people) people.forEach((P, i) => {
     const o = def.people(P, i); if (o.j) applyPose(P, { j: o.j });
     if (o.yaw != null) P.root.rotation.set(0, o.yaw * D, 0, 'YXZ');
