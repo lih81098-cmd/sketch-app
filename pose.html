@@ -72,6 +72,15 @@ header{grid-area:head;display:flex;align-items:center;gap:8px;min-width:0;flex-w
 #view canvas{position:absolute;inset:0;margin:auto;border-radius:3px;box-shadow:var(--shadow);touch-action:none;display:block}
 #labels{position:absolute;pointer-events:none;overflow:hidden}
 #labels div{position:absolute;transform:translate(-50%,-100%);font-family:var(--hand);font-size:15px;color:#1C1F24;background:rgba(255,255,255,.82);padding:0 6px;border-radius:6px;white-space:nowrap}
+#kpLayer{position:absolute;z-index:3;cursor:crosshair;touch-action:none}
+#kpLayer .kp{position:absolute;transform:translate(-50%,-50%);min-width:26px;height:26px;border-radius:13px;padding:0 6px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:#1C1F24;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45);cursor:grab;user-select:none}
+#kpBar{position:absolute;z-index:4;left:50%;transform:translateX(-50%);top:6px;background:rgba(28,31,36,.92);color:#fff;border-radius:12px;padding:8px 12px;display:flex;flex-direction:column;gap:6px;max-width:92%;font-size:13px}
+#kpBar .r{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#kpBar label{display:flex;gap:6px;align-items:center}
+#kpBar button{border:0;border-radius:8px;padding:4px 10px;background:#4A5360;color:#fff;cursor:pointer}
+#kpBar button.ok{background:var(--accent,#D9482B)}
+#kpBar button[aria-pressed=true]{background:#2F7FD6}
+body.playing #kpLayer,body.playing #kpBar,body.topview #kpLayer,body.topview #kpBar{display:none}
 #refImg{position:absolute;pointer-events:none;object-fit:contain;transform-origin:50% 50%;z-index:1}
 body.playing #refImg,body.topview #refImg{display:none}
 #view #arrowLayer{pointer-events:none;touch-action:none;box-shadow:none;border-radius:0}
@@ -201,7 +210,7 @@ body.playing #left,body.playing #right,body.playing #cambar,body.playing .facts,
     <section><h3>兵器（先选中人物，会直接握在右手）</h3><div class="addgrid three" id="addWeapons"></div></section>
     <section><h3>场景</h3><div class="addgrid three" id="addScene"></div></section>
     <section><h3>一键布景·现代（整个场景的每一帧都换上）</h3><div class="addgrid" id="addSets"></div></section>
-    <section><h3>参考图描摹（把想要的姿势图叠在画面上，照着摆）</h3><div class="row"><button class="btn" id="refBtn">导入参考图…</button><button class="btn" id="refTog" hidden>隐藏</button><button class="btn" id="refDel" hidden>删掉</button><input type="file" id="refIn" accept="image/*" hidden></div><div class="sliders" id="refSl"></div></section>
+    <section><h3>参考图描摹（把想要的姿势图叠在画面上，照着摆）</h3><div class="row"><button class="btn" id="refBtn">导入参考图…</button><button class="btn" id="refTog" hidden>隐藏</button><button class="btn" id="refDel" hidden>删掉</button><button class="btn" id="kpBtn" title="在画面上依次点头、臀、手、脚，人物自动摆过去">点关键点摆姿势</button><input type="file" id="refIn" accept="image/*" hidden></div><div class="sliders" id="refSl"></div></section>
     <section><h3>一键布景·古风修仙</h3><div class="addgrid" id="addSetsX"></div></section>
     <section><h3>照片变场景（全景图能转一圈；普通照片能小角度转）</h3><div class="row"><button class="btn" id="panoBtn">导入全景图（360°）</button><button class="btn" id="photoBtn">导入普通照片</button><input type="file" id="photoIn" accept="image/*" hidden></div><div class="list" id="addPhotos"></div></section>
     <section><h3>搭建（墙上可以开窗，可以盖几层楼；楼房能走进去）</h3><div class="addgrid three" id="addBuild"></div></section>
@@ -216,7 +225,7 @@ body.playing #left,body.playing #right,body.playing #cambar,body.playing .facts,
   </aside>
 
   <section id="mid">
-    <div id="view"><img id="refImg" alt="" hidden><div id="labels"></div><canvas id="arrowLayer"></canvas><div id="topTag" hidden>俯视站位：拖动平移，滚轮缩放。再点「俯视站位」回到机位</div></div>
+    <div id="view"><img id="refImg" alt="" hidden><div id="kpLayer" hidden></div><div id="kpBar" hidden><div class="r"><b id="kpMsg"></b></div><div class="r"><button id="kpSkip">跳过这个点</button><button id="kpUndo">撤回上一点</button><label>转向 <input type="range" id="kpYaw" min="-180" max="180" step="5" value="0"><output id="kpYawO">0°</output></label><label>大小 <input type="range" id="kpK" min="50" max="170" step="2" value="100"><output id="kpKO">100%</output></label><button id="kpFlip" title="人物的左右手反了就点这个">左右互换</button><button class="ok" id="kpOk">确定</button><button id="kpNo">取消</button></div></div><div id="labels"></div><canvas id="arrowLayer"></canvas><div id="topTag" hidden>俯视站位：拖动平移，滚轮缩放。再点「俯视站位」回到机位</div></div>
     <div id="cambar">
       <label class="rng" title="焦段越大越像特写，越小越广">焦段 <input type="range" id="focal" min="14" max="135" step="1"><output id="focalO"></output></label>
       <label class="rng" title="镜头左右倾斜（荷兰角）">倾斜 <input type="range" id="roll" min="-35" max="35" step="1"><output id="rollO"></output></label>
@@ -1145,6 +1154,7 @@ function fit() {
   renderer.setSize(w, h); persp.aspect = w / h; persp.setFocalLength(camF); persp.updateProjectionMatrix();
   const hh = 4.5; ortho.left = -hh * w / h; ortho.right = hh * w / h; ortho.top = hh; ortho.bottom = -hh; ortho.updateProjectionMatrix();
   Object.assign(labelsEl.style, { left: (r.width - w) / 2 + 'px', top: (r.height - h) / 2 + 'px', width: w + 'px', height: h + 'px' });
+  Object.assign($('#kpLayer').style, { left: (r.width - w) / 2 + 'px', top: (r.height - h) / 2 + 'px', width: w + 'px', height: h + 'px' });
   Object.assign($('#refImg').style, { left: (r.width - w) / 2 + 'px', top: (r.height - h) / 2 + 'px', width: w + 'px', height: h + 'px' });
   const al = $('#arrowLayer'), dpr = Math.min(window.devicePixelRatio || 1, 2); al.width = w * dpr; al.height = h * dpr;
   Object.assign(al.style, { width: w + 'px', height: h + 'px' }); drawArrowLayer(); // centred exactly like the 3D canvas (inset:0 + margin:auto)
@@ -2541,6 +2551,90 @@ $('#refBtn').onclick = () => $('#refIn').click();
 $('#refIn').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (!/^image\//.test(f.type)) { toast('请选一张图片'); return; } try { await idb.put('refimg', { name: f.name, buf: await f.arrayBuffer(), type: f.type, kind: 'ref' }); } catch (er) {} refSet.on = true; await refLoad(f); toast('参考图放上去了。用「透明度」调淡，照着摆'); };
 $('#refTog').onclick = () => { refSet.on = !refSet.on; refApply(); };
 $('#refDel').onclick = async () => { await idb.del('refimg').catch(() => {}); await refLoad(null); };
+
+/* ============ 点关键点摆姿势：在画面上点头、臀、手、脚（肘、膝可选），人物自动摆过去 ============ */
+const KP = [['head', '头', '#F2F6FA', '点头的中心'], ['hip', '臀', '#FFD36A', '点盆骨（两腿根部的中间）'], ['rWr', '右手', '#FF8A5C', '点人物自己的右手（她正对着你时，右手在画面左边）'], ['lWr', '左手', '#7FC8FF', '点人物自己的左手'],
+  ['rAn', '右脚', '#FF8A5C', '点右脚踝（脚在画面外就点画面边缘）'], ['lAn', '左脚', '#7FC8FF', '点左脚踝'], ['rEl', '右肘', '#FFB98F', '点右肘（可跳过，决定胳膊朝哪弯）'], ['lEl', '左肘', '#A9DBFF', '点左肘（可跳过）'],
+  ['rKn', '右膝', '#FFB98F', '点右膝（可跳过，决定腿朝哪弯）'], ['lKn', '左膝', '#A9DBFF', '点左膝（可跳过）']];
+const KP_FLIP = { rWr: 'lWr', lWr: 'rWr', rAn: 'lAn', lAn: 'rAn', rEl: 'lEl', lEl: 'rEl', rKn: 'lKn', lKn: 'rKn' };
+let kp = null;
+// like solveIK, but the elbow / knee points toward `poleW` (a world point) when given
+function solveIKPole(P, end, targetW, poleW) {
+  solveIK(P, end, targetW); if (!poleW) return;
+  const [un, mn] = ENDS[end], U = P.joints[un], M = P.joints[mn]; P.root.updateMatrixWorld(true);
+  const Uw = U.getWorldPosition(new V3()), Mw = M.getWorldPosition(new V3()), Tn = targetW.clone().sub(Uw).normalize();
+  const proj = v => v.clone().sub(Tn.clone().multiplyScalar(v.dot(Tn))), ep = proj(Mw.sub(Uw)), pp = proj(poleW.clone().sub(Uw)); if (ep.lengthSq() < 1e-8 || pp.lengthSq() < 1e-8) return;
+  const ang = Math.atan2(ep.clone().cross(pp).dot(Tn), ep.dot(pp)), pq = U.parent.getWorldQuaternion(new Q()), R = new Q().setFromAxisAngle(Tn, ang);
+  U.quaternion.premultiply(pq.clone().invert().multiply(R).multiply(pq));
+}
+function kpSolve() {
+  const P = kp.P, cam = activeCam(); cam.updateMatrixWorld(); const cp = cam.getWorldPosition(new V3()), fw = cam.getWorldDirection(new V3()), ndc = new V3();
+  const ray = p => ndc.set(p[0], p[1], .5).unproject(cam).sub(cp).normalize();
+  const at = (p, z) => { const d = ray(p); return cp.clone().addScaledVector(d, z / d.dot(fw)); };
+  const nm = k => kp.flip ? (KP_FLIP[k] || k) : k, pts = {}; for (const k in kp.pts) pts[nm(k)] = kp.pts[k];
+  // the model standing straight: how long its arms, legs and body are
+  applyPose(P, PRESETS[0]); P.root.rotation.set(0, 0, 0, 'YXZ'); P.root.position.set(0, 1, 0); P.root.updateMatrixWorld(true);
+  const wp = n => P.joints[n].getWorldPosition(new V3()), reach = { arm: wp('lSh').distanceTo(wp('lWr')), leg: wp('lHip').distanceTo(wp('lAn')), body: wp('root').distanceTo(headCenter(P)) };
+  // how far the picture is from the lens: bigger distance = bigger figure. No limb may be longer than the model's, so take the largest distance that keeps them all within reach.
+  let zmax = Infinity; const p1 = p => at(p, 1), hip1 = pts.hip && p1(pts.hip), head1 = pts.head && p1(pts.head);
+  const lim = (a, b, R) => { if (a && b) { const L = a.distanceTo(b); if (L > 1e-6) zmax = Math.min(zmax, R / L); } };
+  if (hip1) { for (const n of ['lAn', 'rAn']) if (pts[n]) lim(hip1, p1(pts[n]), reach.leg * 1.02); if (head1) lim(hip1, head1, reach.body * .98);
+    if (head1) for (const n of ['lWr', 'rWr']) if (pts[n]) lim(hip1.clone().lerp(head1, .8), p1(pts[n]), reach.arm * 1.02); }
+  const z0 = Math.max(.5, cp.distanceTo(kp.P0)), z = (isFinite(zmax) ? zmax * .98 : z0) * kp.k;
+  const hip3 = pts.hip ? at(pts.hip, z) : kp.P0.clone();
+  // which way the body faces: 0 = toward the camera, +90 = toward the right of the picture
+  const fH = new V3(fw.x, 0, fw.z).normalize(), rH = new V3(-fH.z, 0, fH.x), a = kp.yaw * D, fwd = fH.clone().multiplyScalar(-Math.cos(a)).addScaledVector(rH, Math.sin(a));
+  P.root.rotation.set(0, Math.atan2(fwd.x, fwd.z), 0, 'YXZ'); P.root.position.copy(hip3); P.root.position.y -= .04 * P.S.s; P.root.updateMatrixWorld(true);
+  // lean: turn the body's up direction toward the head, half in the waist and half in the chest
+  if (pts.head) {
+    const Dh = at(pts.head, z).sub(hip3).normalize(), rq = P.root.getWorldQuaternion(new Q()), Qw = new Q().setFromUnitVectors(new V3(0, 1, 0), Dh), Ql = rq.clone().invert().multiply(Qw).multiply(rq), half = new Q().slerp(Ql, .5);
+    P.joints.spine.quaternion.copy(half); P.joints.chest.quaternion.copy(half);
+  }
+  P.root.updateMatrixWorld(true);
+  const T = n => pts[n] && at(pts[n], z);
+  for (const [e, p] of [['lWr', 'lEl'], ['rWr', 'rEl'], ['lAn', 'lKn'], ['rAn', 'rKn']]) { const t = T(e); if (t) solveIKPole(P, e, t, T(p)); }
+  P.root.updateMatrixWorld(true); kp.z = z; req();
+}
+function kpMarks() {
+  const L = $('#kpLayer'); L.querySelectorAll('.kp').forEach(e => e.remove());
+  KP.forEach(([k, n, c], i) => { const p = kp.pts[k]; if (!p) return; const el = h('div', { class: 'kp', text: n, style: `left:${(p[0] + 1) * 50}%;top:${(1 - p[1]) * 50}%;background:${c}` }); el.dataset.k = k; L.appendChild(el); });
+  const nx = KP.findIndex(([k]) => !kp.pts[k] && !kp.skip.has(k)); kp.next = nx;
+  $('#kpMsg').textContent = nx < 0 ? '点完了。拖圆点可以微调，转向、大小在下面调。满意就点「确定」' : '第 ' + (nx + 1) + '/' + KP.length + ' 步：' + KP[nx][3];
+  $('#kpSkip').hidden = nx < 0 || nx < 2; $('#kpUndo').hidden = !Object.keys(kp.pts).length;
+}
+function kpStart() {
+  if (play) return; if (topView) { toast('先退出俯视站位'); return; }
+  if (!people.length) { toast('先加一个人物'); return; }
+  const P = sel && sel.type === 'joint' ? sel.P : people[0]; select(null); snap();
+  kp = { P, pts: {}, skip: new Set(), yaw: 0, k: 1, flip: false, before: JSON.stringify(doc), P0: P.root.position.clone(), z: 3 };
+  $('#kpLayer').hidden = false; $('#kpBar').hidden = false; $('#kpYaw').value = 0; $('#kpK').value = 100; $('#kpYawO').textContent = '0°'; $('#kpKO').textContent = '100%'; $('#kpFlip').setAttribute('aria-pressed', 'false');
+  document.body.classList.add('kping'); kpMarks(); toast('给「' + (P.d.name || '人物') + '」摆姿势：在画面上依次点出位置');
+}
+function kpEnd(ok) {
+  if (!kp) return; const P = kp.P; $('#kpLayer').hidden = true; $('#kpBar').hidden = true; document.body.classList.remove('kping');
+  if (ok) { if (Object.keys(kp.pts).length) { kp = null; commit(); toast('摆好了。不对的地方用右边的关节微调，还可以「撤销」'); } else { kp = null; } }
+  else { const b = kp.before; kp = null; restoreSnap(b); toast('取消了'); }
+  req();
+}
+(function () {
+  const L = $('#kpLayer'); let drag = null;
+  const ndcOf = e => { const r = L.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height * 2 - 1)]; };
+  L.addEventListener('pointerdown', e => {
+    if (!kp) return; e.preventDefault(); const m = e.target.closest && e.target.closest('.kp');
+    if (m) { drag = m.dataset.k; L.setPointerCapture(e.pointerId); return; }
+    if (kp.next < 0) return; const k = KP[kp.next][0]; kp.pts[k] = ndcOf(e); kpMarks(); kpSolve();
+  });
+  L.addEventListener('pointermove', e => { if (!kp || !drag) return; kp.pts[drag] = ndcOf(e); const m = L.querySelector(`.kp[data-k="${drag}"]`); if (m) { m.style.left = (kp.pts[drag][0] + 1) * 50 + '%'; m.style.top = (1 - kp.pts[drag][1]) * 50 + '%'; } kpSolve(); });
+  L.addEventListener('pointerup', () => { drag = null; });
+  $('#kpYaw').oninput = e => { kp.yaw = +e.target.value; $('#kpYawO').textContent = kp.yaw + '°'; kpSolve(); };
+  $('#kpK').oninput = e => { kp.k = e.target.value / 100; $('#kpKO').textContent = e.target.value + '%'; kpSolve(); };
+  $('#kpFlip').onclick = () => { kp.flip = !kp.flip; $('#kpFlip').setAttribute('aria-pressed', String(kp.flip)); kpSolve(); };
+  $('#kpSkip').onclick = () => { if (kp.next >= 0) { kp.skip.add(KP[kp.next][0]); kpMarks(); } };
+  $('#kpUndo').onclick = () => { const ks = KP.map(x => x[0]).filter(k => kp.pts[k]); if (ks.length) { delete kp.pts[ks[ks.length - 1]]; kpMarks(); kpSolve(); } };
+  $('#kpOk').onclick = () => kpEnd(true); $('#kpNo').onclick = () => kpEnd(false);
+  $('#kpBtn').onclick = kpStart;
+  document.addEventListener('keydown', e => { if (!kp) return; if (e.key === 'Escape') { kpEnd(false); e.stopPropagation(); } else if (e.key === 'Enter') kpEnd(true); }, true);
+})();
 refBuildUI(); refApply(); idb.get('refimg').then(r => { if (r && r.buf) refLoad(new Blob([r.buf], { type: r.type || 'image/png' })); }).catch(() => {});
 view.addEventListener('dragover', e => { if (e.dataTransfer && [...e.dataTransfer.items].some(i => i.kind === 'file')) { e.preventDefault(); view.classList.add('drop'); } });
 view.addEventListener('dragleave', () => view.classList.remove('drop'));
