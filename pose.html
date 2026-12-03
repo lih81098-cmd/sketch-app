@@ -156,9 +156,10 @@ header{grid-area:head;display:flex;align-items:center;gap:8px;min-width:0;flex-w
     <div id="cambar">
       <label class="rng" title="焦段越大越像特写，越小越广">焦段 <input type="range" id="focal" min="14" max="135" step="1"><output id="focalO"></output></label>
       <label class="rng" title="镜头左右倾斜（荷兰角）">倾斜 <input type="range" id="roll" min="-35" max="35" step="1"><output id="rollO"></output></label>
+      <div class="seg" id="camModeSeg" title="绕着看：围着画面中心转；原地转头：镜头不动，只转方向（方向键挪位置，滚轮前后推）"><button data-c="orbit">绕着看</button><button data-c="look">原地转头</button></div>
       <label class="chk"><input type="checkbox" id="gridChk"> 地面网格</label>
       <label class="chk"><input type="checkbox" id="nameChk"> 显示名字</label>
-      <span class="muted">左键转视角 · 右键平移 · 滚轮推拉</span>
+      <span class="muted" id="camHint">左键转视角 · 右键平移 · 滚轮推拉</span>
     </div>
   </section>
 
@@ -245,6 +246,7 @@ function buildPerson(d) {
   const neck = J('neck', chest, 0, .27, 0); add(neck, new THREE.CylinderGeometry(.045, .05, .1, 14), M, 0, .04, 0);
   const head = J('head', neck, 0, .08, 0); add(head, sph, M, 0, .1, 0, .095, .118, .105);
   add(head, new THREE.BoxGeometry(.022, .035, .03), Md, 0, .09, .1);
+  add(head, sph, Md, .036, .128, .091, .014, .012, .008); add(head, sph, Md, -.036, .128, .091, .014, .012, .008);
   if (d.sex === 'f') { add(head, sph, Mh, 0, .12, -.02, .1, .122, .1); add(head, cap(.045, .26), Mh, 0, -.02, -.12); }
   const hands = {};
   for (const [s, sx] of [['l', 1], ['r', -1]]) {
@@ -546,7 +548,7 @@ function select(s) {
 /* ============ history & persistence ============ */
 let undoS = [], redoS = [], lastSnap = null, saveT = 0;
 function serFrame() {
-  return { people: people.map(serPerson), props: props.map(serProp), cam: { p: persp.position.toArray().map(r5), t: orbit.target.toArray().map(r5), f: camF, roll: camRoll } };
+  return { people: people.map(serPerson), props: props.map(serProp), cam: { p: persp.position.toArray().map(r5), t: orbit.target.toArray().map(r5), f: camF, roll: camRoll, mode: camMode } };
 }
 function snap() { doc.frames[cur] = serFrame(); return JSON.stringify(doc); }
 function persist() { clearTimeout(saveT); saveT = setTimeout(() => { store.set('pose3d.doc', doc); store.set('pose3d.cur', cur); }, 250); }
@@ -569,7 +571,8 @@ function clearScene() {
 function loadFrame() {
   clearScene();
   const fr = doc.frames[cur], o = populate(stage.scene, fr); people = o.people; props = o.props;
-  camF = fr.cam.f || 35; camRoll = fr.cam.roll || 0; persp.position.fromArray(fr.cam.p); orbit.target.fromArray(fr.cam.t); orbit.update();
+  camF = fr.cam.f || 35; camRoll = fr.cam.roll || 0; persp.position.fromArray(fr.cam.p); orbit.target.fromArray(fr.cam.t);
+  camMode = fr.cam.mode === 'look' ? 'look' : 'orbit'; orbit.enableZoom = camMode !== 'look'; orbit.rotateSpeed = camMode === 'look' ? -.5 : 1; orbit.update(); syncCamMode();
   syncCamUI(); fit(); select(null);
 }
 
@@ -761,6 +764,12 @@ function renderInspector() {
   js.appendChild(sl);
   js.appendChild(h('div', { class: 'row' }, [btn('这个关节归零', () => { if (j === 'root') { const e = new THREE.Euler().setFromQuaternion(J.quaternion, 'YXZ'); J.rotation.set(0, e.y, 0, 'YXZ'); J.position.y = BASE_Y * P.S.s; } else J.rotation.set(0, 0, 0); if (mode === 'ik') attachGizmo(); updSliders(); req(); commit(); })]));
   el.appendChild(js);
+  const shot = h('div', { class: 'row' });
+  shot.appendChild(btn('过右肩看', () => shotFrom(P, 'r')));
+  shot.appendChild(btn('过左肩看', () => shotFrom(P, 'l')));
+  shot.appendChild(btn('从他眼睛看', () => shotFrom(P, 'eye')));
+  shot.appendChild(btn('让他抬头看过去', () => { if (aimHead(P)) { updSliders(); req(); commit(); } }));
+  el.appendChild(h('section', {}, [h('h3', { text: '拍摄（对准他头顶空中的东西）' }), shot]));
   const fr = h('div', { class: 'row' });
   for (const [s, t] of [['r', '右手'], ['l', '左手']]) fr.appendChild(btn(t + (P.d.fist[s] ? '：握拳' : '：张开'), () => { setFist(P, s, !P.d.fist[s]); renderInspector(); req(); commit(); }, P.d.fist[s] ? 'on' : ''));
   el.appendChild(h('section', {}, [h('h3', { text: '手型' }), fr]));
@@ -768,6 +777,73 @@ function renderInspector() {
 
 /* ============ camera bar ============ */
 function syncCamUI() { $('#focal').value = camF; $('#focalO').textContent = camF + 'mm'; $('#roll').value = camRoll; $('#rollO').textContent = camRoll + '°'; $('#gridChk').checked = doc.grid !== false; stage.gridH.visible = doc.grid !== false; $('#nameChk').checked = showNames; }
+let camMode = 'orbit';
+function syncCamMode() {
+  document.querySelectorAll('#camModeSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.c === camMode)));
+  $('#camHint').textContent = camMode === 'look' ? '拖动＝原地抬头/扭头 · 方向键挪位置（Shift 走大步）· PageUp/PageDown 升降 · 滚轮前后推' : '左键转视角 · 右键平移 · 滚轮推拉';
+}
+function setCamMode(m) {
+  const dir = new V3().subVectors(orbit.target, persp.position); if (dir.lengthSq() < 1e-10) dir.set(0, 0, -1); dir.normalize();
+  camMode = m;
+  if (m === 'look') { orbit.target.copy(persp.position).addScaledVector(dir, .1); orbit.enableZoom = false; orbit.rotateSpeed = -.5; }
+  else { orbit.target.copy(persp.position).addScaledVector(dir, 3); orbit.enableZoom = true; orbit.rotateSpeed = 1; }
+  orbit.update(); syncCamMode(); req();
+}
+document.querySelectorAll('#camModeSeg button').forEach(b => b.onclick = () => { if (b.dataset.c !== camMode) { setCamMode(b.dataset.c); commit(); } });
+function moveCam(v) { persp.position.add(v); orbit.target.add(v); orbit.update(); req(); }
+let wheelT = 0;
+renderer.domElement.addEventListener('wheel', e => {
+  if (camMode !== 'look' || topView) return; e.preventDefault();
+  const dir = new V3().subVectors(orbit.target, persp.position).normalize(); moveCam(dir.multiplyScalar(-e.deltaY * .0025));
+  clearTimeout(wheelT); wheelT = setTimeout(commit, 400);
+}, { passive: false });
+
+/* over-the-shoulder / point-of-view shots */
+function headCenter(P) { return P.joints.head.localToWorld(new V3(0, .1, 0)); }
+function faceDir(P) { return new V3(0, 0, 1).applyQuaternion(P.joints.head.getWorldQuaternion(new Q())); }
+function airTarget(P) {
+  const H = headCenter(P); let best = null, bd = 1e9;
+  for (const Pr of props) {
+    if (Pr.d.attach) continue; const box = new THREE.Box3().setFromObject(Pr.obj); if (box.isEmpty()) continue;
+    const c = box.getCenter(new V3()); if (box.min.y < H.y - .2 && c.y < 2) continue;
+    const d = c.distanceTo(H); if (d < bd) { bd = d; best = c; }
+  }
+  return best;
+}
+function aimHead(P) {
+  const T = airTarget(P); if (!T) { toast('他头顶上还没有东西。先选中他，再加「巨石」或「断石柱」'); return false; }
+  const n = P.joints.neck, l = P.joints.chest.worldToLocal(T.clone()).sub(n.position);
+  const yaw = Math.atan2(l.x, l.z), pitch = -Math.atan2(l.y, Math.hypot(l.x, l.z)), cl = (v, m) => Math.max(-m * D, Math.min(m * D, v));
+  n.rotation.set(cl(pitch * .45, 40), cl(yaw * .5, 50), 0); P.joints.head.rotation.set(cl(pitch * .55, 45), cl(yaw * .5, 45), 0);
+  return true;
+}
+function shotFrom(P, kind) {
+  P.root.updateMatrixWorld(true);
+  const H = headCenter(P), s = P.S.s; let T = airTarget(P); const found = !!T;
+  if (!T) { const f = faceDir(P); f.y = Math.max(f.y, 0) + .3; T = H.clone().addScaledVector(f.normalize(), 5); }
+  const Dv = T.clone().sub(H).normalize(), up = new V3(0, 1, 0);
+  let Bh = new V3(Dv.x, 0, Dv.z); if (Bh.lengthSq() < .01) { Bh = faceDir(P); Bh.y = 0; } Bh.normalize();
+  const Rt = new V3().crossVectors(Bh, up).normalize();
+  let C, look = T.clone();
+  camRoll = 0; if (topView) setTop(false);
+  if (kind === 'eye') { C = H.clone().addScaledVector(Dv, .14 * s); if (camF > 24) camF = 20; }
+  else {
+    // camera low behind and to the side of the shoulder: back of the head and part of the cheek and shoulder in the lower corner, the falling thing above
+    const side = kind === 'r' ? 1 : -1;
+    C = H.clone().addScaledVector(Bh, -.42 * s).addScaledVector(Rt, side * .42 * s).add(new V3(0, -.22 * s, 0));
+    const dP = T.clone().sub(C).normalize(), dH = H.clone().sub(C).normalize(), sep = dP.angleTo(dH);
+    const halfS = f => Math.atan(35 * 9 / 16 / 2 / f), halfL = f => Math.atan(17.5 / f);
+    let f = 14; for (const c of [24, 20, 17, 14]) { if (c > Math.max(camF, 24)) continue; if (sep <= 1.32 * halfS(c)) { f = c; break; } }
+    camF = f;
+    const aH = Math.min(sep * .75, .72 * halfS(f));
+    const dir = dH.clone().applyQuaternion(new Q().slerp(new Q().setFromUnitVectors(dH, dP), aH / Math.max(sep, 1e-3)));
+    look = C.clone().addScaledVector(dir, 3).addScaledVector(Rt, side * 3 * Math.tan(.3 * halfL(f)));
+  }
+  persp.setFocalLength(camF); persp.updateProjectionMatrix();
+  persp.position.copy(C); orbit.target.copy(look); orbit.update(); setCamMode('look'); syncCamUI();
+  toast(found ? '镜头已放好，对准了空中的东西。拖动可以原地微调' : '没找到他头顶的东西，镜头先朝他的前上方');
+  commit();
+}
 $('#focal').oninput = e => { camF = +e.target.value; persp.setFocalLength(camF); persp.updateProjectionMatrix(); $('#focalO').textContent = camF + 'mm'; req(); };
 $('#focal').onchange = commit;
 $('#roll').oninput = e => { camRoll = +e.target.value; $('#rollO').textContent = camRoll + '°'; req(); };
@@ -862,12 +938,19 @@ document.addEventListener('keydown', e => {
   if (mod) return;
   if (k === 'escape') { select(null); return; }
   if (k === 't') { setTop(!topView); return; }
+  if (camMode === 'look' && !topView && ['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'pageup', 'pagedown'].includes(k)) {
+    e.preventDefault(); const st = e.shiftKey ? .4 : .06, f = new V3().subVectors(orbit.target, persp.position); f.y = 0; if (f.lengthSq() < 1e-8) f.set(0, 0, -1); f.normalize();
+    const r = new V3().crossVectors(f, new V3(0, 1, 0)).normalize();
+    const v = k === 'arrowup' ? f.multiplyScalar(st) : k === 'arrowdown' ? f.multiplyScalar(-st) : k === 'arrowright' ? r.multiplyScalar(st) : k === 'arrowleft' ? r.multiplyScalar(-st) : new V3(0, k === 'pageup' ? st : -st, 0);
+    moveCam(v); clearTimeout(wheelT); wheelT = setTimeout(commit, 400); return;
+  }
   if (!sel) return;
   if (k === 'delete' || k === 'backspace') { e.preventDefault(); if (sel.type === 'prop') deleteProp(sel.Pr); else deletePerson(sel.P); select(null); commit(); return; }
   if (k === 'r') { mode = 'rotate'; attachGizmo(); renderInspector(); }
   if (k === 'g' || k === 'w') { if (sel.type === 'prop' || sel.joint === 'root') mode = 'move'; else if (ENDS[sel.joint]) mode = 'ik'; attachGizmo(); renderInspector(); }
   if (k === 's' && sel.type === 'prop') { mode = 'scale'; attachGizmo(); renderInspector(); }
   if (k === 'm' && sel.type === 'joint') { mirrorPose(sel.P); updSliders(); req(); commit(); }
+  if (k === 'f' && camMode === 'look') setCamMode('orbit');
   if (k === 'f') { const o = sel.type === 'prop' ? sel.Pr.obj : sel.P.joints[sel.joint]; const w = o.getWorldPosition(new V3()); const d = w.clone().sub(orbit.target); orbit.target.copy(w); persp.position.add(d); orbit.update(); req(); commit(); }
 });
 $('#undoBtn').onclick = undo; $('#redoBtn').onclick = redo;
