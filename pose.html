@@ -133,6 +133,15 @@ body.arrowing #camHint{display:none}
 .btn.danger{color:var(--accent)}
 
 #frames{grid-area:frames;display:flex;gap:10px;align-items:stretch;min-width:0}
+.scn{display:flex;flex-direction:column;gap:4px;flex:none;justify-content:center;width:150px}
+.scn label{font-size:12px}
+.scn select{height:30px;border-radius:8px;border:1px solid var(--line);background:var(--raise);color:var(--ink);font:13px var(--ui);padding:0 6px;min-width:0}
+.scn .row .btn{padding:4px 6px;font-size:12px}
+body.playing .scn{pointer-events:none;opacity:.45}
+.holes{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+.holes button{padding:4px 8px;border-radius:8px;border:1px solid var(--line);background:var(--raise);font-size:12px}
+.holes button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+body.holing #view{cursor:crosshair}
 .facts{display:grid;grid-template-columns:auto auto;gap:4px;flex:none}
 .facts .btn{padding:5px 9px;font-size:12px}
 .anim{display:flex;flex-direction:column;gap:4px;flex:none;justify-content:center}
@@ -188,6 +197,8 @@ body.playing #left,body.playing #right,body.playing #cambar,body.playing .facts,
     <section><h3>添加人物</h3><div class="addgrid"><button id="addM">＋ 男</button><button id="addF">＋ 女</button></div></section>
     <section><h3>兵器（先选中人物，会直接握在右手）</h3><div class="addgrid three" id="addWeapons"></div></section>
     <section><h3>场景</h3><div class="addgrid three" id="addScene"></div></section>
+    <section><h3>一键布景（整个场景的每一帧都换上）</h3><div class="addgrid" id="addSets"></div></section>
+    <section><h3>搭建（墙上可以开窗，可以盖几层楼）</h3><div class="addgrid three" id="addBuild"></div></section>
     <section><h3>生活物件（真实大小）</h3><div class="addgrid three" id="addLife"></div></section>
     <section><h3>破坏 / 特效（先选中人物，就落在他头上/脚下）</h3><div class="addgrid" id="addFx"></div></section>
     <section><h3>导入模型（.glb，也可以直接拖进画面）</h3><div class="row"><button class="btn" id="importBtn">导入模型…</button><input type="file" id="importIn" accept=".glb" multiple hidden></div><div class="list" id="addModels"></div></section>
@@ -213,6 +224,11 @@ body.playing #left,body.playing #right,body.playing #cambar,body.playing .facts,
   <aside class="panel" id="right"></aside>
 
   <footer id="frames">
+    <div class="scn">
+      <label class="muted" for="sceneSel">场景</label>
+      <select id="sceneSel" title="一集里可以有好几个场景，各自的帧分开放"></select>
+      <div class="row"><button class="btn" id="sceneNew" title="新开一个场景，原来的场景都还在">＋ 新场景</button><button class="btn" id="sceneRen">改名</button><button class="btn" id="sceneDel">删除</button></div>
+    </div>
     <div class="facts">
       <button class="btn" id="dupFrame" title="把这一帧复制一份，接着改下一个动作">＋ 下一帧</button>
       <button class="btn" id="delFrame">删除本帧</button>
@@ -434,6 +450,26 @@ function crackGeo(seed, radius) {
 }
 function bx(g, w, h, d, x, y, z, m) { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); g.add(o); return o; }
 function beam(g, a, b, t, m) { const A = new V3(...a), B = new V3(...b), L = A.distanceTo(B), o = new THREE.Mesh(new THREE.BoxGeometry(t, L, t), m); o.position.copy(A).add(B).multiplyScalar(.5); o.quaternion.setFromUnitVectors(new V3(0, 1, 0), B.clone().sub(A).normalize()); g.add(o); return o; }
+const FLOOR_H = 3;
+function holesClash(a, b) { return a.x - a.w / 2 < b.x + b.w / 2 + .1 && b.x - b.w / 2 < a.x + a.w / 2 + .1 && a.y < b.y + b.h + .1 && b.y < a.y + a.h + .1; }
+function cleanHoles(d) {
+  const w = d.w || 4, H = (d.hh || FLOOR_H) * (d.fl || 1), out = [];
+  for (const o of d.holes || []) {
+    const h = { k: o.k, w: Math.min(o.w, w - .3), h: Math.min(o.h, H - .25) }; h.x = Math.max(-w / 2 + .15 + h.w / 2, Math.min(w / 2 - .15 - h.w / 2, o.x)); h.y = Math.max(0, Math.min(H - .15 - h.h, o.y));
+    if (h.k !== 'd' && h.y < .05) h.y = .05; if (h.y < .05) h.y = 0;
+    if (!out.some(b => holesClash(b, h))) out.push(h);
+  }
+  return out;
+}
+// wall outline with window holes; door holes that reach the floor are cut into the outline (earcut can't take holes touching the edge)
+function wallGeo(w, H, holes, t) {
+  const sh = new THREE.Shape(), low = holes.filter(o => o.y === 0).sort((a, b) => a.x - b.x);
+  sh.moveTo(-w / 2, 0);
+  for (const o of low) { sh.lineTo(o.x - o.w / 2, 0); sh.lineTo(o.x - o.w / 2, o.h); sh.lineTo(o.x + o.w / 2, o.h); sh.lineTo(o.x + o.w / 2, 0); }
+  sh.lineTo(w / 2, 0); sh.lineTo(w / 2, H); sh.lineTo(-w / 2, H); sh.lineTo(-w / 2, 0);
+  for (const o of holes) if (o.y > 0) { const p = new THREE.Path(), x0 = o.x - o.w / 2, x1 = o.x + o.w / 2; p.moveTo(x0, o.y); p.lineTo(x0, o.y + o.h); p.lineTo(x1, o.y + o.h); p.lineTo(x1, o.y); p.lineTo(x0, o.y); sh.holes.push(p); }
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: t, bevelEnabled: false }); geo.translate(0, 0, -t / 2); return geo;
+}
 function applyParts(g, d) { const ps = g.userData.parts; if (!ps) return; for (const k in ps) ps[k].o.rotation.y = ps[k].sign * ((d.open && d.open[k]) || 0) * D; }
 const PROPS = {
   sword: { name: '剑', cat: 'w', build(g) {
@@ -528,6 +564,57 @@ const PROPS = {
     bx(pv, .9, 2.08, .045, .45, 1.05, 0, mat('#A88A68')); bx(pv, .03, .03, .12, .8, 1.0, .05, mat('#C9A227')); bx(pv, .03, .03, .12, .8, 1.0, -.05, mat('#C9A227'));
     g.userData.parts = { a: { o: pv, sign: 1 } };
   } },
+  /* building pieces (cat 'b'). Walls: width along local x, front is +z, d.holes = [{ x: centre from wall centre, y: bottom, w, h, k: 'w' window | 'd' door }] */
+  bwall: { name: '墙（可开窗）', cat: 'b', build(g, d) {
+    const w = d.w || 4, hh = d.hh || FLOOR_H, fl = d.fl || 1, H = hh * fl, t = .2, holes = cleanHoles(d), F = mat('#F2F0EC');
+    g.add(new THREE.Mesh(wallGeo(w, H, holes, t), mat(d.col || '#E6E1D8')));
+    for (let k = 1; k < fl; k++) bx(g, w, .12, t + .06, 0, k * hh, 0, mat('#D2CCC1'));
+    bx(g, w + .04, .1, t + .06, 0, H + .05, 0, mat('#D2CCC1'));
+    for (const o of holes) {
+      const x0 = o.x - o.w / 2, x1 = o.x + o.w / 2, y0 = o.y, y1 = o.y + o.h, fd = t + .04;
+      bx(g, .06, o.h, fd, x0 + .03, y0 + o.h / 2, 0, F); bx(g, .06, o.h, fd, x1 - .03, y0 + o.h / 2, 0, F); bx(g, o.w, .06, fd, o.x, y1 - .03, 0, F);
+      if (o.k !== 'd') {
+        bx(g, o.w, .06, fd + .04, o.x, y0 + .03, 0, F); if (o.w > 1) bx(g, .04, o.h, .05, o.x, y0 + o.h / 2, 0, F);
+        const gl = new THREE.Mesh(new THREE.PlaneGeometry(o.w - .08, o.h - .08), new THREE.MeshBasicMaterial({ color: '#A9C8E2', transparent: true, opacity: .16, side: THREE.DoubleSide, depthWrite: false }));
+        gl.position.set(o.x, y0 + o.h / 2, 0); g.add(gl);
+      }
+    }
+  } },
+  slab: { name: '楼板', cat: 'b', build(g, d) { bx(g, d.w || 6, .2, d.dp || 5, 0, -.1, 0, mat(d.col || '#CFC8BC')); } },
+  bldg: { name: '楼房', cat: 'b', build(g, d) {
+    const w = d.w || 10, dp = d.dp || 10, fl = d.fl || 4, hh = FLOOR_H, H = fl * hh, col = d.col || '#C9B79C';
+    bx(g, w, H, dp, 0, H / 2, 0, mat(col));
+    const ph = d.parapet || .3; for (const [x, z, a, b] of [[0, dp / 2 - .1, w, .2], [0, -dp / 2 + .1, w, .2], [w / 2 - .1, 0, .2, dp], [-w / 2 + .1, 0, .2, dp]]) bx(g, a, ph, b, x, H + ph / 2, z, mat(col));
+    const n = Math.max(1, Math.floor((w - .8) / 2.4)), m2 = Math.max(1, Math.floor((dp - .8) / 2.4)), cnt = 2 * fl * n + 2 * fl * m2;
+    const win = new THREE.InstancedMesh(new THREE.BoxGeometry(1.2, 1.5, .08), mat('#3E4A57', { roughness: .3 }), cnt), M4 = new THREE.Matrix4(), q = new Q(); let i = 0;
+    for (let f = 0; f < fl; f++) {
+      const y = f * hh + 1.65;
+      for (let k = 0; k < n; k++) { const x = -w / 2 + w / (n + 1) * (k + 1); if (f === 0 && Math.abs(x) < 1.3 && k === Math.floor(n / 2)) { M4.makeScale(0, 0, 0); win.setMatrixAt(i++, M4); win.setMatrixAt(i++, M4); continue; } for (const z of [dp / 2, -dp / 2]) { M4.compose(new V3(x, y, z), q, new V3(1, 1, 1)); win.setMatrixAt(i++, M4); } }
+      for (let k = 0; k < m2; k++) { const z = -dp / 2 + dp / (m2 + 1) * (k + 1); q.setFromAxisAngle(new V3(0, 1, 0), Math.PI / 2); for (const x of [w / 2, -w / 2]) { M4.compose(new V3(x, y, z), q, new V3(1, 1, 1)); win.setMatrixAt(i++, M4); } q.identity(); }
+    }
+    g.add(win); bx(g, 1.4, 2.3, .1, 0, 1.15, dp / 2, mat('#5A4636'));
+  } },
+  road: { name: '马路', cat: 'b', build(g, d) {
+    const L = d.len || 60, rw = 7, sw = 3;
+    bx(g, L, .02, rw, 0, .01, 0, mat('#55585C'));
+    for (const z of [rw / 2 + sw / 2, -(rw / 2 + sw / 2)]) { bx(g, L, .12, sw, 0, .06, z, mat('#B9B4AA')); bx(g, L, .14, .15, 0, .07, Math.sign(z) * (rw / 2 + .075), mat('#9E998F')); }
+    const dn = Math.floor(L / 4), dash = new THREE.InstancedMesh(new THREE.BoxGeometry(2, .01, .14), mat('#F2F0EA'), dn), M4 = new THREE.Matrix4();
+    for (let i = 0; i < dn; i++) { const x = -L / 2 + 2 + i * 4; M4.makeTranslation(x, .025, 0); if (Math.abs(x) < 3) M4.makeScale(0, 0, 0); dash.setMatrixAt(i, M4); } g.add(dash);
+    const zc = new THREE.InstancedMesh(new THREE.BoxGeometry(.45, .01, rw - .6), mat('#F2F0EA'), 7); for (let i = 0; i < 7; i++) { M4.makeTranslation(-1.8 + i * .6, .025, 0); zc.setMatrixAt(i, M4); } g.add(zc);
+  } },
+  lamp: { name: '路灯', cat: 'b', build(g) { const S = mat('#5D6166'); beam(g, [0, 0, 0], [0, 5, 0], .12, S); beam(g, [0, 5, 0], [0, 5.3, .9], .08, S); bx(g, .3, .12, .5, 0, 5.25, 1.05, mat('#FFF4D6', { emissive: '#FFF4D6', emissiveIntensity: .6 })); } },
+  tree: { name: '树', cat: 'b', build(g) {
+    const t = new THREE.Mesh(new THREE.CylinderGeometry(.12, .16, 2.4, 10), mat('#6B5440')); t.position.y = 1.2; g.add(t);
+    for (const [x, y, z, r] of [[0, 3.1, 0, 1.25], [.6, 2.7, .3, .8], [-.55, 2.8, -.2, .85]]) { const c = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), mat('#6F8F5A')); c.position.set(x, y, z); g.add(c); }
+  } },
+  tv: { name: '电视', cat: 'b', build(g) { bx(g, 1.8, .45, .42, 0, .225, 0, mat('#7A6550')); bx(g, 1.3, .76, .05, 0, .9, -.05, mat('#1D1F22')); bx(g, 1.22, .68, .01, 0, .9, -.02, mat('#2C3E55', { emissive: '#2C3E55', emissiveIntensity: .4 })); bx(g, .3, .05, .2, 0, .47, -.05, mat('#1D1F22')); } },
+  ctable: { name: '茶几', cat: 'b', build(g) { const W = mat('#8C7358'); bx(g, 1.1, .05, .6, 0, .4, 0, W); bx(g, 1.0, .03, .5, 0, .12, 0, W); for (const [x, z] of [[.5, .25], [-.5, .25], [.5, -.25], [-.5, -.25]]) bx(g, .04, .4, .04, x, .2, z, W); } },
+  wardrobe: { name: '衣柜', cat: 'b', build(g) { const W = mat('#A88A68'); bx(g, 1.2, 2.0, .6, 0, 1.0, 0, W); bx(g, .01, 1.9, .02, 0, 1.0, .305, mat('#6E5843')); for (const x of [-.06, .06]) bx(g, .02, .25, .03, x, 1.05, .32, mat('#C9A227')); } },
+  desk: { name: '办公桌', cat: 'b', build(g) {
+    const W = mat('#D9D4CB'), K = mat('#2A2D31'); bx(g, 1.4, .04, .7, 0, .74, 0, W); for (const x of [.67, -.67]) bx(g, .04, .72, .66, x, .36, 0, mat('#9A958C'));
+    bx(g, .55, .34, .03, 0, 1.0, -.22, K); bx(g, .5, .29, .01, 0, 1.0, -.205, mat('#3B5A7A', { emissive: '#3B5A7A', emissiveIntensity: .5 })); bx(g, .06, .16, .06, 0, .84, -.24, K); bx(g, .44, .02, .14, 0, .77, .08, K);
+  } },
+  board: { name: '黑板', cat: 'b', build(g) { bx(g, 3.2, 1.3, .04, 0, 1.55, 0, mat('#8C7358')); bx(g, 3.05, 1.15, .02, 0, 1.55, .02, mat('#2F4A3C')); bx(g, 3.1, .04, .1, 0, .88, .05, mat('#8C7358')); } },
   model: { name: '导入模型', cat: 'm', build(g, d) {
     const m = modelInstance(d.model); if (m) { g.add(m); return; }
     const ph = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: '#8A8F96', wireframe: true })); ph.position.y = .5; g.add(ph); g.userData.placeholder = true;
@@ -583,7 +670,7 @@ function makeStage(grid) {
   const scene = new THREE.Scene(); scene.background = new THREE.Color('#E9EBEE');
   scene.add(new THREE.HemisphereLight('#ffffff', '#8A8478', 1.15));
   const sun = new THREE.DirectionalLight('#ffffff', 2.3); sun.position.set(4, 9, 5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, near: .5, far: 40 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .02; scene.add(sun);
+  Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: .5, far: 60 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .02; scene.add(sun);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ color: '#D9D5CD', roughness: .95 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
   const gridH = new THREE.GridHelper(40, 40, '#A7A296', '#C5C0B6'); gridH.position.y = .002; gridH.visible = !!grid; scene.add(gridH);
   return { scene, gridH };
@@ -688,7 +775,7 @@ function serFrame() {
   const fr = { people: people.map(serPerson), props: props.map(serProp), cam: { p: persp.position.toArray().map(r5), t: orbit.target.toArray().map(r5), f: camF, roll: camRoll, mode: camMode } };
   const old = doc.frames[cur]; if (old && old.dur) fr.dur = old.dur; if (old && old.arrows && old.arrows.length) fr.arrows = old.arrows; return fr;
 }
-function snap() { doc.frames[cur] = serFrame(); return JSON.stringify(doc); }
+function snap() { doc.frames[cur] = serFrame(); syncSet(); return JSON.stringify(doc); }
 function persist() { clearTimeout(saveT); saveT = setTimeout(() => { store.set('pose3d.doc', doc); store.set('pose3d.cur', cur); }, 250); saveProjectSoon(); }
 function commit() {
   const s = snap(); if (s === lastSnap) return;
@@ -696,7 +783,7 @@ function commit() {
   redoS.length = 0; lastSnap = s; persist(); thumbSoon(cur); updUndo();
   const pr = projs.find(x => x.id === projId); if (pr && pr.fresh) { delete pr.fresh; store.set('pose3d.projs', projs); }
 }
-function restoreSnap(s) { doc = JSON.parse(s); lastSnap = s; cur = Math.min(cur, doc.frames.length - 1); loadFrame(); buildStrip(); persist(); updUndo(); }
+function restoreSnap(s) { doc = ensureScenes(JSON.parse(s)); lastSnap = s; cur = Math.min(cur, doc.frames.length - 1); loadFrame(); buildStrip(); persist(); updUndo(); }
 function undo() { if (!undoS.length) return; snap(); redoS.push(lastSnap); restoreSnap(undoS.pop()); }
 function redo() { if (!redoS.length) return; undoS.push(lastSnap); restoreSnap(redoS.pop()); }
 function updUndo() { $('#undoBtn').disabled = !undoS.length; $('#redoBtn').disabled = !redoS.length; }
@@ -791,6 +878,11 @@ renderer.domElement.addEventListener('pointerup', e => {
   ray.setFromCamera(ndc, activeCam());
   const targets = []; for (const P of people) P.root.traverse(m => { if (m.isMesh && m.userData.pick) targets.push(m); }); for (const Pr of props) Pr.obj.traverse(m => { if (m.isMesh && m.userData.pick) targets.push(m); });
   const hit = ray.intersectObjects(targets, false).find(h => { let o = h.object; while (o) { if (!o.visible) return false; o = o.parent; } return true; });
+  if (holeMode) {
+    const Pr = hit && props.find(x => x.d.id === hit.object.userData.prop), m = holeMode; setHoleMode(null);
+    if (!Pr || Pr.d.id !== m.id) { toast('要点在这面墙上。再点一次「开窗」重来'); return; }
+    Pr.obj.updateMatrixWorld(true); addHoleAt(Pr, Pr.obj.worldToLocal(hit.point.clone()), m.k); return;
+  }
   if (!hit) { select(null); return; }
   const u = hit.object.userData;
   if (u.pick === 'joint') { const P = people.find(x => x.d.id === u.person); if (P) select({ type: 'joint', P, joint: topView ? 'root' : u.joint }); }
@@ -802,10 +894,11 @@ function fillAdd(el, cat) {
   el.innerHTML = '';
   for (const k in PROPS) if (PROPS[k].cat === cat) { const b = document.createElement('button'); b.textContent = PROPS[k].name; b.onclick = () => { const Pr = addProp(k); select({ type: 'prop', Pr }); commit(); }; el.appendChild(b); }
 }
-fillAdd($('#addWeapons'), 'w'); fillAdd($('#addScene'), 's'); fillAdd($('#addFx'), 'f'); fillAdd($('#addLife'), 'o');
+fillAdd($('#addWeapons'), 'w'); fillAdd($('#addScene'), 's'); fillAdd($('#addFx'), 'f'); fillAdd($('#addLife'), 'o'); fillAdd($('#addBuild'), 'b');
 $('#addM').onclick = () => { const P = addPerson('m'); select({ type: 'joint', P, joint: 'root' }); commit(); };
 $('#addF').onclick = () => { const P = addPerson('f'); select({ type: 'joint', P, joint: 'root' }); commit(); };
 const propName = d => d.label || PROPS[d.type].name;
+let openSet = null;
 function renderOutline() {
   const el = $('#outline'); el.innerHTML = '';
   if (!people.length && !props.length) { el.innerHTML = '<div class="tip">还是空的。点上面的「＋ 男」「＋ 女」加人物。</div>'; return; }
@@ -813,7 +906,13 @@ function renderOutline() {
     const b = document.createElement('button'); b.innerHTML = `<i class="dot" style="background:${P.d.color}"></i><span></span>`; b.querySelector('span').textContent = P.d.name || (P.d.sex === 'f' ? '女' : '男');
     b.setAttribute('aria-current', String(!!(sel && sel.P === P))); b.onclick = () => select({ type: 'joint', P, joint: 'root' }); el.appendChild(b);
   }
+  const sets = {}; for (const Pr of props) if (Pr.d.set) (sets[Pr.d.set] = sets[Pr.d.set] || []).push(Pr);
+  for (const n in sets) {
+    const b = document.createElement('button'); b.innerHTML = `<i class="dot" style="background:#8E9DB0"></i><span></span>`;
+    b.querySelector('span').textContent = '布景：' + n + '（' + sets[n].length + '件，' + (openSet === n ? '点收起' : '点展开') + '）'; b.onclick = () => { openSet = openSet === n ? null : n; renderOutline(); }; el.appendChild(b);
+  }
   for (const Pr of props) {
+    if (Pr.d.set && openSet !== Pr.d.set) continue;
     const b = document.createElement('button'), owner = Pr.d.attach && people.find(P => P.d.id === Pr.d.attach.person);
     b.innerHTML = `<i class="dot" style="background:#B8B2A7"></i><span></span>`;
     b.querySelector('span').textContent = propName(Pr.d) + (owner ? `（${owner.d.name}${Pr.d.attach.hand === 'l' ? '左' : '右'}手）` : '');
@@ -854,9 +953,21 @@ function renderInspector() {
   }
   if (sel.type === 'prop') {
     const Pr = sel.Pr, def = PROPS[Pr.d.type];
-    el.appendChild(h('div', { class: 'jt' }, [h('b', { text: propName(Pr.d) }), h('span', { class: 'muted', text: def.cat === 'f' ? '破坏 / 特效' : def.cat === 'w' ? '兵器' : '场景' })]));
+    el.appendChild(h('div', { class: 'jt' }, [h('b', { text: propName(Pr.d) }), h('span', { class: 'muted', text: def.cat === 'f' ? '破坏 / 特效' : def.cat === 'w' ? '兵器' : def.cat === 'b' ? '搭建' : '场景' })]));
     el.appendChild(h('div', { class: 'row' }, [btn('改名', () => ask('它在戏里叫什么？（和提示词、参考图的名字一字不差，比如「山门」「石柱」）', propName(Pr.d)).then(v => { if (v == null) return; if (v && v !== def.name) Pr.d.label = v; else delete Pr.d.label; renderOutline(); renderInspector(); commit(); }))]));
     el.appendChild(h('section', {}, [h('h3', { text: '拖动方式' }), modeRow([['move', '移动'], ['rotate', '转动'], ['scale', '缩放']])]));
+    if (Pr.d.set) el.appendChild(h('section', {}, [h('h3', { text: '属于布景「' + Pr.d.set + '」（每一帧都一样）' }), h('div', { class: 'row' }, [
+      btn('拿出来单独用', () => { delete Pr.d.set; renderOutline(); renderInspector(); commit(); toast('它现在是单独的东西了，只在这一帧'); }),
+      btn('拆掉整套布景', () => { if (confirm('拆掉「' + Pr.d.set + '」整套布景（所有帧）？可以撤销')) removeSet(Pr.d.set); }, 'danger')])]));
+    if (Pr.d.type === 'bwall') wallInspector(el, Pr);
+    if (Pr.d.type === 'slab' || Pr.d.type === 'bldg') {
+      const box = h('div', { class: 'sliders' }), re = () => rebuildProp(Pr);
+      box.appendChild(slider('宽', 1, 40, .1, () => Pr.d.w || (Pr.d.type === 'slab' ? 6 : 10), v => { Pr.d.w = v; re(); }, v => (+v).toFixed(1) + 'm'));
+      box.appendChild(slider('深', 1, 40, .1, () => Pr.d.dp || (Pr.d.type === 'slab' ? 5 : 10), v => { Pr.d.dp = v; re(); }, v => (+v).toFixed(1) + 'm'));
+      if (Pr.d.type === 'bldg') box.appendChild(slider('楼层', 1, 30, 1, () => Pr.d.fl || 4, v => { Pr.d.fl = v; re(); }, v => v + '层'));
+      else box.appendChild(slider('在几楼', 1, 10, 1, () => Math.round(Pr.obj.position.y / FLOOR_H) + 1, v => { Pr.obj.position.y = (v - 1) * FLOOR_H + (v === 1 ? .02 : 0); }, v => v + '楼'));
+      el.appendChild(h('section', {}, [h('h3', { text: '大小' }), box]));
+    }
     if (def.parts) {
       const box = h('div', { class: 'sliders' });
       for (const [k, n, mx] of def.parts) box.appendChild(slider(n, 0, mx, 1, () => (Pr.d.open && Pr.d.open[k]) || 0, v => { Pr.d.open = Object.assign({}, Pr.d.open, { [k]: v }); applyParts(Pr.obj, Pr.d); }));
@@ -923,7 +1034,7 @@ function renderInspector() {
     js.appendChild(modeRow([['move', '移动'], ['rotate', '转动']]));
     const eu = () => new THREE.Euler().setFromQuaternion(J.quaternion, 'YXZ');
     const setE = (k, v) => { const e = eu(); e[k] = v * D; J.quaternion.setFromEuler(e); };
-    sl.appendChild(slider('离地', -1.2, 4, .01, () => J.position.y - BASE_Y * P.S.s, v => { J.position.y = BASE_Y * P.S.s + v; }, v => v.toFixed(2) + 'm'));
+    sl.appendChild(slider('离地', -1.2, 30, .01, () => J.position.y - BASE_Y * P.S.s, v => { J.position.y = BASE_Y * P.S.s + v; }, v => v.toFixed(2) + 'm'));
     sl.appendChild(slider('朝向', -180, 180, 1, () => eu().y / D, v => setE('y', v)));
     sl.appendChild(slider('前后翻', -180, 180, 1, () => eu().x / D, v => setE('x', v)));
     sl.appendChild(slider('侧翻', -180, 180, 1, () => eu().z / D, v => setE('z', v)));
@@ -939,6 +1050,11 @@ function renderInspector() {
   shot.appendChild(btn('过左肩看', () => shotFrom(P, 'l')));
   shot.appendChild(btn('从他眼睛看', () => shotFrom(P, 'eye')));
   shot.appendChild(btn('让他抬头看过去', () => { if (aimHead(P)) { updSliders(); req(); commit(); } }));
+  if (j === 'root') {
+    const fr = h('div', { class: 'row' }), lvl = () => Math.round((P.root.position.y - BASE_Y * P.S.s) / FLOOR_H);
+    for (let n = 1; n <= 4; n++) fr.appendChild(btn(n === 1 ? '地面' : n + '楼', () => { P.root.position.y += (n - 1 - lvl()) * FLOOR_H; updSliders(); req(); commit(); }, lvl() === n - 1 ? 'on' : ''));
+    el.appendChild(h('section', {}, [h('h3', { text: '站到几楼（每层 3 米）' }), fr]));
+  }
   const seatRow = h('div', { class: 'row' });
   for (const Pr of props) { const df = PROPS[Pr.d.type]; if (!df.seats || Pr.d.attach) continue; for (const st of df.seats) seatRow.appendChild(btn(propName(Pr.d) + (st[0] ? '·' + st[0] : ''), () => { seatPerson(P, Pr, st); updSliders(); req(); commit(); })); }
   if (seatRow.children.length) el.appendChild(h('section', {}, [h('h3', { text: '坐上去 / 躺上去' }), seatRow]));
@@ -1118,7 +1234,7 @@ function buildStrip() {
     const b = h('button', { class: 'fr', 'data-i': i, 'aria-current': String(i === cur), 'aria-label': '第 ' + (i + 1) + ' 帧' }, [h('img', { alt: '' }), h('b', { text: String(i + 1) }), h('i', { class: 'ax', text: '越轴', hidden: true })]);
     b.onclick = () => goFrame(i); s.appendChild(b);
   });
-  doc.frames.forEach((_, i) => thumbSoon(i)); frameInfos.length = doc.frames.length; refreshShotUI();
+  doc.frames.forEach((_, i) => thumbSoon(i)); frameInfos.length = doc.frames.length; refreshShotUI(); syncSceneUI();
   const c = s.querySelector('[aria-current="true"]'); if (c) c.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 function goFrame(i) { if (i === cur) return; snap(); cur = i; store.set('pose3d.cur', cur); loadFrame(); document.querySelectorAll('.fr').forEach(b => b.setAttribute('aria-current', String(+b.dataset.i === cur))); }
@@ -1215,6 +1331,176 @@ async function saveTemplate(P) {
   const name = await ask('给这个连续动作起个名字', ''); if (!name) return;
   myTpl.push({ name, steps }); store.set('pose3d.tpl', myTpl); renderInspector();
   toast('存好了「' + name + '」（' + steps.length + '帧）。以后选中任何人，点一下就从当前帧往后接着演');
+}
+
+/* ============ one-click sets: every piece carries d.set (the set's name) and is kept the same in every frame of the scene ============ */
+const BCOL = ['#C9B79C', '#B8BFC6', '#D8CBB8', '#A9B3A2', '#C4A69A', '#BFC4CC', '#D3C6B0'];
+const HL = (x, y, w, h, k) => ({ x, y, w, h, k: k || 'w' });
+const DOOR = x => HL(x, 0, 1.1, 2.28, 'd');
+function room(put, W, Dp, back, left, right, floorCol) {
+  put('slab', 0, .02, 0, 0, { w: W, dp: Dp, col: floorCol || '#B89B78' });
+  put('bwall', 0, 0, -Dp / 2, 0, { w: W, holes: back || [] });
+  put('bwall', -W / 2, 0, 0, 90, { w: Dp, holes: left || [] });
+  put('bwall', W / 2, 0, 0, -90, { w: Dp, holes: right || [] });
+}
+const SETS = {
+  客厅: { build(put) {
+    room(put, 6.4, 5, [HL(-1.2, .6, 2.4, 1.8), DOOR(2.3)]); put('door2', 2.3, 0, -2.5, 0);
+    put('sofa', -2.5, 0, 0, 90); put('ctable', -1.35, 0, 0, 90); put('tv', 2.85, 0, 0, -90);
+  }, cam: [[0, 1.5, 6], [0, .95, -.5], 30] },
+  卧室: { build(put) {
+    room(put, 4.6, 4.6, [HL(.9, .9, 1.4, 1.4)], [], [DOOR(1.2)]); put('door2', 2.3, 0, -1.2, -90);
+    put('bed', -.8, 0, -1.2, 0); put('wardrobe', -1.95, 0, 1.0, 90); put('chair', 1.4, 0, -1.6, 180);
+  }, cam: [[.4, 1.5, 5.2], [0, .9, -.6], 30] },
+  办公室: { build(put) {
+    room(put, 8, 6.4, [HL(-2.6, .8, 2, 1.7), HL(0, .8, 2, 1.7), HL(2.6, .8, 2, 1.7)], [DOOR(1.8)]); put('door2', -4, 0, 1.8, 90);
+    for (const x of [-1.7, 1.7]) for (const z of [-1.6, .6]) { put('desk', x, 0, z, 180); put('chair', x, 0, z - .62, 0); }
+    put('board', 3.88, -.4, 0, -90);
+  }, cam: [[0, 1.6, 7], [0, .9, -.8], 28] },
+  餐厅: { build(put) {
+    room(put, 8, 6.4, [HL(-2.2, .8, 2.2, 1.6), HL(2.2, .8, 2.2, 1.6)], [DOOR(-1.5)]); put('door2', -4, 0, -1.5, 90);
+    for (const x of [-2.4, 0, 2.4]) for (const z of [-1.5, .9]) { put('table', x, 0, z, 0); put('chair', x, 0, z - .55, 0); put('chair', x, 0, z + .55, 180); }
+  }, cam: [[0, 1.7, 7], [0, .8, -.5], 28] },
+  教室: { build(put) {
+    room(put, 9, 7.4, [DOOR(3.6)], [HL(-2.2, .9, 1.8, 1.5), HL(0, .9, 1.8, 1.5), HL(2.2, .9, 1.8, 1.5)], [], '#C9BFA8'); put('door2', 3.6, 0, -3.7, 0);
+    put('board', 0, -.4, -3.58, 0); put('table', 0, 0, -2.4, 0);
+    for (const x of [-2.6, 0, 2.6]) for (const z of [-.8, .7, 2.2]) { put('table', x, 0, z, 0, { s: [.6, 1, .75] }); put('chair', x, 0, z + .5, 180); }
+  }, cam: [[0, 1.7, 7.5], [0, 1, -1], 26] },
+  街道: { build(put) {
+    put('road', 0, 0, 0, 0);
+    let c = 0; for (const z of [-11.5, 11.5]) for (const x of [-24, -12, 0, 12, 24]) put('bldg', x, 0, z, z > 0 ? 180 : 0, { w: 11, dp: 10, fl: [3, 5, 2, 6, 4, 3, 2, 5, 4, 6][c], col: BCOL[c++ % BCOL.length] });
+    for (const z of [-3.9, 3.9]) for (const x of [-18, -6, 6, 18]) put('lamp', x, 0, z, z > 0 ? 180 : 0);
+    for (const z of [-5.9, 5.9]) for (const x of [-12, 0, 12]) put('tree', x, .12, z, 0);
+    put('car', 7, 0, -2.2, 90);
+  }, people: (P, i) => ({ p: [P.root.position.x, .12, 4.8 + i * .3] }), cam: [[-7, 1.7, -1.2], [2, 1.4, 4.6], 24] },
+  临街二楼: { label: '临街楼房（二楼看街）', build(put) {
+    const win = [HL(-3, .6, 1.5, 1.9), HL(0, .6, 1.5, 1.9), HL(3, .6, 1.5, 1.9)], up = f => win.map(o => Object.assign({}, o, { y: o.y + f * FLOOR_H }));
+    put('bwall', 0, 0, 0, 0, { w: 10, fl: 3, holes: [HL(-3, .2, 2.6, 2.4), DOOR(1.8), ...up(1), ...up(2)] });
+    put('bwall', -5, 0, -2.5, 90, { w: 5, fl: 3 }); put('bwall', 5, 0, -2.5, -90, { w: 5, fl: 3 }); put('bwall', 0, 0, -5, 0, { w: 10, fl: 3 });
+    for (const y of [.02, 3, 6, 9]) put('slab', 0, y, -2.5, 0, { w: 10, dp: 5 });
+    put('chair', 2, 3, -2.6, 0); put('table', 2.6, 3, -3.4, 0);
+    put('road', 0, 0, 6.5, 0);
+    let c = 1; for (const x of [-12, 0, 12]) put('bldg', x, 0, 18, 180, { w: 11, dp: 10, fl: [4, 3, 5][c - 1], col: BCOL[c++] });
+    for (const x of [-12, 12]) put('bldg', x, 0, -2.5, 0, { w: 13.5, dp: 5, fl: [2, 4][x > 0 ? 1 : 0], col: BCOL[x > 0 ? 4 : 5] });
+    for (const x of [-9, 3, 15]) put('lamp', x, 0, 2.6, 0); for (const x of [-4, 8]) put('tree', x, .12, 1, 0);
+  }, people: (P, i) => i === 0 ? { p: [.25, FLOOR_H, -.5], yaw: 0, j: withJ(STAND, { head: [28, 0, 0], neck: [10, 0, 0], lSh: [-30, 0, 8], lEl: [-40, 0, 0] }) } : i === 1 ? { p: [.9, 0, 5.2], yaw: 0, j: WALK_A } : { p: [-2.5 - i, .12, 11.2], yaw: 90, j: WALK_B },
+    cam: [[-.55, 5.15, -1.25], [1.1, .6, 5.6], 24] },
+  天台: { build(put) {
+    put('bldg', 0, 0, 0, 0, { w: 16, dp: 12, fl: 6, col: BCOL[1], parapet: 1.05 }); put('bldg', 5, 18, -3.5, 0, { w: 3, dp: 3, fl: 1, col: BCOL[2], parapet: .15 });
+    let c = 2; for (const [x, z, fl] of [[-20, -6, 4], [20, -4, 8], [-8, -22, 9], [10, -22, 5], [-24, 12, 3], [22, 14, 7], [0, 24, 4]]) put('bldg', x, 0, z, 0, { w: 12, dp: 12, fl, col: BCOL[c++ % BCOL.length] });
+  }, people: (P, i) => ({ p: [-1.2 + i * 1.6, 18, 2], yaw: i === 0 ? 90 : -90 }), cam: [[1.5, 19.6, 7.5], [0, 18.9, 0], 28] },
+};
+function buildSet(key) {
+  if (play) return;
+  const def = SETS[key], name = key === '临街二楼' ? '临街楼房' : key;
+  snap();
+  for (const fr of doc.frames) fr.props = fr.props.filter(d => !d.set);
+  for (const Pr of props.filter(x => x.d.set)) deleteProp(Pr);
+  const put = (type, x, y, z, ry, extra) => {
+    const e = Object.assign({}, extra), d = Object.assign({ id: uid(), type, p: [x, y, z], q: new Q().setFromAxisAngle(new V3(0, 1, 0), (ry || 0) * D).toArray().map(r5), s: e.s || [1, 1, 1], attach: null, set: name }, e);
+    delete d.s; d.s = e.s || [1, 1, 1];
+    const Pr = buildProp(d); stage.scene.add(Pr.obj); props.push(Pr); return Pr;
+  };
+  def.build(put);
+  if (def.people) people.forEach((P, i) => {
+    const o = def.people(P, i); if (o.j) applyPose(P, { j: o.j });
+    if (o.yaw != null) P.root.rotation.set(0, o.yaw * D, 0, 'YXZ');
+    P.root.position.set(o.p[0], o.p[1] + BASE_Y * P.S.s + (o.j && o.j === WALK_A || o.j === WALK_B ? -.02 * P.S.s : 0), o.p[2]);
+  });
+  if (def.cam) { const [cp, ct, f] = def.cam; if (topView) setTop(false); camMode = 'orbit'; orbit.enableZoom = true; orbit.rotateSpeed = 1; syncCamMode(); camF = f; camRoll = 0; persp.setFocalLength(f); persp.updateProjectionMatrix(); persp.position.set(...cp); orbit.target.set(...ct); orbit.update(); syncCamUI(); }
+  const sc = doc.scenes[doc.si]; if (/^场景\d+$/.test(sc.name)) { sc.name = name; syncSceneUI(); }
+  select(null); renderOutline(); req(); commit(); doc.frames.forEach((_, i) => thumbSoon(i));
+  toast('「' + name + '」搭好了，这个场景的每一帧都有' + (def.people && people.length ? '。人物摆到了合适的位置（只改了这一帧）' : '') + '。墙可以点选后开窗，家具可以挪');
+}
+// keep set pieces identical in every frame of the scene (door opening stays per frame)
+function syncSet() {
+  const curF = doc.frames[cur]; if (!curF) return false;
+  const mine = curF.props.filter(d => d.set), ids = new Set(mine.map(d => d.id)), names = new Set(mine.map(d => d.set)); let changed = false;
+  doc.frames.forEach((fr, i) => {
+    if (i === cur) return;
+    const keep = fr.props.filter(d => !(d.set && names.has(d.set) && !ids.has(d.id)));
+    if (keep.length !== fr.props.length) changed = true;
+    const have = new Map(keep.map(d => [d.id, d]));
+    for (const d of mine) {
+      const o = have.get(d.id), nd = Object.assign(clone(d), o && o.open ? { open: o.open } : {});
+      if (o && JSON.stringify(o) === JSON.stringify(nd)) continue;
+      changed = true; if (o) keep[keep.indexOf(o)] = nd; else keep.push(nd);
+    }
+    fr.props = keep;
+  });
+  if (changed) doc.frames.forEach((_, i) => { if (i !== cur) thumbSoon(i); });
+  return changed;
+}
+function fillSets() { const el = $('#addSets'); el.innerHTML = ''; for (const k in SETS) el.appendChild(h('button', { text: SETS[k].label || k, onclick: () => buildSet(k) })); }
+fillSets();
+function removeSet(name) { snap(); for (const fr of doc.frames) fr.props = fr.props.filter(d => d.set !== name); for (const Pr of props.filter(x => x.d.set === name)) deleteProp(Pr); select(null); renderOutline(); commit(); doc.frames.forEach((_, i) => thumbSoon(i)); toast('布景拆掉了'); }
+
+/* scenes inside one episode: the open scene's frames are doc.frames, the others wait in doc.scenes[i].frames */
+function ensureScenes(d) { if (!Array.isArray(d.scenes) || !d.scenes.length) { d.scenes = [{ name: '场景1' }]; d.si = 0; } d.si = Math.max(0, Math.min(d.si | 0, d.scenes.length - 1)); delete d.scenes[d.si].frames; return d; }
+const allFrames = d => d.frames.concat(...(d.scenes || []).map(sc => sc.frames || []));
+function syncSceneUI() {
+  const el = $('#sceneSel'); if (!el) return; el.innerHTML = '';
+  doc.scenes.forEach((sc, i) => { const o = h('option', { value: i, text: sc.name + (i === doc.si ? '' : '（' + (sc.frames ? sc.frames.length : 0) + '帧）') }); if (i === doc.si) o.selected = true; el.appendChild(o); });
+  $('#sceneDel').disabled = doc.scenes.length < 2;
+}
+function goScene(i) {
+  if (i === doc.si || play) return; snap();
+  const old = doc.scenes[doc.si]; old.frames = doc.frames; old.cur = cur;
+  const nw = doc.scenes[i]; doc.frames = nw.frames && nw.frames.length ? nw.frames : [{ people: [], props: [], cam: { p: [.4, 1.45, 4.6], t: [0, 1.05, 0], f: 35, roll: 0 } }]; cur = Math.min(nw.cur | 0, doc.frames.length - 1); delete nw.frames; doc.si = i;
+  for (const k in thumbs) delete thumbs[k]; frameInfos.length = 0;
+  loadFrame(); buildStrip(); commit(); ensureModels(doc.frames).then(modelReady);
+}
+$('#sceneSel').onchange = e => goScene(+e.target.value);
+$('#sceneNew').onclick = async () => {
+  const v = await ask('新场景叫什么？（比如「客厅」「街道」，原来的场景都还在）', '场景' + (doc.scenes.length + 1)); if (!v) return;
+  snap(); const ppl = clone(doc.frames[cur].people), cam = clone(doc.frames[cur].cam);
+  doc.scenes.push({ name: v, frames: [{ people: ppl, props: [], cam }], cur: 0 }); goScene(doc.scenes.length - 1); syncSceneUI();
+  toast('新场景「' + v + '」：人物带过来了，道具和布景是空的。左边「一键布景」可以直接搭');
+};
+$('#sceneRen').onclick = async () => { const sc = doc.scenes[doc.si], v = await ask('这个场景叫什么？', sc.name); if (!v) return; snap(); sc.name = v; commit(); syncSceneUI(); };
+$('#sceneDel').onclick = () => {
+  if (doc.scenes.length < 2) return; const sc = doc.scenes[doc.si];
+  if (!confirm('删除场景「' + sc.name + '」和它的 ' + doc.frames.length + ' 帧？（可以撤销）')) return;
+  snap(); const i = doc.si; doc.scenes.splice(i, 1); const j = Math.max(0, i - 1), nw = doc.scenes[j];
+  doc.frames = nw.frames; cur = Math.min(nw.cur | 0, doc.frames.length - 1); delete nw.frames; doc.si = j;
+  for (const k in thumbs) delete thumbs[k]; frameInfos.length = 0; loadFrame(); buildStrip(); commit();
+};
+
+/* walls: open windows / doors anywhere; floors */
+let holeSel = -1, holeMode = null;
+function setHoleMode(m) { holeMode = m; document.body.classList.toggle('holing', !!m); if (m) toast(m.k === 'd' ? '在墙上点一下，门洞就开在那里（自动落到那一层的地面）' : '在墙上点一下，窗户就开在那里'); }
+function addHoleAt(Pr, local, k) {
+  const d = Pr.d, hh = d.hh || FLOOR_H, fl = Math.max(0, Math.min((d.fl || 1) - 1, Math.floor(local.y / hh)));
+  const o = k === 'd' ? HL(local.x, fl * hh, 1.1, 2.28, 'd') : HL(local.x, Math.max(fl * hh + .3, local.y - .75), 1.4, 1.5);
+  const nh = (d.holes || []).concat([o]), ok = cleanHoles(Object.assign({}, d, { holes: nh }));
+  if (ok.length < nh.length) { toast('跟旁边的窗户挨太近了，换个地方点'); return; }
+  d.holes = nh; holeSel = nh.length - 1; rebuildProp(Pr); renderInspector(); commit();
+}
+const floorOf = (d, o) => Math.floor((o.y + .01) / (d.hh || FLOOR_H)) + 1;
+function wallInspector(el, Pr) {
+  const d = Pr.d, re = () => { rebuildProp(Pr); }, Hh = () => (d.hh || FLOOR_H) * (d.fl || 1);
+  const box = h('div', { class: 'sliders' });
+  box.appendChild(slider('宽度', 1, 40, .1, () => d.w || 4, v => { d.w = v; re(); }, v => (+v).toFixed(1) + 'm'));
+  box.appendChild(slider('楼层', 1, 10, 1, () => d.fl || 1, v => { d.fl = v; re(); }, v => v + '层'));
+  box.appendChild(slider('每层高', 2.6, 4.5, .1, () => d.hh || FLOOR_H, v => { d.hh = v; re(); }, v => (+v).toFixed(1) + 'm'));
+  el.appendChild(h('section', {}, [h('h3', { text: '墙' }), box]));
+  const add = h('div', { class: 'row' }, [btn('＋ 开窗（点墙上）', () => setHoleMode({ id: d.id, k: 'w' })), btn('＋ 开门洞（点墙上）', () => setHoleMode({ id: d.id, k: 'd' }))]);
+  const hl = h('div', { class: 'holes' }); (d.holes || []).forEach((o, i) => hl.appendChild(h('button', { text: (o.k === 'd' ? '门洞' : '窗') + '·' + floorOf(d, o) + '楼', 'aria-pressed': String(i === holeSel), onclick: () => { holeSel = i === holeSel ? -1 : i; renderInspector(); } })));
+  const sec = h('section', {}, [h('h3', { text: '窗户 / 门洞（' + (d.holes || []).length + '个）' }), add, hl]);
+  const o = (d.holes || [])[holeSel];
+  if (o) {
+    const sb = h('div', { class: 'sliders' }), w = () => d.w || 4;
+    sb.appendChild(slider('左右', -w() / 2, w() / 2, .05, () => o.x, v => { o.x = v; re(); }, v => (+v).toFixed(2)));
+    sb.appendChild(slider('离地', 0, Hh() - .3, .05, () => o.y, v => { o.y = v; re(); }, v => (+v).toFixed(2) + 'm'));
+    sb.appendChild(slider('宽', .4, Math.min(8, w() - .3), .05, () => o.w, v => { o.w = v; re(); }, v => (+v).toFixed(2)));
+    sb.appendChild(slider('高', .4, 3.5, .05, () => o.h, v => { o.h = v; re(); }, v => (+v).toFixed(2)));
+    sec.appendChild(sb);
+    sec.appendChild(h('div', { class: 'row' }, [
+      btn('每层都开一个', () => { const hh = d.hh || FLOOR_H, f0 = floorOf(d, o) - 1; for (let f = 0; f < (d.fl || 1); f++) if (f !== f0) { const c = Object.assign({}, o, { y: o.y + (f - f0) * hh }); if (!(o.k === 'd' && f > 0) && !d.holes.some(b => holesClash(b, c))) d.holes.push(c); } re(); renderInspector(); commit(); }),
+      btn('这一层整排都开', () => { const n = Math.max(1, Math.floor((w() - .4) / (o.w + 1))); const row = []; for (let k = 0; k < n; k++) row.push(Object.assign({}, o, { x: -w() / 2 + w() / (n + 1) * (k + 1) })); d.holes = d.holes.filter(b => b === o || !(Math.abs(b.y - o.y) < .01 && b.k === o.k)).filter(b => b !== o).concat(row); holeSel = -1; re(); renderInspector(); commit(); }),
+      btn('删掉这个', () => { d.holes.splice(holeSel, 1); holeSel = -1; re(); renderInspector(); commit(); }, 'danger')]));
+  } else sec.appendChild(h('div', { class: 'tip', text: '点「开窗」再点墙上任意位置。点上面的小标签可以调大小、位置，或者一键每层都开、整排都开。' }));
+  el.appendChild(sec);
 }
 
 /* ============ sit / lie on things, close-ups ============ */
@@ -1321,10 +1607,10 @@ function flushProject() {
   return idb.proj.put(projId, { doc: JSON.stringify(doc), cur, thumb: thumbs[0] || '' }).catch(() => {});
 }
 function saveProjectSoon() { clearTimeout(projT); projT = setTimeout(flushProject, 1200); }
-const blankDoc = () => ({ v: 1, aspect: doc.aspect || '16:9', grid: true, frames: [{ people: [], props: [], cam: { p: [.4, 1.45, 4.6], t: [0, 1.05, 0], f: 35, roll: 0 } }] });
+const blankDoc = () => ({ si: 0, scenes: [{ name: '场景1' }], v: 1, aspect: doc.aspect || '16:9', grid: true, frames: [{ people: [], props: [], cam: { p: [.4, 1.45, 4.6], t: [0, 1.05, 0], f: 35, roll: 0 } }] });
 function useDoc(d, c) {
   if (play) stopPlay(); if (arrowMode) setArrowMode(false);
-  doc = d; cur = Math.max(0, Math.min(c | 0, doc.frames.length - 1));
+  doc = ensureScenes(d); cur = Math.max(0, Math.min(c | 0, doc.frames.length - 1));
   undoS.length = 0; redoS.length = 0; for (const k in thumbs) delete thumbs[k]; frameInfos.length = 0;
   loadFrame(); syncAspect(); fit(); lastSnap = snap(); updUndo(); buildStrip(); renderOutline(); renderInspector();
   store.set('pose3d.doc', doc); store.set('pose3d.cur', cur); syncProjBtn(); ensureModels(doc.frames).then(modelReady);
@@ -1376,7 +1662,7 @@ function saveFile(name, text) {
 const stamp = () => { const d = new Date(); return (d.getMonth() + 1) + '月' + d.getDate() + '日'; };
 $('#projSave').onclick = async () => {
   snap(); await flushProject(); toast('正在打包…');
-  saveFile(curProj().name, JSON.stringify({ kind: 'pose3d-project', v: 1, name: curProj().name, doc, models: await packModels(modelKeys(doc.frames)) }));
+  saveFile(curProj().name, JSON.stringify({ kind: 'pose3d-project', v: 1, name: curProj().name, doc, models: await packModels(modelKeys(allFrames(doc))) }));
   toast('存好了，在浏览器的下载里');
 };
 $('#projBackup').onclick = async () => {
@@ -1443,7 +1729,7 @@ function describeShot(ppl, cam, f, prs) {
     const pr = {}; for (const k in pts) pr[k] = pts[k].clone().project(cam);
     const vis = Object.keys(pts).filter(k => ok(pr[k])); if (!vis.length) continue;
     const fwd = bodyFwd(P), xs = vis.map(k => pr[k].x);
-    info.push({ P, pr, vis, s, held, la, ra, toward: -fwd.dot(fwH), side: fwd.dot(rt), dist: hc.distanceTo(C), x: vis.includes('chest') ? pr.chest.x : xs.reduce((a, b) => a + b, 0) / xs.length, air: pts.hip.y > (BASE_Y + .45) * s });
+    info.push({ P, pr, vis, s, held, la, ra, toward: -fwd.dot(fwH), side: fwd.dot(rt), dist: hc.distanceTo(C), x: vis.includes('chest') ? pr.chest.x : xs.reduce((a, b) => a + b, 0) / xs.length, air: pts.hip.y - Math.max(0, Math.round((P.root.position.y - BASE_Y * s) / FLOOR_H)) * FLOOR_H > (BASE_Y + .45) * s });
   }
   // over the shoulder: someone close with their back to us, someone else further away
   let F = null, S = null;
@@ -1483,12 +1769,15 @@ function describeShot(ppl, cam, f, prs) {
   const where = info.map(a => {
     const pos = a.x < -.28 ? '画面左侧' : a.x > .28 ? '画面右侧' : '画面中间';
     const t = a.toward, face = t > .6 ? '面向镜头' : t < -.6 ? '背对镜头' : (t > .2 ? '斜对镜头' : t < -.2 ? '斜背对镜头' : '侧身') + (a.side > 0 ? '朝右' : '朝左');
-    return whoIs(a.P) + '在' + pos + (a === F ? '前景' : '') + '，' + face + (a.air ? '，人在空中' : '') + (a.held.length ? '，' + a.held.join('、') : '');
+    const lv = Math.round((a.P.root.position.y - BASE_Y * a.s) / FLOOR_H);
+    return whoIs(a.P) + (lv >= 1 && lv <= 5 && !a.air ? '在' + (lv + 1) + '楼，' : '') + '在' + pos + (a === F ? '前景' : '') + '，' + face + (a.air ? '，人在空中' : '') + (a.held.length ? '，' + a.held.join('、') : '');
   });
   // everything else in shot (scene pieces, destruction, effects): name, where, and how it sits against the people
   const things = [], near = info.length ? Math.min(...info.map(a => a.dist)) : 0, far = info.length ? Math.max(...info.map(a => a.dist)) : 0;
+  let place = null;
   for (const Pr of prs || []) {
     if (Pr.d.attach) continue;
+    if (Pr.d.set) { if (!place) { const b = new THREE.Box3().setFromObject(Pr.obj); if (!b.isEmpty() && b.distanceToPoint(C) < 60) place = Pr.d.set; } continue; }
     Pr.obj.updateMatrixWorld(true); const box = new THREE.Box3(); // solid parts only: fall trails and dust would blow the size up
     Pr.obj.traverse(m => { if (m.isMesh && !(m.material && m.material.isMeshBasicMaterial && m.material.transparent)) box.expandByObject(m, true); });
     if (box.isEmpty()) box.setFromObject(Pr.obj); if (box.isEmpty()) continue;
@@ -1524,7 +1813,7 @@ function describeShot(ppl, cam, f, prs) {
     }
     const line = name + bits.join('，'); if (!things.includes(line)) things.push(line);
   }
-  const text = [size, how, angle + lens].filter(Boolean).join('，') + '。' + (where.length ? where.join('；') + '。' : '') + (things.length ? '画面里还有：' + things.join('；') + '。' : '');
+  const text = [size, how, angle + lens].filter(Boolean).join('，') + '。' + (place ? '场景是' + place + '。' : '') + (where.length ? where.join('；') + '。' : '') + (things.length ? '画面里还有：' + things.join('；') + '。' : '');
   const xs = {}; for (const a of info) if (a.vis.includes('chest') || a.vis.includes('head')) xs[a.P.d.id] = { x: a.x, name: a.P.d.name };
   return { text, xs };
 }
@@ -1560,7 +1849,7 @@ function storyboardKey(frames) {
   const ppl = new Map(), things = [];
   for (const fr of frames) {
     for (const p of fr.people) { const k = p.name || '人物'; if (!ppl.has(k)) ppl.set(k, p); }
-    for (const d of fr.props) { const n = propName(d); if (!things.includes(n)) things.push(n); }
+    for (const d of fr.props) { const n = d.set || propName(d); if (!things.includes(n)) things.push(n); }
   }
   const lines = [...ppl.values()].map(p => colorWord(p.color) + '色人偶：' + (p.name || '人物') + '参考').concat(things.map(n => n + '参考'));
   const byCol = {}; for (const p of ppl.values()) (byCol[colorWord(p.color)] = byCol[colorWord(p.color)] || []).push(p.name);
@@ -1850,7 +2139,7 @@ document.addEventListener('keydown', e => {
   if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if (mod && k === 'y') { e.preventDefault(); redo(); return; }
   if (mod) return;
-  if (k === 'escape') { select(null); return; }
+  if (k === 'escape') { if (holeMode) { setHoleMode(null); return; } select(null); return; }
   if (k === 't') { setTop(!topView); return; }
   if (camMode === 'look' && !topView && ['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'pageup', 'pagedown'].includes(k)) {
     e.preventDefault(); const st = e.shiftKey ? .4 : .06, f = new V3().subVectors(orbit.target, persp.position); f.y = 0; if (f.lengthSq() < 1e-8) f.set(0, 0, -1); f.normalize();
@@ -1885,6 +2174,7 @@ function demoDoc() {
 }
 if (!doc || !Array.isArray(doc.frames) || !doc.frames.length) demoDoc();
 else { cur = Math.max(0, Math.min(store.get('pose3d.cur', 0) | 0, doc.frames.length - 1)); loadFrame(); }
+ensureScenes(doc);
 syncAspect(); fit(); lastSnap = snap(); updUndo(); buildStrip(); renderOutline(); renderInspector(); persist();
 ensureModels(doc.frames).then(modelReady);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { snap(); store.set('pose3d.doc', doc); store.set('pose3d.cur', cur); flushProject(); } });
