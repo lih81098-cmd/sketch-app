@@ -197,9 +197,11 @@ body.playing #left,body.playing #right,body.playing #cambar,body.playing .facts,
     <section><h3>添加人物</h3><div class="addgrid"><button id="addM">＋ 男</button><button id="addF">＋ 女</button></div></section>
     <section><h3>兵器（先选中人物，会直接握在右手）</h3><div class="addgrid three" id="addWeapons"></div></section>
     <section><h3>场景</h3><div class="addgrid three" id="addScene"></div></section>
-    <section><h3>一键布景（整个场景的每一帧都换上）</h3><div class="addgrid" id="addSets"></div></section>
-    <section><h3>搭建（墙上可以开窗，可以盖几层楼）</h3><div class="addgrid three" id="addBuild"></div></section>
+    <section><h3>一键布景·现代（整个场景的每一帧都换上）</h3><div class="addgrid" id="addSets"></div></section>
+    <section><h3>一键布景·古风修仙</h3><div class="addgrid" id="addSetsX"></div></section>
+    <section><h3>搭建（墙上可以开窗，可以盖几层楼；楼房能走进去）</h3><div class="addgrid three" id="addBuild"></div></section>
     <section><h3>生活物件（真实大小）</h3><div class="addgrid three" id="addLife"></div></section>
+    <section><h3>古风修仙物件</h3><div class="addgrid three" id="addGu"></div></section>
     <section><h3>破坏 / 特效（先选中人物，就落在他头上/脚下）</h3><div class="addgrid" id="addFx"></div></section>
     <section><h3>导入模型（.glb，也可以直接拖进画面）</h3><div class="row"><button class="btn" id="importBtn">导入模型…</button><input type="file" id="importIn" accept=".glb" multiple hidden></div><div class="list" id="addModels"></div></section>
     <section><h3>本帧里的东西</h3><div class="list" id="outline"></div></section>
@@ -470,6 +472,9 @@ function wallGeo(w, H, holes, t) {
   for (const o of holes) if (o.y > 0) { const p = new THREE.Path(), x0 = o.x - o.w / 2, x1 = o.x + o.w / 2; p.moveTo(x0, o.y); p.lineTo(x0, o.y + o.h); p.lineTo(x1, o.y + o.h); p.lineTo(x1, o.y); p.lineTo(x0, o.y); sh.holes.push(p); }
   const geo = new THREE.ExtrudeGeometry(sh, { depth: t, bevelEnabled: false }); geo.translate(0, 0, -t / 2); return geo;
 }
+const cyl = (r, hg, m, seg) => new THREE.Mesh(new THREE.CylinderGeometry(r, r, hg, seg || 14), m);
+function roof(g, len, dep, hg, y, m) { const sh = new THREE.Shape(); sh.moveTo(-dep / 2, 0); sh.lineTo(dep / 2, 0); sh.lineTo(0, hg); sh.lineTo(-dep / 2, 0); const geo = new THREE.ExtrudeGeometry(sh, { depth: len, bevelEnabled: false }); geo.rotateY(Math.PI / 2); geo.translate(-len / 2, y, 0); const o = new THREE.Mesh(geo, m); g.add(o); return o; }
+const glassMat = gu => new THREE.MeshBasicMaterial({ color: gu ? '#EADCB8' : '#A9C8E2', transparent: true, opacity: gu ? .55 : .16, side: THREE.DoubleSide, depthWrite: false });
 function applyParts(g, d) { const ps = g.userData.parts; if (!ps) return; for (const k in ps) ps[k].o.rotation.y = ps[k].sign * ((d.open && d.open[k]) || 0) * D; }
 const PROPS = {
   sword: { name: '剑', cat: 'w', build(g) {
@@ -566,7 +571,7 @@ const PROPS = {
   } },
   /* building pieces (cat 'b'). Walls: width along local x, front is +z, d.holes = [{ x: centre from wall centre, y: bottom, w, h, k: 'w' window | 'd' door }] */
   bwall: { name: '墙（可开窗）', cat: 'b', build(g, d) {
-    const w = d.w || 4, hh = d.hh || FLOOR_H, fl = d.fl || 1, H = hh * fl, t = .2, holes = cleanHoles(d), F = mat('#F2F0EC');
+    const w = d.w || 4, hh = d.hh || FLOOR_H, fl = d.fl || 1, H = hh * fl, t = .2, holes = cleanHoles(d), F = mat(d.gu ? '#6B4A32' : '#F2F0EC');
     g.add(new THREE.Mesh(wallGeo(w, H, holes, t), mat(d.col || '#E6E1D8')));
     for (let k = 1; k < fl; k++) bx(g, w, .12, t + .06, 0, k * hh, 0, mat('#D2CCC1'));
     bx(g, w + .04, .1, t + .06, 0, H + .05, 0, mat('#D2CCC1'));
@@ -575,17 +580,17 @@ const PROPS = {
       bx(g, .06, o.h, fd, x0 + .03, y0 + o.h / 2, 0, F); bx(g, .06, o.h, fd, x1 - .03, y0 + o.h / 2, 0, F); bx(g, o.w, .06, fd, o.x, y1 - .03, 0, F);
       if (o.k !== 'd') {
         bx(g, o.w, .06, fd + .04, o.x, y0 + .03, 0, F); if (o.w > 1) bx(g, .04, o.h, .05, o.x, y0 + o.h / 2, 0, F);
-        const gl = new THREE.Mesh(new THREE.PlaneGeometry(o.w - .08, o.h - .08), new THREE.MeshBasicMaterial({ color: '#A9C8E2', transparent: true, opacity: .16, side: THREE.DoubleSide, depthWrite: false }));
+        const gl = new THREE.Mesh(new THREE.PlaneGeometry(o.w - .08, o.h - .08), glassMat(d.gu));
         gl.position.set(o.x, y0 + o.h / 2, 0); g.add(gl);
       }
     }
   } },
-  slab: { name: '楼板', cat: 'b', build(g, d) { bx(g, d.w || 6, .2, d.dp || 5, 0, -.1, 0, mat(d.col || '#CFC8BC')); } },
+  slab: { name: '楼板', cat: 'b', build(g, d) { const th = d.th || .2; bx(g, d.w || 6, th, d.dp || 5, 0, -th / 2, 0, mat(d.col || '#CFC8BC')); } },
   /* hollow building: real window holes, a floor slab per storey with a stair opening, stairs, a front door. Front is +z */
   bldg: { name: '楼房', cat: 'b', build(g, d) {
-    const w = d.w || 10, dp = d.dp || 10, fl = d.fl || 4, hh = FLOOR_H, H = fl * hh, t = .25, col = d.col || '#C9B79C', M = mat(col);
+    const gu = d.style === 'gu', w = d.w || 10, dp = d.dp || 10, fl = d.fl || 4, hh = d.hh || FLOOR_H, H = fl * hh, t = .25, col = d.col || (gu ? '#E8E2D4' : '#C9B79C'), M = mat(col), dw = d.door || 1.4;
     const glass = [], frames = [], stair = w >= 5 && dp >= 6.5 ? { x: w / 2 - t - .75, z0: -dp / 2 + t + .3 } : null, put = new THREE.Object3D();
-    const row = (len, k0) => { const n = Math.max(1, Math.floor((len - .8) / 2.4)), out = []; for (let f = 0; f < fl; f++) for (let k = 0; k < n; k++) { const x = -len / 2 + len / (n + 1) * (k + 1); if (k0 && f === 0 && Math.abs(x) < 1.6) continue; out.push(HL(x, f * hh + .9, 1.2, 1.5)); } return out; };
+    const row = (len, k0) => { const n = Math.max(1, Math.floor((len - .8) / 2.4)), out = []; for (let f = 0; f < fl; f++) for (let k = 0; k < n; k++) { const x = -len / 2 + len / (n + 1) * (k + 1); if (k0 && f === 0 && Math.abs(x) < dw / 2 + .9) continue; out.push(HL(x, f * hh + .9, 1.2, Math.min(1.5, hh - 1.3))); } return out; };
     const wall = (len, holes, x, z, ry) => {
       const m = new THREE.Mesh(wallGeo(len, H, holes, t), M); m.position.set(x, 0, z); m.rotation.y = ry; g.add(m); m.updateMatrix();
       for (const o of holes) {
@@ -595,7 +600,7 @@ const PROPS = {
         if (o.k !== 'd') { frames.push(L(o.x, o.y + .03, o.w, .06, t + .08)); glass.push(L(o.x, o.y + o.h / 2, o.w - .08, o.h - .08, 1)); }
       }
     };
-    wall(w, [HL(0, 0, 1.4, 2.4, 'd'), ...row(w, true)], 0, dp / 2 - t / 2, 0);
+    wall(w, [HL(0, 0, dw, Math.min(hh - .4, Math.max(2.4, dw * .9)), 'd'), ...row(w, true)], 0, dp / 2 - t / 2, 0);
     wall(w, row(w), 0, -dp / 2 + t / 2, Math.PI);
     wall(dp - 2 * t, row(dp - 2 * t), w / 2 - t / 2, 0, Math.PI / 2);
     wall(dp - 2 * t, row(dp - 2 * t), -w / 2 + t / 2, 0, -Math.PI / 2);
@@ -611,10 +616,14 @@ const PROPS = {
       for (let f = 0; f < fl - 1; f++) for (let k = 0; k < n; k++) { const top = f * hh + (k + 1) * (hh / n); M4.compose(new V3(stair.x, top - .1, stair.z0 + k * .3 + .15), new Q(), new V3(1, .2, 1)); steps.setMatrixAt(i++, M4); }
       g.add(steps);
     }
-    const ph = d.parapet || .3; for (const [x, z, a, b] of [[0, dp / 2 - t / 2, w, t], [0, -dp / 2 + t / 2, w, t], [w / 2 - t / 2, 0, t, dp], [-w / 2 + t / 2, 0, t, dp]]) bx(g, a, ph, b, x, H + ph / 2, z, M);
+    if (gu) {
+      const R = mat('#3E4248'), red = mat('#9E2B25'); roof(g, w + 1.4, dp + 1.6, Math.min(3, dp * .3), H, R);
+      for (const x of [-w / 2 + .15, w / 2 - .15, -dw / 2 - .35, dw / 2 + .35]) { const c = cyl(.18, H, red); c.position.set(x, H / 2, dp / 2 + .25); g.add(c); }
+      bx(g, w + .6, .25, .35, 0, H - .12, dp / 2 + .25, red);
+    } else { const ph = d.parapet || .3; for (const [x, z, a, b] of [[0, dp / 2 - t / 2, w, t], [0, -dp / 2 + t / 2, w, t], [w / 2 - t / 2, 0, t, dp], [-w / 2 + t / 2, 0, t, dp]]) bx(g, a, ph, b, x, H + ph / 2, z, M); }
     const inst = (geo, m, list) => { if (!list.length) return; const im = new THREE.InstancedMesh(geo, m, list.length); list.forEach((x, i) => im.setMatrixAt(i, x)); g.add(im); };
-    inst(new THREE.BoxGeometry(1, 1, 1), mat('#F2F0EC'), frames);
-    inst(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#A9C8E2', transparent: true, opacity: .16, side: THREE.DoubleSide, depthWrite: false }), glass);
+    inst(new THREE.BoxGeometry(1, 1, 1), mat(gu ? '#6B4A32' : '#F2F0EC'), frames);
+    inst(new THREE.PlaneGeometry(1, 1), glassMat(gu), glass);
   } },
   road: { name: '马路', cat: 'b', build(g, d) {
     const L = d.len || 60, rw = 7, sw = 3;
@@ -637,6 +646,55 @@ const PROPS = {
     bx(g, .55, .34, .03, 0, 1.0, -.22, K); bx(g, .5, .29, .01, 0, 1.0, -.205, mat('#3B5A7A', { emissive: '#3B5A7A', emissiveIntensity: .5 })); bx(g, .06, .16, .06, 0, .84, -.24, K); bx(g, .44, .02, .14, 0, .77, .08, K);
   } },
   board: { name: '黑板', cat: 'b', build(g) { bx(g, 3.2, 1.3, .04, 0, 1.55, 0, mat('#8C7358')); bx(g, 3.05, 1.15, .02, 0, 1.55, .02, mat('#2F4A3C')); bx(g, 3.1, .04, .1, 0, .88, .05, mat('#8C7358')); } },
+  /* ancient / xianxia pieces (cat 'x') */
+  gate: { name: '山门', cat: 'x', build(g) {
+    const R = mat('#9E2B25'), T = mat('#3E4248'), S = mat('#A39C92');
+    for (const x of [-4, -1.6, 1.6, 4]) { const hg = Math.abs(x) > 2 ? 4.3 : 5.5, c = cyl(.24, hg, R); c.position.set(x, hg / 2, 0); g.add(c); bx(g, .7, .5, .7, x, .25, 0, S); }
+    bx(g, 3.7, .4, .4, 0, 5.0, 0, R); bx(g, 3.2, .3, .35, 0, 4.2, 0, R); for (const s of [-1, 1]) bx(g, 2.8, .32, .35, s * 2.8, 3.9, 0, R);
+    roof(g, 4.8, 1.7, .9, 5.2, T); for (const s of [-1, 1]) roof(g, 3.2, 1.4, .7, 4.06, T).position.x = s * 2.8;
+    bx(g, 1.5, .7, .08, 0, 4.6, .22, mat('#2B2B2B')); bx(g, 1.3, .52, .02, 0, 4.6, .27, mat('#C9A227'));
+  } },
+  steps: { name: '石阶', cat: 'x', build(g, d) {
+    const w = d.w || 6, n = d.n || 10, r = d.rise || .18, run = .35, im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat(d.col || '#A39C92'), n), M4 = new THREE.Matrix4();
+    for (let i = 0; i < n; i++) { const top = (i + 1) * r; M4.compose(new V3(0, top / 2, -i * run - run / 2), new Q(), new V3(w, top, run)); im.setMatrixAt(i, M4); } g.add(im);
+  } },
+  column: { name: '红柱', cat: 'x', build(g, d) { const hg = d.h || 5, c = new THREE.Mesh(new THREE.CylinderGeometry(.28, .3, hg, 16), mat('#9E2B25')); c.position.y = hg / 2; g.add(c); bx(g, .8, .3, .8, 0, .15, 0, mat('#A39C92')); } },
+  throne: { name: '宝座', cat: 'x', seats: [['', [0, .95, .05], 0]], build(g) {
+    bx(g, 3, .3, 2.2, 0, .15, 0, mat('#8C3A2E')); bx(g, 2.4, .25, 1.8, 0, .42, 0, mat('#8C3A2E')); const G = mat('#C9A227');
+    bx(g, 1.2, .4, .7, 0, .75, 0, G); bx(g, 1.3, 1.1, .15, 0, 1.4, -.3, G); for (const x of [-.6, .6]) bx(g, .12, .35, .7, x, 1.1, 0, G);
+  } },
+  bamboo: { name: '竹子', cat: 'x', seeded: true, build(g, d) {
+    const r = rng(d.seed || 7), G = mat('#7DA05A'), L = mat('#5E8A45');
+    for (let i = 0; i < 6; i++) {
+      const x = (r() - .5) * 1.6, z = (r() - .5) * 1.6, hg = 5 + r() * 3, c = new THREE.Mesh(new THREE.CylinderGeometry(.04, .055, hg, 7), G); c.position.set(x, hg / 2, z); c.rotation.set((r() - .5) * .1, 0, (r() - .5) * .12); g.add(c);
+      for (let k = 0; k < 3; k++) { const lf = new THREE.Mesh(new THREE.ConeGeometry(.5, 1.5, 6), L); lf.position.set(x + (r() - .5) * .9, hg * (.68 + k * .1), z + (r() - .5) * .9); lf.rotation.set((r() - .5) * 1.4, r() * 6, (r() - .5) * 1.4); g.add(lf); }
+    }
+  } },
+  pine: { name: '松树', cat: 'x', build(g) { const t = cyl(.18, 3, mat('#5E4634')); t.position.y = 1.5; g.add(t); const G = mat('#3F6B4A'); for (const [r, hg, y] of [[2.6, 2.2, 2.2], [1.9, 1.8, 3.4], [1.2, 1.4, 4.4]]) { const c = new THREE.Mesh(new THREE.ConeGeometry(r, hg, 8), G); c.position.y = y; g.add(c); } } },
+  mount: { name: '远山', cat: 'x', build(g, d) { const hg = d.h || 55, c = new THREE.Mesh(new THREE.ConeGeometry(d.r || 40, hg, 7), mat(d.col || '#8C9AA0', { flatShading: true })); c.position.y = hg / 2; g.add(c); } },
+  cliff: { name: '悬崖', cat: 'x', build(g, d) {
+    const H = d.h || 25, R = mat('#7D756B', { flatShading: true }), r = rng(5);
+    bx(g, 34, H, 20, 0, H / 2, -10, R); bx(g, 34.2, .2, 20.2, 0, H - .08, -10, mat('#8A8F6E'));
+    for (let i = 0; i < 26; i++) { const o = new THREE.Mesh(new THREE.DodecahedronGeometry(1.5 + r() * 2.5), R); o.position.set((r() - .5) * 32, r() * (H - 3), -r() * 1.5 + .3); o.rotation.set(r() * 3, r() * 3, 0); g.add(o); }
+  } },
+  stonetable: { name: '石桌', cat: 'x', seats: [['', [0, .45, .85], 180], ['', [0, .45, -.85], 0], ['', [.85, .45, 0], -90], ['', [-.85, .45, 0], 90]], build(g) {
+    const S = mat('#A8A196'), t = cyl(.55, .08, S, 20); t.position.y = .78; g.add(t); const b = new THREE.Mesh(new THREE.CylinderGeometry(.2, .32, .74, 12), S); b.position.y = .37; g.add(b);
+    for (const [x, z] of [[0, .85], [0, -.85], [.85, 0], [-.85, 0]]) { const st = new THREE.Mesh(new THREE.CylinderGeometry(.2, .22, .45, 12), S); st.position.set(x, .225, z); g.add(st); }
+  } },
+  fangzhuo: { name: '方桌', cat: 'x', build(g) { const W = mat('#6B4A32'); bx(g, .95, .06, .95, 0, .78, 0, W); for (const [x, z] of [[.42, .42], [-.42, .42], [.42, -.42], [-.42, -.42]]) bx(g, .07, .76, .07, x, .38, z, W); } },
+  bench: { name: '长凳', cat: 'x', seats: [['左边', [.35, .45, 0], 0], ['右边', [-.35, .45, 0], 0]], build(g) { const W = mat('#7A4E33'); bx(g, 1.4, .06, .3, 0, .43, 0, W); for (const x of [.6, -.6]) bx(g, .06, .42, .26, x, .21, 0, W); } },
+  couch: { name: '古床', cat: 'x', seats: [['躺下', [0, .55, .05], 0, 'lie'], ['床边', [.5, .55, .2], 90]], build(g) {
+    const W = mat('#7A4E33'); bx(g, 1.5, .4, 2.1, 0, .2, 0, W); bx(g, 1.4, .15, 2, 0, .48, 0, mat('#E8E0D0')); bx(g, 1.2, .06, 1, 0, .58, .4, mat('#B04A3A'));
+    for (const [x, z] of [[.72, 1.02], [-.72, 1.02], [.72, -1.02], [-.72, -1.02]]) bx(g, .08, 2.2, .08, x, 1.1, z, W); bx(g, 1.6, .1, 2.2, 0, 2.2, 0, W); bx(g, 1.5, .9, .04, 0, .85, -1.03, W);
+  } },
+  screen: { name: '屏风', cat: 'x', build(g) { const W = mat('#6B4A32'), P = mat('#EADCB8'); for (let i = 0; i < 4; i++) { const pv = new THREE.Group(); pv.position.set(-.9 + i * .6, 0, 0); pv.rotation.y = i % 2 ? .3 : -.3; g.add(pv); bx(pv, .58, 1.8, .04, 0, .95, 0, W); bx(pv, .48, 1.5, .05, 0, 1.0, 0, P); } } },
+  lantern: { name: '灯笼', cat: 'x', build(g) { const W = mat('#5E4634'); beam(g, [0, 0, 0], [0, 2.3, 0], .08, W); beam(g, [0, 2.3, 0], [0, 2.3, .45], .05, W); const l = new THREE.Mesh(new THREE.SphereGeometry(.22, 14, 10), mat('#C8352B', { emissive: '#C8352B', emissiveIntensity: .6 })); l.scale.set(1, 1.25, 1); l.position.set(0, 1.95, .45); g.add(l); } },
+  rack: { name: '兵器架', cat: 'x', build(g) { const W = mat('#6B4A32'); for (const x of [-.9, .9]) bx(g, .08, 1.6, .3, x, .8, 0, W); bx(g, 1.9, .08, .3, 0, 1.5, 0, W); bx(g, 1.9, .08, .3, 0, .3, 0, W); for (let i = 0; i < 5; i++) { const x = -.7 + i * .35; beam(g, [x, .3, .05], [x, 2.3, .05], .035, mat('#8C7358')); bx(g, .06, .25, .02, x, 2.42, .05, mat('#B8BEC6')); } } },
+  stall: { name: '摊位', cat: 'x', build(g, d) {
+    const W = mat('#7A4E33'); bx(g, 1.8, .08, .8, 0, .8, 0, W); bx(g, 1.8, .7, .05, 0, .45, .38, W); for (const [x, z] of [[.85, .38], [-.85, .38], [.85, -.38], [-.85, -.38]]) beam(g, [x, 0, z], [x, 2.2, z], .05, W);
+    bx(g, 2.1, .04, 1.2, 0, 2.25, .05, mat(d.col || '#C0A060')).rotation.x = .12; ['#C8352B', '#D9A441', '#6F8F5A', '#E8E0D0'].forEach((c, i) => bx(g, .25, .15, .25, -.6 + i * .4, .91, 0, mat(c)));
+  } },
+  yardwall: { name: '院墙', cat: 'x', build(g, d) { const w = d.w || 10; bx(g, w, 2.4, .35, 0, 1.2, 0, mat('#E8E2D4')); bx(g, w, .3, .37, 0, .15, 0, mat('#8C8378')); roof(g, w + .1, .8, .35, 2.4, mat('#3E4248')); } },
   model: { name: '导入模型', cat: 'm', build(g, d) {
     const m = modelInstance(d.model); if (m) { g.add(m); return; }
     const ph = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: '#8A8F96', wireframe: true })); ph.position.y = .5; g.add(ph); g.userData.placeholder = true;
@@ -844,7 +902,9 @@ function addProp(type, opts) {
     attachTo(Pr, P, busy('r') && !busy('l') ? 'l' : 'r'); return Pr;
   }
   stage.scene.add(Pr.obj);
-  if (def.cat === 'o' || def.cat === 'm') {
+  if (type === 'mount') { const v = new V3().subVectors(t, persp.position).setY(0).normalize(); Pr.obj.position.set(t.x + v.x * 150, -20, t.z + v.z * 150); return Pr; }
+  else if (type === 'cliff') { Pr.obj.position.set(t.x, 0, t.z - 3); return Pr; }
+  else if (def.cat === 'o' || def.cat === 'm' || def.cat === 'x') {
     Pr.obj.position.set(t.x, 0, t.z);
     const rails = props.find(x => x !== Pr && x.d.type === 'rails');
     if (type === 'train' && rails) { Pr.obj.position.copy(rails.obj.position); Pr.obj.position.y += .29; Pr.obj.quaternion.copy(rails.obj.quaternion); }
@@ -916,7 +976,7 @@ function fillAdd(el, cat) {
   el.innerHTML = '';
   for (const k in PROPS) if (PROPS[k].cat === cat) { const b = document.createElement('button'); b.textContent = PROPS[k].name; b.onclick = () => { const Pr = addProp(k); select({ type: 'prop', Pr }); commit(); }; el.appendChild(b); }
 }
-fillAdd($('#addWeapons'), 'w'); fillAdd($('#addScene'), 's'); fillAdd($('#addFx'), 'f'); fillAdd($('#addLife'), 'o'); fillAdd($('#addBuild'), 'b');
+fillAdd($('#addWeapons'), 'w'); fillAdd($('#addScene'), 's'); fillAdd($('#addFx'), 'f'); fillAdd($('#addLife'), 'o'); fillAdd($('#addBuild'), 'b'); fillAdd($('#addGu'), 'x');
 $('#addM').onclick = () => { const P = addPerson('m'); select({ type: 'joint', P, joint: 'root' }); commit(); };
 $('#addF').onclick = () => { const P = addPerson('f'); select({ type: 'joint', P, joint: 'root' }); commit(); };
 const propName = d => d.label || PROPS[d.type].name;
@@ -1365,11 +1425,12 @@ async function saveTemplate(P) {
 const BCOL = ['#C9B79C', '#B8BFC6', '#D8CBB8', '#A9B3A2', '#C4A69A', '#BFC4CC', '#D3C6B0'];
 const HL = (x, y, w, h, k) => ({ x, y, w, h, k: k || 'w' });
 const DOOR = x => HL(x, 0, 1.1, 2.28, 'd');
-function room(put, W, Dp, back, left, right, floorCol) {
+function room(put, W, Dp, back, left, right, floorCol, wallCol, gu) {
+  const e = wallCol ? { col: wallCol, gu: !!gu } : {};
   put('slab', 0, .02, 0, 0, { w: W, dp: Dp, col: floorCol || '#B89B78' });
-  put('bwall', 0, 0, -Dp / 2, 0, { w: W, holes: back || [] });
-  put('bwall', -W / 2, 0, 0, 90, { w: Dp, holes: left || [] });
-  put('bwall', W / 2, 0, 0, -90, { w: Dp, holes: right || [] });
+  put('bwall', 0, 0, -Dp / 2, 0, Object.assign({ w: W, holes: back || [] }, e));
+  put('bwall', -W / 2, 0, 0, 90, Object.assign({ w: Dp, holes: left || [] }, e));
+  put('bwall', W / 2, 0, 0, -90, Object.assign({ w: Dp, holes: right || [] }, e));
 }
 const SETS = {
   客厅: { build(put) {
@@ -1418,6 +1479,59 @@ const SETS = {
     let c = 2; for (const [x, z, fl] of [[-20, -6, 4], [20, -4, 8], [-8, -22, 9], [10, -22, 5], [-24, 12, 3], [22, 14, 7], [0, 24, 4]]) put('bldg', x, 0, z, 0, { w: 12, dp: 12, fl, col: BCOL[c++ % BCOL.length] });
   }, people: (P, i) => ({ p: [-1.2 + i * 1.6, 18, 2], yaw: i === 0 ? 90 : -90 }), cam: [[1.5, 19.6, 7.5], [0, 18.9, 0], 28] },
 };
+const MOUNTS = (put, list) => list.forEach(([x, z, r, hg, c]) => put('mount', x, -20, z, 0, { r, h: hg, col: c }));
+Object.assign(SETS, {
+  山门: { gu: true, build(put) {
+    put('steps', 0, 0, 0, 0, { w: 7, n: 16 }); put('slab', 0, 2.88, -11.6, 0, { w: 26, dp: 12, th: 2.88, col: '#B4AC9E' });
+    put('gate', 0, 2.88, -8, 0); put('bldg', 0, 2.88, -14.2, 0, { w: 12, dp: 5.5, fl: 1, hh: 4.5, style: 'gu', door: 2.4 });
+    for (const [x, y, z] of [[-6, 2.88, -9], [6.5, 2.88, -10.5], [-7, 0, 2], [7.5, 0, 1.5]]) put('pine', x, y, z, 0);
+    for (const x of [-3, 3]) put('lantern', x, 2.88, -6.4, 0);
+    MOUNTS(put, [[-70, -180, 55, 95], [40, -210, 65, 120, '#97A4A8'], [130, -160, 45, 80]]);
+  }, people: (P, i) => ({ p: [-.8 + i * 1.6, 0, 3.2], yaw: 180 }), cam: [[2.6, 1.3, 9.5], [0, 3.6, -7], 26] },
+  大殿: { gu: true, build(put) {
+    put('slab', 0, .8, -1, 0, { w: 22, dp: 16, th: .8, col: '#B4AC9E' }); put('steps', 0, 0, 8.75, 0, { w: 6, n: 5, rise: .16 });
+    put('bldg', 0, .8, -2, 0, { w: 18, dp: 12, fl: 1, hh: 6, style: 'gu', door: 4 });
+    for (const x of [-4.5, 4.5]) for (const z of [-5, -1.5, 2]) put('column', x, .82, z, 0, { h: 5.95 });
+    put('throne', 0, .82, -6.6, 0); for (const x of [-4, 4]) put('lantern', x, .8, 5.6, 0);
+  }, people: (P, i) => ({ p: [-.9 + i * 1.8, .82, -1.6], yaw: 180 }), cam: [[2.2, 2.3, 3.4], [-.3, 1.5, -5], 22] },
+  演武场: { gu: true, build(put) {
+    put('slab', 0, .02, 0, 0, { w: 26, dp: 20, col: '#B9B2A6' });
+    put('yardwall', 0, 0, -10, 0, { w: 26 }); put('yardwall', -13, 0, 0, 90, { w: 20 }); put('yardwall', 13, 0, 0, 90, { w: 20 });
+    put('bldg', 0, .02, -6.6, 0, { w: 12, dp: 5.6, fl: 1, hh: 4.5, style: 'gu', door: 3 });
+    for (const [x, z, r] of [[-11, -2, 90], [-11, 3, 90], [11, -2, -90], [11, 3, -90]]) put('rack', x, .02, z, r);
+    for (const x of [-7, 7]) put('lantern', x, .02, -3.2, 0); for (const x of [-11, 11]) put('pine', x, .02, -8, 0);
+    MOUNTS(put, [[-60, -170, 55, 90], [50, -200, 60, 110, '#97A4A8']]);
+  }, people: (P, i) => ({ p: [-1.6 + i * 3.2, .02, 1.5], yaw: i ? -90 : 90 }), cam: [[0, 2.4, 12], [0, 1.2, 0], 26] },
+  竹林: { gu: true, build(put) {
+    put('slab', 0, .02, -5, 0, { w: 2.6, dp: 40, col: '#A08E73' });
+    const r = rng(11); for (let i = 0; i < 46; i++) { let x = (r() - .5) * 30; const z = -25 + r() * 32; if (Math.abs(x) < 2.2) x += (x < 0 ? -1 : 1) * 2.4; put('bamboo', x, 0, z, r() * 360, { seed: 1 + Math.floor(r() * 1e6) }); }
+  }, people: (P, i) => ({ p: [0, .02, 2 - i * 3], yaw: i ? 0 : 180 }), cam: [[2.2, 1.5, 7], [0, 1.4, -2], 26] },
+  悬崖: { gu: true, build(put) {
+    put('cliff', 0, 0, 0, 0, { h: 25 }); put('pine', 5.5, 25, -8, 0); put('pine', -5.5, 25, -9, 40);
+    MOUNTS(put, [[-50, 120, 45, 80], [30, 170, 60, 110, '#97A4A8'], [110, 140, 50, 90], [-120, 180, 55, 95, '#A3AFB2']]);
+  }, people: (P, i) => ({ p: [-.8 + i * 2.2, 25.02, -1.2 - i * 1.6], yaw: i ? 200 : 20 }), cam: [[8.5, 26.8, 7.5], [-1, 23, -2.5], 22] },
+  古风庭院: { gu: true, build(put) {
+    put('slab', 0, .02, 0, 0, { w: 16, dp: 14, col: '#B4AC9E' });
+    put('yardwall', 0, 0, -7, 0, { w: 16 }); put('yardwall', -8, 0, 0, 90, { w: 14 }); put('yardwall', 8, 0, 0, 90, { w: 14 });
+    put('bldg', 0, .02, -4.2, 0, { w: 11, dp: 5, fl: 1, hh: 3.6, style: 'gu', door: 1.8 });
+    put('stonetable', 3, .02, 2.2, 0); put('pine', -5, .02, 1, 0); for (const x of [-2.4, 2.4]) put('lantern', x, .02, -1.1, 0);
+  }, people: (P, i) => ({ p: [-1.4 + i * 1.8, .02, 1.6], yaw: i ? -90 : 90 }), cam: [[1.5, 1.8, 9], [0, 1.2, -1], 26] },
+  客栈: { gu: true, build(put) {
+    put('bldg', 0, 0, 0, 0, { w: 14, dp: 10, fl: 2, hh: 3.4, style: 'gu', door: 2.2 });
+    for (const x of [-4, -.6]) for (const z of [-2.2, 1.6]) { put('fangzhuo', x, .02, z, 0); put('bench', x, .02, z - .75, 0); put('bench', x, .02, z + .75, 180); }
+    put('fangzhuo', 3.6, .02, 3.4, 0, { s: [2.2, 1.35, .8] }); for (const x of [-2.2, 2.2]) put('lantern', x, 0, 5.6, 0);
+  }, people: (P, i) => ({ p: [1.2 + i * 1.3, .02, -.6], yaw: i ? -90 : 90 }), cam: [[-5.6, 1.7, 4], [1.5, 1.1, -2], 22] },
+  古代街市: { gu: true, build(put) {
+    put('slab', 0, .02, 0, 0, { w: 60, dp: 8, col: '#B4AA98' });
+    let c = 0; for (const z of [-8.5, 8.5]) for (const x of [-20, -10, 0, 10, 20]) put('bldg', x, 0, z, z > 0 ? 180 : 0, { w: 9.4, dp: 9, fl: [2, 1, 2, 2, 1, 2, 2, 1, 2, 2][c], hh: 3.4, style: 'gu', door: 2, col: ['#E8E2D4', '#D9CDB8'][c++ % 2] });
+    let k = 0; for (const z of [-3.3, 3.3]) for (const x of [-15, -5, 5, 15]) put('stall', x, .02, z, z > 0 ? 180 : 0, { col: ['#C0A060', '#B04A3A', '#5E7F8F', '#A88A68'][k++ % 4] });
+    for (const z of [-4.1, 4.1]) for (const x of [-10, 0, 10]) put('lantern', x, .02, z, z > 0 ? 180 : 0);
+  }, people: (P, i) => ({ p: [1 + i * 1.6, .02, .3 + i * .6], yaw: -90 }), cam: [[-7, 1.7, -1], [2, 1.5, 3.5], 24] },
+  古风卧房: { gu: true, build(put) {
+    room(put, 5.2, 5, [HL(-1, .9, 1.6, 1.3)], [], [DOOR(1.4)], '#8C6A4E', '#E8E2D4', true);
+    put('couch', -1.3, .02, -1.4, 0); put('screen', 1.5, .02, -1.3, -30); put('fangzhuo', 1.2, .02, .9, 0); put('bench', 1.2, .02, .2, 0);
+  }, people: (P, i) => ({ p: [-.5 + i * 1, .02, .3], yaw: i ? -60 : 60 }), cam: [[.5, 1.6, 5.4], [0, 1, -.8], 28] },
+});
 function buildSet(key) {
   if (play) return;
   const def = SETS[key], name = key === '临街二楼' ? '临街楼房' : key;
@@ -1430,7 +1544,7 @@ function buildSet(key) {
     const Pr = buildProp(d); stage.scene.add(Pr.obj); props.push(Pr); return Pr;
   };
   def.build(put);
-  if (!def.people) for (const P of people) { const lv = Math.round((P.root.position.y - BASE_Y * P.S.s) / FLOOR_H); if (lv > 0) P.root.position.y -= lv * FLOOR_H; }
+  if (!def.people) for (const P of people) { if (P.root.position.y > BASE_Y * P.S.s + .3) P.root.position.y = BASE_Y * P.S.s; }
   if (def.people) people.forEach((P, i) => {
     const o = def.people(P, i); if (o.j) applyPose(P, { j: o.j });
     if (o.yaw != null) P.root.rotation.set(0, o.yaw * D, 0, 'YXZ');
@@ -1460,7 +1574,7 @@ function syncSet() {
   if (changed) doc.frames.forEach((_, i) => { if (i !== cur) thumbSoon(i); });
   return changed;
 }
-function fillSets() { const el = $('#addSets'); el.innerHTML = ''; for (const k in SETS) el.appendChild(h('button', { text: SETS[k].label || k, onclick: () => buildSet(k) })); }
+function fillSets() { const a = $('#addSets'), b = $('#addSetsX'); a.innerHTML = ''; b.innerHTML = ''; for (const k in SETS) (SETS[k].gu ? b : a).appendChild(h('button', { text: SETS[k].label || k, onclick: () => buildSet(k) })); }
 fillSets();
 function removeSet(name) { snap(); for (const fr of doc.frames) fr.props = fr.props.filter(d => d.set !== name); for (const Pr of props.filter(x => x.d.set === name)) deleteProp(Pr); select(null); renderOutline(); commit(); doc.frames.forEach((_, i) => thumbSoon(i)); toast('布景拆掉了'); }
 
@@ -1513,6 +1627,13 @@ function addHoleAt(Pr, local, k) {
   const nh = (d.holes || []).concat([o]), ok = cleanHoles(Object.assign({}, d, { holes: nh }));
   if (ok.length < nh.length) { toast('跟旁边的窗户挨太近了，换个地方点'); return; }
   d.holes = nh; holeSel = nh.length - 1; rebuildProp(Pr); renderInspector(); commit();
+}
+// height of whatever is under a point (platforms, cliffs, floors, seats); 0 = the ground
+const groundRC = new THREE.Raycaster();
+function groundUnder(pt) {
+  groundRC.set(new V3(pt.x, pt.y, pt.z), new V3(0, -1, 0));
+  const hit = groundRC.intersectObjects(props.filter(Pr => !Pr.d.attach && Pr.obj.visible).map(Pr => Pr.obj), true).find(x => !(x.object.material && x.object.material.transparent));
+  return hit ? Math.max(0, hit.point.y) : 0;
 }
 const floorOf = (d, o) => Math.floor((o.y + .01) / (d.hh || FLOOR_H)) + 1;
 function wallInspector(el, Pr) {
@@ -1767,7 +1888,7 @@ function describeShot(ppl, cam, f, prs) {
     const pr = {}; for (const k in pts) pr[k] = pts[k].clone().project(cam);
     const vis = Object.keys(pts).filter(k => ok(pr[k])); if (!vis.length) continue;
     const fwd = bodyFwd(P), xs = vis.map(k => pr[k].x);
-    info.push({ P, pr, vis, s, held, la, ra, toward: -fwd.dot(fwH), side: fwd.dot(rt), dist: hc.distanceTo(C), x: vis.includes('chest') ? pr.chest.x : xs.reduce((a, b) => a + b, 0) / xs.length, air: pts.hip.y - Math.max(0, Math.round((P.root.position.y - BASE_Y * s) / FLOOR_H)) * FLOOR_H > (BASE_Y + .45) * s });
+    info.push({ P, pr, vis, s, held, la, ra, toward: -fwd.dot(fwH), side: fwd.dot(rt), dist: hc.distanceTo(C), x: vis.includes('chest') ? pr.chest.x : xs.reduce((a, b) => a + b, 0) / xs.length, air: pts.hip.y - groundUnder(pts.hip) > (BASE_Y + .45) * s });
   }
   // over the shoulder: someone close with their back to us, someone else further away
   let F = null, S = null;
