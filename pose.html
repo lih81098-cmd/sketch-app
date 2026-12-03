@@ -157,7 +157,7 @@ header{grid-area:head;display:flex;align-items:center;gap:8px;min-width:0;flex-w
     <div id="cambar">
       <label class="rng" title="焦段越大越像特写，越小越广">焦段 <input type="range" id="focal" min="14" max="135" step="1"><output id="focalO"></output></label>
       <label class="rng" title="镜头左右倾斜（荷兰角）">倾斜 <input type="range" id="roll" min="-35" max="35" step="1"><output id="rollO"></output></label>
-      <div class="seg" id="camModeSeg" title="绕着看：围着画面中心转；原地转头：镜头不动，只转方向（方向键挪位置，滚轮前后推）"><button data-c="orbit">绕着看</button><button data-c="look">原地转头</button></div>
+      <div class="seg" id="camModeSeg" title="自由视角：围着人物转；原地转头：镜头不动，只转方向（方向键挪位置，滚轮前后推）"><button data-c="orbit">自由视角</button><button data-c="look">原地转头</button></div>
       <label class="chk"><input type="checkbox" id="gridChk"> 地面网格</label>
       <label class="chk"><input type="checkbox" id="nameChk"> 显示名字</label>
       <span class="muted" id="camHint">左键转视角 · 右键平移 · 滚轮推拉</span>
@@ -790,7 +790,13 @@ function setCamMode(m) {
   const dir = new V3().subVectors(orbit.target, persp.position); if (dir.lengthSq() < 1e-10) dir.set(0, 0, -1); dir.normalize();
   camMode = m;
   if (m === 'look') { orbit.target.copy(persp.position).addScaledVector(dir, .1); orbit.enableZoom = false; orbit.rotateSpeed = -.5; }
-  else { orbit.target.copy(persp.position).addScaledVector(dir, 3); orbit.enableZoom = true; orbit.rotateSpeed = 1; }
+  else {
+    // spin around a person again, not around an empty point in the air: the selected one, else the one nearest the view line
+    let P = sel && sel.P, bd = 1e9;
+    if (!P) for (const Q2 of people) { const c = Q2.joints.chest.getWorldPosition(new V3()), v = c.clone().sub(persp.position), t = v.dot(dir); if (t <= 0) continue; const dd = v.addScaledVector(dir, -t).length(); if (dd < bd) { bd = dd; P = Q2; } }
+    if (P) orbit.target.copy(P.joints.chest.getWorldPosition(new V3())); else orbit.target.copy(persp.position).addScaledVector(dir, 3);
+    orbit.enableZoom = true; orbit.rotateSpeed = 1;
+  }
   orbit.update(); syncCamMode(); req();
 }
 document.querySelectorAll('#camModeSeg button').forEach(b => b.onclick = () => { if (b.dataset.c !== camMode) { setCamMode(b.dataset.c); commit(); } });
@@ -871,7 +877,7 @@ function shotFrom(P, kind) {
   }
   persp.setFocalLength(camF); persp.updateProjectionMatrix();
   persp.position.copy(C); orbit.target.copy(look); orbit.update(); setCamMode('look'); syncCamUI();
-  toast(found ? '镜头已放好，对准了空中的东西。拖动可以原地微调' : '没找到他头顶的东西，镜头先朝他的前上方');
+  toast((found ? '镜头已放好。拖动＝原地转头微调' : '没找到他头顶的东西，镜头先朝他的前上方') + '。要回自由视角：点下面「自由视角」或按 F');
   commit();
 }
 function setShotOpt(k, v) {
