@@ -51,6 +51,7 @@ header{grid-area:head;display:flex;align-items:center;gap:8px;min-width:0;flex-w
 
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;min-height:0;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:12px}
 .panel h3{margin:0 0 6px;font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.04em}
+.lbl{font-size:12px;color:var(--muted);align-self:center;min-width:4.5em}
 #left{grid-area:left}
 #right{grid-area:right}
 .addgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
@@ -769,7 +770,10 @@ function renderInspector() {
   shot.appendChild(btn('过左肩看', () => shotFrom(P, 'l')));
   shot.appendChild(btn('从他眼睛看', () => shotFrom(P, 'eye')));
   shot.appendChild(btn('让他抬头看过去', () => { if (aimHead(P)) { updSliders(); req(); commit(); } }));
-  el.appendChild(h('section', {}, [h('h3', { text: '拍摄（对准他头顶空中的东西）' }), shot]));
+  const optSeg = (k, opts) => { const r = h('div', { class: 'seg' }); opts.forEach(([v, t]) => r.appendChild(h('button', { text: t, 'aria-pressed': String(shotOpt[k] === v), onclick: () => setShotOpt(k, v) }))); return r; };
+  el.appendChild(h('section', {}, [h('h3', { text: '拍摄（对准他头顶空中的东西）' }), shot,
+    h('div', { class: 'row' }, [h('span', { class: 'lbl', text: '他在画面' }), optSeg('pos', [['l', '左'], ['c', '中'], ['r', '右']])]),
+    h('div', { class: 'row' }, [h('span', { class: 'lbl', text: '镜头离他' }), optSeg('dist', [['n', '近'], ['m', '中'], ['f', '远']])])]));
   const fr = h('div', { class: 'row' });
   for (const [s, t] of [['r', '右手'], ['l', '左手']]) fr.appendChild(btn(t + (P.d.fist[s] ? '：握拳' : '：张开'), () => { setFist(P, s, !P.d.fist[s]); renderInspector(); req(); commit(); }, P.d.fist[s] ? 'on' : ''));
   el.appendChild(h('section', {}, [h('h3', { text: '手型' }), fr]));
@@ -817,32 +821,62 @@ function aimHead(P) {
   n.rotation.set(cl(pitch * .45, 40), cl(yaw * .5, 50), 0); P.joints.head.rotation.set(cl(pitch * .55, 45), cl(yaw * .5, 45), 0);
   return true;
 }
+const shotOpt = Object.assign({ pos: 'c', dist: 'm' }, store.get('pose3d.shot', {}));
+let lastShot = null;
+// where the head sits on screen (NDC) and how far the camera is from the head
+const SHOT_POS = { l: [-.42, -.5], c: [0, -.55], r: [.42, -.5] }, SHOT_DIST = { n: .6, m: .85, f: 1.3 }, SKY_Y = .95;
+// zero-roll camera rotation that puts world direction w on screen point (ax, ay)
+function aimQuat(w, ax, ay, f, aspect) {
+  const tv = (35 / Math.max(aspect, 1)) / 2 / f, r = new V3(ax * tv * aspect, ay * tv, -1).normalize();
+  let lo = -1.5, hi = 1.5;
+  for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; (r.y * Math.cos(m) - r.z * Math.sin(m) < w.y ? lo = m : hi = m); }
+  const qx = new Q().setFromAxisAngle(new V3(1, 0, 0), (lo + hi) / 2), v = r.clone().applyQuaternion(qx);
+  const qy = new Q().setFromAxisAngle(new V3(0, 1, 0), Math.atan2(w.x, w.z) - Math.atan2(v.x, v.z));
+  return qy.multiply(qx);
+}
 function shotFrom(P, kind) {
+  lastShot = { P, kind };
   P.root.updateMatrixWorld(true);
   const H = headCenter(P), s = P.S.s; let T = airTarget(P); const found = !!T;
   if (!T) { const f = faceDir(P); f.y = Math.max(f.y, 0) + .3; T = H.clone().addScaledVector(f.normalize(), 5); }
   const Dv = T.clone().sub(H).normalize(), up = new V3(0, 1, 0);
   let Bh = new V3(Dv.x, 0, Dv.z); if (Bh.lengthSq() < .01) { Bh = faceDir(P); Bh.y = 0; } Bh.normalize();
   const Rt = new V3().crossVectors(Bh, up).normalize();
-  let C, look = T.clone();
+  let C, look;
   camRoll = 0; if (topView) setTop(false);
-  if (kind === 'eye') { C = H.clone().addScaledVector(Dv, .14 * s); if (camF > 24) camF = 20; }
+  if (kind === 'eye') { C = H.clone().addScaledVector(Dv, .14 * s); if (camF > 24) camF = 20; look = T.clone(); }
   else {
-    // camera low behind and to the side of the shoulder: back of the head and part of the cheek and shoulder in the lower corner, the falling thing above
-    const side = kind === 'r' ? 1 : -1;
-    C = H.clone().addScaledVector(Bh, -.42 * s).addScaledVector(Rt, side * .42 * s).add(new V3(0, -.22 * s, 0));
-    const dP = T.clone().sub(C).normalize(), dH = H.clone().sub(C).normalize(), sep = dP.angleTo(dH);
-    const halfS = f => Math.atan(35 * 9 / 16 / 2 / f), halfL = f => Math.atan(17.5 / f);
-    let f = 14; for (const c of [24, 20, 17, 14]) { if (c > Math.max(camF, 24)) continue; if (sep <= 1.32 * halfS(c)) { f = c; break; } }
-    camF = f;
-    const aH = Math.min(sep * .75, .72 * halfS(f));
-    const dir = dH.clone().applyQuaternion(new Q().slerp(new Q().setFromUnitVectors(dH, dP), aH / Math.max(sep, 1e-3)));
-    look = C.clone().addScaledVector(dir, 3).addScaledVector(Rt, side * 3 * Math.tan(.3 * halfL(f)));
+    // camera behind and a little to the side of his shoulder, a bit lower than his head.
+    // Solve the lens and aim so his head lands where the user picked (left / centre / right, lower part of the frame)
+    // and the thing in the sky lands in the upper part.
+    const side = kind === 'r' ? 1 : -1, [ax, ay] = SHOT_POS[shotOpt.pos] || SHOT_POS.c, aspect = persp.aspect;
+    const tmp = new THREE.PerspectiveCamera(); tmp.aspect = aspect; tmp.filmGauge = 35;
+    let d = (SHOT_DIST[shotOpt.dist] || SHOT_DIST.m) * s, best = null;
+    for (let tries = 0; tries < 3 && !best; tries++, d *= 1.15) {
+      const c = H.clone().addScaledVector(Bh, -.72 * d).addScaledVector(Rt, side * .55 * d).add(new V3(0, -.26 * d, 0));
+      const wH = H.clone().sub(c).normalize();
+      for (let f = 60; f >= 14; f--) {
+        const q = aimQuat(wH, ax, ay, f, aspect);
+        tmp.setFocalLength(f); tmp.updateProjectionMatrix(); tmp.position.copy(c); tmp.quaternion.copy(q); tmp.updateMatrixWorld();
+        const t = T.clone().project(tmp);
+        if (t.z < 1 && t.y <= SKY_Y && Math.abs(t.x) <= 1.1) { best = { c, q, f }; break; }
+      }
+    }
+    if (!best) { // nothing fits even far back: take the widest lens from the last position
+      const c = H.clone().addScaledVector(Bh, -.72 * d).addScaledVector(Rt, side * .55 * d).add(new V3(0, -.26 * d, 0));
+      best = { c, q: aimQuat(H.clone().sub(c).normalize(), ax, ay, 14, aspect), f: 14 };
+    }
+    C = best.c; camF = best.f;
+    look = C.clone().addScaledVector(new V3(0, 0, -1).applyQuaternion(best.q), 3);
   }
   persp.setFocalLength(camF); persp.updateProjectionMatrix();
   persp.position.copy(C); orbit.target.copy(look); orbit.update(); setCamMode('look'); syncCamUI();
   toast(found ? '镜头已放好，对准了空中的东西。拖动可以原地微调' : '没找到他头顶的东西，镜头先朝他的前上方');
   commit();
+}
+function setShotOpt(k, v) {
+  shotOpt[k] = v; store.set('pose3d.shot', shotOpt); renderInspector();
+  if (lastShot && lastShot.kind !== 'eye' && people.includes(lastShot.P)) shotFrom(lastShot.P, lastShot.kind);
 }
 $('#focal').oninput = e => { camF = +e.target.value; persp.setFocalLength(camF); persp.updateProjectionMatrix(); $('#focalO').textContent = camF + 'mm'; req(); };
 $('#focal').onchange = commit;
