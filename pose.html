@@ -72,6 +72,13 @@ header{grid-area:head;display:flex;align-items:center;gap:8px;min-width:0;flex-w
 #labels{position:absolute;pointer-events:none;overflow:hidden}
 #labels div{position:absolute;transform:translate(-50%,-100%);font-family:var(--hand);font-size:15px;color:#1C1F24;background:rgba(255,255,255,.82);padding:0 6px;border-radius:6px;white-space:nowrap}
 #topTag{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:var(--ink);color:var(--desk);padding:4px 10px;border-radius:8px;font-size:12px}
+#shotLine{display:flex;align-items:center;gap:8px;font-size:12px;min-height:22px;padding:0 4px;flex-wrap:wrap;justify-content:center}
+#shotLine .tag{color:var(--muted);flex:none}
+#shotDesc{color:var(--ink)}
+#shotLine .btn{padding:2px 8px;font-size:11px}
+#axisWarn{color:#fff;background:#D9483B;border-radius:6px;padding:1px 8px}
+.fr i.ax{position:absolute;right:3px;bottom:3px;font-style:normal;font-size:11px;background:#D9483B;color:#fff;border-radius:4px;padding:0 4px}
+#expText{width:100%;min-height:96px;font:12px/1.6 var(--ui);border:1px solid var(--line);border-radius:8px;background:var(--raise);color:var(--ink);padding:6px 8px;resize:vertical}
 #cambar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:center}
 .rng{display:flex;align-items:center;gap:6px;white-space:nowrap}
 .rng input[type=range]{width:130px;accent-color:var(--accent)}
@@ -169,6 +176,7 @@ body.playing #left,body.playing #right,body.playing #cambar,body.playing .facts,
       <label class="chk"><input type="checkbox" id="nameChk"> 显示名字</label>
       <span class="muted" id="camHint">左键转视角 · 右键平移 · 滚轮推拉</span>
     </div>
+    <div id="shotLine"><span class="tag">镜头说明</span><span id="shotDesc">—</span><span id="axisWarn" hidden></span><button class="btn" id="copyDesc" title="复制这一帧的镜头说明，粘进视频提示词">复制</button></div>
   </section>
 
   <aside class="panel" id="right"></aside>
@@ -204,10 +212,13 @@ body.playing #left,body.playing #right,body.playing #cambar,body.playing .facts,
       <label class="chk"><input type="checkbox" id="expNum" checked> 格子标序号</label>
       <label class="chk"><input type="checkbox" id="expGrid"> 带地面网格</label>
       <label class="chk"><input type="checkbox" id="expName"> 带名字</label>
+      <label class="chk" title="按这一帧到下一帧的动作，画出手脚和身体往哪走"><input type="checkbox" id="expArrow"> 画动作箭头</label>
+      <label class="chk" title="每一帧自动写一句景别、机位、人物左右站位"><input type="checkbox" id="expDesc" checked> 附镜头说明</label>
       <button class="btn primary" id="expGo">生成</button>
     </div>
     <p class="tip" id="expHint">宫格按帧的顺序排：1–4 帧拼 2×2，5–9 帧拼 3×3，更多帧每行 3 张。清晰度：标准每格 960×540，高清每格 1440×810，超清每格 1920×1080（单帧对应 1920 / 2880 / 3840 宽）。动作视频：每帧之间自动补动作，30 帧/秒，标准 720p，高清/超清 1080p。</p>
     <div class="shot" id="expShot" hidden><img id="expImg" alt="导出的参考图"><video id="expVid" controls loop muted playsinline hidden></video></div>
+    <div id="expTextBox" hidden><div class="row" style="justify-content:space-between;align-items:center;margin:8px 0 4px"><b style="font-size:13px">镜头说明（可以直接粘进提示词）</b><button class="btn" id="copyExpText">复制全部</button></div><textarea id="expText" readonly></textarea></div>
     <div class="end"><span class="tip" id="expInfo" style="margin-right:auto;align-self:center"></span><a class="btn primary" id="expDl" download="参考图.png" hidden>下载图片</a><button class="btn" id="expClose">关闭</button></div>
   </div>
 </div>
@@ -784,6 +795,10 @@ function renderInspector() {
   shot.appendChild(btn('过左肩看', () => shotFrom(P, 'l')));
   shot.appendChild(btn('从他眼睛看', () => shotFrom(P, 'eye')));
   shot.appendChild(btn('让他抬头看过去', () => { if (aimHead(P)) { updSliders(); req(); commit(); } }));
+  const opp = h('div', { class: 'row' });
+  opp.appendChild(btn('过他肩膀拍对手', () => shootOpponent(P, autoSide(P))));
+  opp.appendChild(btn('换另一边肩', () => { const sd = lastShot && lastShot.kind === 'opp' && lastShot.P === P ? -lastShot.side : -autoSide(P); shootOpponent(P, sd); }));
+  el.appendChild(h('section', {}, [h('h3', { text: '拍对手（正反打，自动不越轴）' }), opp]));
   const optSeg = (k, opts) => { const r = h('div', { class: 'seg' }); opts.forEach(([v, t]) => r.appendChild(h('button', { text: t, 'aria-pressed': String(shotOpt[k] === v), onclick: () => setShotOpt(k, v) }))); return r; };
   el.appendChild(h('section', {}, [h('h3', { text: '拍摄（对准他头顶空中的东西）' }), shot,
     h('div', { class: 'row' }, [h('span', { class: 'lbl', text: '他在画面' }), optSeg('pos', [['l', '左'], ['c', '中'], ['r', '右']])]),
@@ -896,7 +911,8 @@ function shotFrom(P, kind) {
 }
 function setShotOpt(k, v) {
   shotOpt[k] = v; store.set('pose3d.shot', shotOpt); renderInspector();
-  if (lastShot && lastShot.kind !== 'eye' && people.includes(lastShot.P)) shotFrom(lastShot.P, lastShot.kind);
+  if (!lastShot || !people.includes(lastShot.P)) return;
+  if (lastShot.kind === 'opp') shootOpponent(lastShot.P, lastShot.side); else if (lastShot.kind !== 'eye') shotFrom(lastShot.P, lastShot.kind);
 }
 $('#focal').oninput = e => { camF = +e.target.value; persp.setFocalLength(camF); persp.updateProjectionMatrix(); $('#focalO').textContent = camF + 'mm'; req(); };
 $('#focal').onchange = commit;
@@ -926,6 +942,7 @@ function renderFrameCanvas(fr, w, hgt, opt) {
   const r = offRenderer(), mt = r.capabilities.maxTextureSize || 4096, ss = opt.ss ? Math.max(1, Math.min(opt.ss, mt / Math.max(w, hgt), 8192 / Math.max(w, hgt))) : 1;
   r.setPixelRatio(ss); r.setSize(w, hgt, false); r.render(st.scene, cam);
   const c = document.createElement('canvas'); c.width = w; c.height = hgt; const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(r.domElement, 0, 0, w, hgt);
+  if (opt.arrows && opt.next) drawMotionArrows(ctx, fr, opt.next, cam, w, hgt);
   if (opt.names) {
     ctx.font = `${Math.round(hgt / 26)}px "ZCOOL KuaiLe","PingFang SC","Microsoft YaHei",sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
     for (const P of o.people) { if (!P.d.name) continue; P.joints.head.getWorldPosition(_p); _p.y += .32 * P.S.s; _p.project(cam); if (_p.z > 1) continue;
@@ -939,16 +956,17 @@ function thumbSize() { return doc.aspect === '9:16' ? [68, 120] : [120, 68]; }
 function drawThumb(i) {
   const fr = doc.frames[i]; if (!fr) return; const [w, hh] = thumbSize();
   thumbs[i] = renderFrameCanvas(fr, w * 2, hh * 2, { grid: doc.grid !== false }).toDataURL('image/jpeg', .8);
+  frameInfos[i] = frameInfo(fr); refreshShotUI();
   const img = document.querySelector(`.fr[data-i="${i}"] img`); if (img) img.src = thumbs[i];
 }
 function thumbSoon(i) { clearTimeout(thumbT[i]); thumbT[i] = setTimeout(() => drawThumb(i), 350); }
 function buildStrip() {
   const s = $('#strip'); s.innerHTML = '';
   doc.frames.forEach((fr, i) => {
-    const b = h('button', { class: 'fr', 'data-i': i, 'aria-current': String(i === cur), 'aria-label': '第 ' + (i + 1) + ' 帧' }, [h('img', { alt: '' }), h('b', { text: String(i + 1) })]);
+    const b = h('button', { class: 'fr', 'data-i': i, 'aria-current': String(i === cur), 'aria-label': '第 ' + (i + 1) + ' 帧' }, [h('img', { alt: '' }), h('b', { text: String(i + 1) }), h('i', { class: 'ax', text: '越轴', hidden: true })]);
     b.onclick = () => goFrame(i); s.appendChild(b);
   });
-  doc.frames.forEach((_, i) => thumbSoon(i));
+  doc.frames.forEach((_, i) => thumbSoon(i)); frameInfos.length = doc.frames.length; refreshShotUI();
   const c = s.querySelector('[aria-current="true"]'); if (c) c.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 function goFrame(i) { if (i === cur) return; snap(); cur = i; store.set('pose3d.cur', cur); loadFrame(); document.querySelectorAll('.fr').forEach(b => b.setAttribute('aria-current', String(+b.dataset.i === cur))); }
@@ -961,6 +979,185 @@ $('#delFrame').onclick = e => {
 };
 function moveFrame(dir) { const n = cur + dir; if (n < 0 || n >= doc.frames.length) return; snap(); const f = doc.frames.splice(cur, 1)[0]; doc.frames.splice(n, 0, f); cur = n; buildStrip(); commit(); }
 $('#leftFrame').onclick = () => moveFrame(-1); $('#rightFrame').onclick = () => moveFrame(1);
+
+/* ============ shot description, axis check, over-the-shoulder at the opponent ============ */
+function colorWord(hex) {
+  const hsl = {}; new THREE.Color(hex).getHSL(hsl);
+  if (hsl.s < .18) return hsl.l > .7 ? '白' : hsl.l < .25 ? '黑' : '灰';
+  const hu = hsl.h * 360;
+  return hu < 15 || hu >= 335 ? '红' : hu < 45 ? '橙' : hu < 70 ? '黄' : hu < 165 ? '绿' : hu < 195 ? '青' : hu < 255 ? '蓝' : hu < 290 ? '紫' : '粉';
+}
+const whoIs = P => (P.d.name || '人物') + '（' + colorWord(P.d.color) + '）';
+const bodyFwd = P => { const f = new V3(0, 0, 1).applyQuaternion(P.root.getWorldQuaternion(new Q())); f.y = 0; return f.lengthSq() < 1e-6 ? f.set(0, 0, 1) : f.normalize(); };
+const bodyRight = P => new V3().crossVectors(bodyFwd(P), new V3(0, 1, 0)).normalize();
+// Describe what a camera sees, in words a video model can follow. ppl: built people (world matrices fresh).
+function describeShot(ppl, cam, f) {
+  cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+  const C = cam.getWorldPosition(new V3()), fw = cam.getWorldDirection(new V3()), up = new V3(0, 1, 0);
+  const fwH = new V3(fw.x, 0, fw.z); if (fwH.lengthSq() < 1e-6) fwH.copy(new V3(0, 1, 0).applyQuaternion(cam.quaternion)).setY(0).negate(); fwH.normalize();
+  const rt = new V3().crossVectors(fwH, up).normalize();
+  const ok = v => v.z < 1 && Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1;
+  let pov = null; const info = [];
+  for (const P of ppl) {
+    P.root.updateMatrixWorld(true);
+    const s = P.S.s, hc = headCenter(P);
+    if (hc.distanceTo(C) < .3 * s) { pov = P; continue; }
+    const la = P.joints.lAn.getWorldPosition(new V3()), ra = P.joints.rAn.getWorldPosition(new V3());
+    const pts = { top: P.joints.head.localToWorld(new V3(0, .22, 0)), head: hc, chest: P.joints.chest.localToWorld(new V3(0, .12, 0)), hip: P.joints.root.getWorldPosition(new V3()),
+      knee: P.joints.lKn.getWorldPosition(new V3()).add(P.joints.rKn.getWorldPosition(new V3())).multiplyScalar(.5), ankle: la.y < ra.y ? la : ra };
+    const pr = {}; for (const k in pts) pr[k] = pts[k].clone().project(cam);
+    const vis = Object.keys(pts).filter(k => ok(pr[k])); if (!vis.length) continue;
+    const fwd = bodyFwd(P), xs = vis.map(k => pr[k].x);
+    info.push({ P, pr, vis, s, toward: -fwd.dot(fwH), side: fwd.dot(rt), dist: hc.distanceTo(C), x: vis.includes('chest') ? pr.chest.x : xs.reduce((a, b) => a + b, 0) / xs.length, air: pts.hip.y > (BASE_Y + .45) * s });
+  }
+  // over the shoulder: someone close with their back to us, someone else further away
+  let F = null, S = null;
+  for (const a of info) if (a.dist < 1.7 * a.s && a.toward < -.3 && (!F || a.dist < F.dist)) F = a;
+  if (F) { for (const b of info) if (b !== F && b.dist > F.dist + .4 && (b.vis.includes('head') || b.vis.includes('chest')) && (!S || b.dist < S.dist)) S = b; if (!S) F = null; }
+  let subj = S;
+  if (!subj) for (const a of info) { if (!(a.vis.includes('head') || a.vis.includes('chest'))) continue; const hgt = a.pr.top.y - a.pr.ankle.y; if (!subj || hgt > subj._h) { subj = a; a._h = hgt; } }
+  if (!subj && info.length) subj = info[0];
+  let size = '空镜';
+  if (subj) {
+    const v = subj.vis;
+    if (!v.includes('head') && !v.includes('top')) size = v.includes('chest') || v.includes('hip') ? '身体局部特写' : '腿脚特写';
+    else if (v.includes('ankle')) size = (subj.pr.top.y - subj.pr.ankle.y) / 2 < .22 ? '远景' : '全景';
+    else if (v.includes('knee')) size = '中景';
+    else if (v.includes('hip')) size = '中近景';
+    else if (v.includes('chest')) size = '近景';
+    else size = '特写';
+  }
+  const pitch = Math.asin(Math.max(-1, Math.min(1, fw.y))) / D;
+  const angle = pitch > 35 ? '大仰角仰拍' : pitch > 12 ? '仰拍' : pitch < -35 ? '大俯角俯拍' : pitch < -12 ? '俯拍' : '平视';
+  const lens = f <= 20 ? '，广角' : f >= 70 ? '，长焦' : '';
+  let how;
+  if (pov) how = whoIs(pov) + '的主观视角' + (subj ? '，看着' + whoIs(subj.P) : '');
+  else if (F) { const rs = new V3().subVectors(C, headCenter(F.P)).dot(bodyRight(F.P)) > 0 ? '右' : '左'; how = '过' + whoIs(F.P) + rs + '肩拍' + whoIs(S.P); }
+  else if (!subj) how = '';
+  else {
+    const two = info.filter(a => a !== subj && (a.vis.includes('chest') || a.vis.includes('hip')));
+    if (two.length) {
+      const o = two[0], L = new V3().subVectors(o.P.root.position, subj.P.root.position).setY(0);
+      if (L.lengthSq() > 1e-4 && Math.abs(L.normalize().dot(fwH)) < .5) how = '侧面机位，' + whoIs(subj.P) + '和' + whoIs(o.P) + '横在画面里';
+      else { const near = o.dist < subj.dist ? o : subj, far = near === o ? subj : o; how = '从' + whoIs(near.P) + '身后方向拍向' + whoIs(far.P); }
+    } else {
+      const t = subj.toward;
+      how = '拍' + whoIs(subj.P) + (t > .7 ? '正面' : t > .25 ? '前侧面' : t > -.25 ? '侧面' : t > -.7 ? '后侧面' : '背面');
+    }
+  }
+  const where = info.map(a => {
+    const pos = a.x < -.28 ? '画面左侧' : a.x > .28 ? '画面右侧' : '画面中间';
+    const t = a.toward, face = t > .6 ? '面向镜头' : t < -.6 ? '背对镜头' : (t > .2 ? '斜对镜头' : t < -.2 ? '斜背对镜头' : '侧身') + (a.side > 0 ? '朝右' : '朝左');
+    return whoIs(a.P) + '在' + pos + (a === F ? '前景' : '') + '，' + face + (a.air ? '，人在空中' : '');
+  });
+  const text = [size, how, angle + lens].filter(Boolean).join('，') + '。' + (where.length ? where.join('；') + '。' : '');
+  const xs = {}; for (const a of info) if (a.vis.includes('chest') || a.vis.includes('head')) xs[a.P.d.id] = { x: a.x, name: a.P.d.name };
+  return { text, xs };
+}
+const frameInfos = [];
+function frameInfo(fr) {
+  const g = new THREE.Group(), o = populate(g, fr), aspect = doc.aspect === '9:16' ? 9 / 16 : 16 / 9, cam = new THREE.PerspectiveCamera(40, aspect, .05, 400);
+  g.updateMatrixWorld(true); applyCam(cam, fr.cam, aspect);
+  const r = describeShot(o.people, cam, fr.cam.f || 35); dispose(g); return r;
+}
+// left/right order of every pair of people must match the first frame that shows them both
+function axisIssues(i) {
+  const me = frameInfos[i]; if (!me) return [];
+  const out = [], ids = Object.keys(me.xs);
+  for (let a = 0; a < ids.length; a++) for (let b = a + 1; b < ids.length; b++) {
+    const A = ids[a], B = ids[b], dx = me.xs[A].x - me.xs[B].x; if (Math.abs(dx) < .08) continue;
+    for (let j = 0; j < i; j++) {
+      const o = frameInfos[j]; if (!o || !o.xs[A] || !o.xs[B]) continue; const dj = o.xs[A].x - o.xs[B].x; if (Math.abs(dj) < .08) continue;
+      if (Math.sign(dj) !== Math.sign(dx)) out.push({ a: me.xs[A].name, b: me.xs[B].name, ref: j }); break;
+    }
+  }
+  return out;
+}
+function refreshShotUI() {
+  const me = frameInfos[cur]; $('#shotDesc').textContent = me ? me.text : '…';
+  const iss = axisIssues(cur), w = $('#axisWarn');
+  w.hidden = !iss.length; if (iss.length) w.textContent = '越轴：' + iss.map(x => x.a + '和' + x.b + '的左右位置跟第' + (x.ref + 1) + '帧相反').join('；');
+  document.querySelectorAll('.fr').forEach(b => { const ax = b.querySelector('i.ax'); if (ax) ax.hidden = !axisIssues(+b.dataset.i).length; });
+}
+async function copyText(t) { try { await navigator.clipboard.writeText(t); toast('已复制'); } catch (e) { toast('复制不了，请手动选中文字复制'); } }
+$('#copyDesc').onclick = () => { const me = frameInfos[cur]; if (me) copyText(me.text); };
+function allShotLines(withTime) {
+  let acc = 0;
+  return doc.frames.map((fr, i) => { const inf = frameInfos[i] || (frameInfos[i] = frameInfo(fr)); const head = withTime ? acc.toFixed(1) + '秒（第' + (i + 1) + '帧）' : '第' + (i + 1) + '格'; acc += frameDur(i); return head + '：' + inf.text; }).join('\n');
+}
+
+// over-the-shoulder at the nearest other person; side +1 = over P's right shoulder (P ends up on the left of frame)
+function opponentOf(P) { let best = null, bd = 1e9; const hc = headCenter(P); for (const O of people) { if (O === P) continue; const d = headCenter(O).distanceTo(hc); if (d < bd) { bd = d; best = O; } } return best; }
+function autoSide(P) {
+  const O = opponentOf(P); if (!O) return 1;
+  for (let i = 0; i < doc.frames.length; i++) { if (i === cur) continue; const inf = frameInfos[i]; if (!inf) continue; const a = inf.xs[P.d.id], b = inf.xs[O.d.id]; if (a && b && Math.abs(a.x - b.x) > .08) return a.x < b.x ? 1 : -1; }
+  persp.updateMatrixWorld(); const a = headCenter(P).project(persp), b = headCenter(O).project(persp); return a.x <= b.x ? 1 : -1;
+}
+function shootOpponent(P, side) {
+  const O = opponentOf(P); if (!O) { toast('画面里只有他一个人。先加一个对手'); return; }
+  lastShot = { P, kind: 'opp', side };
+  P.root.updateMatrixWorld(true); O.root.updateMatrixWorld(true); if (topView) setTop(false);
+  const s = P.S.s, H = headCenter(P), T = headCenter(O).add(new V3(0, -.04 * O.S.s, 0));
+  const u = new V3().subVectors(T, H).setY(0); if (u.lengthSq() < 1e-4) u.copy(bodyFwd(P)); u.normalize();
+  const R = new V3().crossVectors(u, new V3(0, 1, 0)).normalize(), d = (SHOT_DIST[shotOpt.dist] || SHOT_DIST.m) * s;
+  const C = H.clone().addScaledVector(u, -1.05 * d).addScaledVector(R, side * .42 * s).add(new V3(0, .03 * s, 0));
+  const aspect = persp.aspect, tmp = new THREE.PerspectiveCamera(); tmp.aspect = aspect; tmp.filmGauge = 35;
+  const wT = new V3().subVectors(T, C).normalize(); let best = null;
+  // widest-first: the longer the lens, the further his head slides out; stop once it sits near the frame edge
+  for (let f = 20; f <= 60; f++) {
+    const q = aimQuat(wT, side * .34, .2, f, aspect);
+    tmp.setFocalLength(f); tmp.updateProjectionMatrix(); tmp.position.copy(C); tmp.quaternion.copy(q); tmp.updateMatrixWorld();
+    const ph = H.clone().project(tmp), px = -side * ph.x;
+    best = { q, f }; if (ph.z < 1 && px >= .62) break;
+  }
+  camF = best.f; camRoll = 0; persp.setFocalLength(camF); persp.updateProjectionMatrix();
+  persp.position.copy(C); orbit.target.copy(C).addScaledVector(new V3(0, 0, -1).applyQuaternion(best.q), 3); orbit.update(); setCamMode('look'); syncCamUI();
+  toast('过' + (P.d.name || '他') + (side > 0 ? '右' : '左') + '肩拍' + (O.d.name || '对手') + '。要回自由视角：点下面「自由视角」或按 F');
+  commit();
+}
+
+// motion arrows: follow each hand/foot (and the body, and loose falling things) from this frame to the next
+function drawMotionArrows(ctx, fr, next, cam, w, hgt) {
+  const seg = buildSeg(fr, next), g = seg.group, N = 16, tracks = [];
+  const ppl = {}; g.children.forEach(c => { if (c.userData.person) ppl[c.userData.person.d.id] = c.userData.person; });
+  const nextP = {}; for (const p of next.people) nextP[p.id] = p;
+  const nextPr = {}; for (const d of next.props) nextPr[d.id] = d;
+  const loose = []; g.children.forEach(c => { const id = c.userData.propId; if (!id) return; const a = fr.props.find(x => x.id === id), b = nextPr[id]; if (a && b && !a.attach && !b.attach) loose.push(c); });
+  const want = []; for (const id in ppl) if (nextP[id]) for (const j of ['lWr', 'rWr', 'lAn', 'rAn', 'root']) want.push([ppl[id], j]);
+  const paths = want.map(() => []), lp = loose.map(() => []);
+  for (let k = 0; k <= N; k++) {
+    seg.set(k / N); g.updateMatrixWorld(true);
+    want.forEach(([P, j], n) => paths[n].push(j === 'root' ? P.joints.chest.localToWorld(new V3(0, .1, 0)) : P.joints[j].getWorldPosition(new V3())));
+    loose.forEach((o, n) => lp[n].push(o.getWorldPosition(new V3())));
+  }
+  const byP = new Map();
+  want.forEach(([P, j], n) => { const pts = paths[n]; if (!byP.has(P)) byP.set(P, {}); byP.get(P)[j] = pts; });
+  for (const [P, m] of byP) {
+    const s = P.S.s, root = m.root, rootMove = root[0].distanceTo(root[N]);
+    const limbs = ['lWr', 'rWr', 'lAn', 'rAn'].map(j => { const a = m[j][0].clone().sub(root[0]), b = m[j][N].clone().sub(root[N]); return { j, rel: a.distanceTo(b) }; })
+      .filter(x => x.rel > .3 * s).sort((a, b) => b.rel - a.rel).slice(0, 2);
+    for (const l of limbs) tracks.push(m[l.j]);
+    if (rootMove > .35 * s) tracks.push(root);
+  }
+  loose.forEach((o, n) => { if (lp[n][0].distanceTo(lp[n][N]) > .4) tracks.push(lp[n]); });
+  const lw = Math.max(3, hgt * .007);
+  for (const pts of tracks) {
+    const sp = pts.map(v => v.clone().project(cam));
+    if (sp.some(v => v.z > 1 || Math.abs(v.x) > 1.25 || Math.abs(v.y) > 1.25) || Math.abs(sp[0].x) > .98 || Math.abs(sp[0].y) > .98) continue; // too close to the lens or starts off-screen
+    const xy = sp.map(v => [(v.x + 1) / 2 * w, (1 - v.y) / 2 * hgt]);
+    let len = 0; for (let k = 1; k < xy.length; k++) len += Math.hypot(xy[k][0] - xy[k - 1][0], xy[k][1] - xy[k - 1][1]);
+    if (len < hgt * .05) continue;
+    const e = xy[xy.length - 1]; let b = xy[xy.length - 2]; for (let k = xy.length - 2; k >= 0; k--) { b = xy[k]; if (Math.hypot(e[0] - b[0], e[1] - b[1]) > lw * 3) break; }
+    const ang = Math.atan2(e[1] - b[1], e[0] - b[0]), hs = lw * 4.2;
+    const line = () => { ctx.beginPath(); ctx.moveTo(xy[0][0], xy[0][1]); for (let k = 1; k < xy.length - 1; k++) ctx.lineTo(xy[k][0], xy[k][1]); ctx.lineTo(e[0] - Math.cos(ang) * hs * .6, e[1] - Math.sin(ang) * hs * .6); };
+    const head = () => { ctx.beginPath(); ctx.moveTo(e[0], e[1]); ctx.lineTo(e[0] - Math.cos(ang - .45) * hs, e[1] - Math.sin(ang - .45) * hs); ctx.lineTo(e[0] - Math.cos(ang + .45) * hs, e[1] - Math.sin(ang + .45) * hs); ctx.closePath(); };
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = lw + 4; line(); ctx.stroke(); head(); ctx.lineWidth = 4; ctx.stroke();
+    ctx.strokeStyle = '#E5484D'; ctx.fillStyle = '#E5484D'; ctx.lineWidth = lw; line(); ctx.stroke(); head(); ctx.fill();
+    ctx.beginPath(); ctx.arc(xy[0][0], xy[0][1], lw * .9, 0, 7); ctx.fill();
+  }
+  dispose(g);
+}
 
 /* ============ animation: frames are key poses, the in-betweens are filled in ============ */
 const easeIO = t => t * t * (3 - 2 * t);
@@ -1083,14 +1280,20 @@ async function exportVideo(q, opt, onProg) {
 let expMode = 'one', expQ = String(store.get('pose3d.expq', '1.5'));
 function syncExpQ() { document.querySelectorAll('#expQ button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.q === expQ))); }
 syncExpQ(); document.querySelectorAll('#expQ button').forEach(b => b.onclick = () => { expQ = b.dataset.q; store.set('pose3d.expq', expQ); syncExpQ(); });
-$('#exportBtn').onclick = () => { snap(); $('#exp').hidden = false; $('#expShot').hidden = true; $('#expDl').hidden = true; };
+$('#exportBtn').onclick = () => { snap(); $('#exp').hidden = false; $('#expShot').hidden = true; $('#expDl').hidden = true; $('#expTextBox').hidden = true; $('#expInfo').textContent = ''; };
 $('#expClose').onclick = () => { $('#exp').hidden = true; };
 document.querySelectorAll('#expMode button').forEach(b => b.onclick = () => { expMode = b.dataset.m; document.querySelectorAll('#expMode button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
 $('#expGo').onclick = () => {
   const go = $('#expGo'); if (go.disabled) return; go.disabled = true; go.textContent = '生成中…';
   setTimeout(async () => { try { await runExport(); } catch (err) { toast('生成失败：图太大了，换「标准」或「高清」再试'); } finally { go.disabled = false; go.textContent = '生成'; } }, 30);
 };
+function showExpText(withTime, onlyCur) {
+  const box = $('#expTextBox'); box.hidden = !$('#expDesc').checked; if (box.hidden) return;
+  $('#expText').value = onlyCur ? (frameInfos[cur] || (frameInfos[cur] = frameInfo(doc.frames[cur]))).text : allShotLines(withTime);
+}
+$('#copyExpText').onclick = () => copyText($('#expText').value);
 async function runExport() {
+  snap(); doc.frames.forEach((fr, i) => { frameInfos[i] = frameInfo(fr); });
   if (expMode === 'video') {
     if (doc.frames.length < 2) { toast('至少要两帧才能做成动作视频'); return; }
     const go = $('#expGo');
@@ -1099,6 +1302,7 @@ async function runExport() {
       if (expUrl) URL.revokeObjectURL(expUrl); expUrl = URL.createObjectURL(v.blob);
       $('#expImg').hidden = true; const vid = $('#expVid'); vid.hidden = false; vid.src = expUrl; $('#expShot').hidden = false;
       const dl = $('#expDl'); dl.href = expUrl; dl.download = '动作视频.mp4'; dl.hidden = false;
+      showExpText(true, false);
       $('#expInfo').textContent = `视频 ${v.W}×${v.H}，${v.secs.toFixed(1)} 秒，${(v.blob.size / 1048576).toFixed(1)} MB`;
     } catch (e) {
       toast(e.message === 'nocodec' ? '这个浏览器做不了 MP4，请用最新版 Chrome 或 Edge 打开' : '生成视频失败：' + e.message);
@@ -1106,18 +1310,19 @@ async function runExport() {
     return;
   }
   $('#expImg').hidden = false; $('#expVid').hidden = true;
-  const portrait = doc.aspect === '9:16', q = +expQ || 1.5, opt = { grid: $('#expGrid').checked, names: $('#expName').checked, ss: 2 };
+  const portrait = doc.aspect === '9:16', q = +expQ || 1.5, opt = { grid: $('#expGrid').checked, names: $('#expName').checked, arrows: $('#expArrow').checked, ss: 2 };
   let out;
-  if (expMode === 'one') out = renderFrameCanvas(doc.frames[cur], Math.round((portrait ? 1080 : 1920) * q), Math.round((portrait ? 1920 : 1080) * q), opt);
+  if (expMode === 'one') out = renderFrameCanvas(doc.frames[cur], Math.round((portrait ? 1080 : 1920) * q), Math.round((portrait ? 1920 : 1080) * q), Object.assign({ next: doc.frames[cur + 1] }, opt));
   else {
     const n = doc.frames.length, cols = n === 1 ? 1 : n <= 4 ? 2 : 3, rows = Math.ceil(n / cols), cw = Math.round((portrait ? 540 : 960) * q), ch = Math.round((portrait ? 960 : 540) * q), gap = Math.round(12 * q), k = cw / (portrait ? 540 : 960);
     out = document.createElement('canvas'); out.width = cols * cw + (cols + 1) * gap; out.height = rows * ch + (rows + 1) * gap;
     const ctx = out.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, out.width, out.height);
     doc.frames.forEach((fr, i) => {
-      const x = gap + (i % cols) * (cw + gap), y = gap + Math.floor(i / cols) * (ch + gap); ctx.drawImage(renderFrameCanvas(fr, cw, ch, opt), x, y);
+      const x = gap + (i % cols) * (cw + gap), y = gap + Math.floor(i / cols) * (ch + gap); ctx.drawImage(renderFrameCanvas(fr, cw, ch, Object.assign({ next: doc.frames[i + 1] }, opt)), x, y);
       if ($('#expNum').checked) { ctx.fillStyle = '#1C1F24'; ctx.beginPath(); ctx.arc(x + 34 * k, y + 34 * k, 22 * k, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = `bold ${Math.round(26 * k)}px -apple-system,"Microsoft YaHei",sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(i + 1), x + 34 * k, y + 35 * k); }
     });
   }
+  showExpText(false, expMode === 'one');
   const name = (expMode === 'one' ? '第' + (cur + 1) + '帧' : '宫格故事板') + '.png';
   return new Promise(res => out.toBlob(bl => {
     if (expUrl) URL.revokeObjectURL(expUrl); expUrl = URL.createObjectURL(bl);
