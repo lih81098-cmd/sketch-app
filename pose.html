@@ -989,7 +989,8 @@ function colorWord(hex) {
   const hu = hsl.h * 360;
   return hu < 15 || hu >= 335 ? '红' : hu < 45 ? '橙' : hu < 70 ? '黄' : hu < 165 ? '绿' : hu < 195 ? '青' : hu < 255 ? '蓝' : hu < 290 ? '紫' : '粉';
 }
-const whoIs = P => (P.d.name || '人物') + '（' + colorWord(P.d.color) + '）';
+// plain names only: the final video uses the real characters, so no mannequin colour next to the name
+const whoIs = P => P.d.name || '人物';
 const bodyFwd = P => { const f = new V3(0, 0, 1).applyQuaternion(P.root.getWorldQuaternion(new Q())); f.y = 0; return f.lengthSq() < 1e-6 ? f.set(0, 0, 1) : f.normalize(); };
 const bodyRight = P => new V3().crossVectors(bodyFwd(P), new V3(0, 1, 0)).normalize();
 // Describe what a camera sees, in words a video model can follow. ppl: built people (world matrices fresh).
@@ -1113,6 +1114,14 @@ function refreshShotUI() {
 }
 async function copyText(t) { try { await navigator.clipboard.writeText(t); toast('已复制'); } catch (e) { toast('复制不了，请手动选中文字复制'); } }
 $('#copyDesc').onclick = () => { const me = frameInfos[cur]; if (me) copyText(me.text); };
+// one header that tells the video model what the storyboard is for, and which mannequin / grey block is which real thing
+function storyboardKey(frames) {
+  const ppl = new Map(), things = new Set();
+  for (const fr of frames) { for (const p of fr.people) if (!ppl.has(p.id)) ppl.set(p.id, p); for (const d of fr.props) things.add(propName(d)); }
+  const who = [...ppl.values()].map(p => colorWord(p.color) + '色人偶是' + (p.name || '人物'));
+  return '故事板只用来参考机位、景别、人物站位和动作；人物长相、服装、场景和道具以参考图为准，不照搬故事板里人偶的样子、颜色和灰色方块。'
+    + (who.length ? '故事板里' + who.join('，') + '。' : '') + (things.size ? '故事板里的道具和场景物件分别是：' + [...things].join('、') + '。' : '');
+}
 function allShotLines(withTime) {
   let acc = 0;
   return doc.frames.map((fr, i) => { const inf = frameInfos[i] || (frameInfos[i] = frameInfo(fr)); const head = withTime ? acc.toFixed(1) + '秒（第' + (i + 1) + '帧）' : '第' + (i + 1) + '格'; acc += frameDur(i); return head + '：' + inf.text; }).join('\n');
@@ -1321,7 +1330,7 @@ $('#expGo').onclick = () => {
 };
 function showExpText(withTime, onlyCur) {
   const box = $('#expTextBox'); box.hidden = !$('#expDesc').checked; if (box.hidden) return;
-  $('#expText').value = onlyCur ? (frameInfos[cur] || (frameInfos[cur] = frameInfo(doc.frames[cur]))).text : allShotLines(withTime);
+  $('#expText').value = onlyCur ? storyboardKey([doc.frames[cur]]) + '\n' + (frameInfos[cur] || (frameInfos[cur] = frameInfo(doc.frames[cur]))).text : storyboardKey(doc.frames) + '\n' + allShotLines(withTime);
 }
 $('#copyExpText').onclick = () => copyText($('#expText').value);
 async function runExport() {
