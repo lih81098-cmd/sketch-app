@@ -74,6 +74,17 @@ header{grid-area:head;display:flex;align-items:center;gap:8px;min-width:0;flex-w
 #view #arrowLayer{pointer-events:none;touch-action:none;box-shadow:none;border-radius:0}
 body.arrowing #view #arrowLayer{pointer-events:auto;cursor:crosshair}
 body.playing #view #arrowLayer,body.topview #view #arrowLayer{display:none}
+.plist{display:flex;flex-direction:column;gap:6px;overflow:auto;max-height:46vh;margin:0 -4px;padding:0 4px}
+.pi{display:flex;align-items:center;gap:10px;padding:6px;border-radius:12px;border:1px solid var(--line);background:var(--raise)}
+.pi[aria-current="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.pi .open{display:flex;align-items:center;gap:10px;flex:1;min-width:0;text-align:left;padding:0}
+.pi img{width:96px;height:54px;object-fit:cover;border-radius:6px;background:#E9EBEE;flex:none}
+.pi .nm{display:flex;flex-direction:column;min-width:0}
+.pi .nm b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pi .nm span{font-size:12px;color:var(--muted)}
+.pi .btn{padding:5px 8px;font-size:12px}
+#dlg{z-index:60}
+#projBtn{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mlib{display:flex;gap:4px;align-items:stretch}
 .mlib .btn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;padding:5px 8px;font-size:12px}
 .mlib .x{flex:none;width:26px;border-radius:8px;color:var(--muted)}
@@ -164,6 +175,7 @@ body.playing #left,body.playing #right,body.playing #cambar,body.playing .facts,
   <header>
     <div class="brand">3D 动作台</div>
     <a class="btn" href="index.html" title="回到 2D 分镜草图本">2D 草图本</a>
+    <button class="btn" id="projBtn" title="切换、新建、备份故事板"><span id="projName"></span> ▾</button>
     <div class="seg" id="aspectSeg" role="group" aria-label="画幅"><button data-a="16:9">横 16:9</button><button data-a="9:16">竖 9:16</button></div>
     <div class="grow"></div>
     <button class="btn" id="undoBtn" title="撤销 Ctrl+Z">撤销</button>
@@ -239,6 +251,16 @@ body.playing #left,body.playing #right,body.playing #cambar,body.playing .facts,
     <div class="shot" id="expShot" hidden><img id="expImg" alt="导出的参考图"><video id="expVid" controls loop muted playsinline hidden></video></div>
     <div id="expTextBox" hidden><div class="row" style="justify-content:space-between;align-items:center;margin:8px 0 4px"><b style="font-size:13px">镜头说明（可以直接粘进提示词）</b><button class="btn" id="copyExpText">复制全部</button></div><textarea id="expText" readonly></textarea></div>
     <div class="end"><span class="tip" id="expInfo" style="margin-right:auto;align-self:center"></span><a class="btn primary" id="expDl" download="参考图.png" hidden>下载图片</a><button class="btn" id="expClose">关闭</button></div>
+  </div>
+</div>
+<div class="modal" id="proj" hidden>
+  <div class="card" role="dialog" aria-modal="true" aria-labelledby="projT">
+    <h2 id="projT">我的故事板</h2>
+    <div class="row"><button class="btn primary" id="projNew">＋ 新建空白</button><button class="btn" id="projDup" title="人物、道具、机位都带过去，接着做下一集">复制这一集</button></div>
+    <div id="projList" class="plist"></div>
+    <div class="row"><button class="btn" id="projSave">这一集存成文件</button><button class="btn" id="projBackup">全部备份成一个文件</button><button class="btn" id="projOpen">打开文件…</button><input type="file" id="projIn" accept=".json,application/json" hidden></div>
+    <p class="tip">平时都自动存在这个浏览器里。换电脑、换手机、清浏览器数据之前，先点「全部备份」，到新地方「打开文件」就全回来了（导入的模型、存的动作也在里面）。</p>
+    <div class="end"><button class="btn" id="projClose">关闭</button></div>
   </div>
 </div>
 <div id="toast" hidden></div>
@@ -667,11 +689,12 @@ function serFrame() {
   const old = doc.frames[cur]; if (old && old.dur) fr.dur = old.dur; if (old && old.arrows && old.arrows.length) fr.arrows = old.arrows; return fr;
 }
 function snap() { doc.frames[cur] = serFrame(); return JSON.stringify(doc); }
-function persist() { clearTimeout(saveT); saveT = setTimeout(() => { store.set('pose3d.doc', doc); store.set('pose3d.cur', cur); }, 250); }
+function persist() { clearTimeout(saveT); saveT = setTimeout(() => { store.set('pose3d.doc', doc); store.set('pose3d.cur', cur); }, 250); saveProjectSoon(); }
 function commit() {
   const s = snap(); if (s === lastSnap) return;
   if (lastSnap) { undoS.push(lastSnap); if (undoS.length > 60) undoS.shift(); }
   redoS.length = 0; lastSnap = s; persist(); thumbSoon(cur); updUndo();
+  const pr = projs.find(x => x.id === projId); if (pr && pr.fresh) { delete pr.fresh; store.set('pose3d.projs', projs); }
 }
 function restoreSnap(s) { doc = JSON.parse(s); lastSnap = s; cur = Math.min(cur, doc.frames.length - 1); loadFrame(); buildStrip(); persist(); updUndo(); }
 function undo() { if (!undoS.length) return; snap(); redoS.push(lastSnap); restoreSnap(undoS.pop()); }
@@ -707,7 +730,10 @@ function addProp(type, opts) {
   if (def.trail) d.trail = true;
   const Pr = buildProp(d), t = orbit.target; props.push(Pr);
   const P = sel && sel.type === 'joint' ? sel.P : null;
-  if ((def.cat === 'w' || def.hold) && P && !(opts && opts.ground)) { attachTo(Pr, P, 'r'); return Pr; }
+  if ((def.cat === 'w' || def.hold) && P && !(opts && opts.ground)) {
+    const busy = hd => props.some(x => x !== Pr && x.d.attach && x.d.attach.person === P.d.id && x.d.attach.hand === hd);
+    attachTo(Pr, P, busy('r') && !busy('l') ? 'l' : 'r'); return Pr;
+  }
   stage.scene.add(Pr.obj);
   if (def.cat === 'o' || def.cat === 'm') {
     Pr.obj.position.set(t.x, 0, t.z);
@@ -876,6 +902,16 @@ function renderInspector() {
   });
   chips.appendChild(btn('＋ 存为我的动作', () => ask('给这个动作起个名字', '').then(v => { if (!v) return; myPoses.push(capturePose(P, v)); store.set('pose3d.mine', myPoses); renderInspector(); toast('已存为「' + v + '」，以后点一下就能套上'); })));
   el.appendChild(h('section', {}, [h('h3', { text: '常用动作（套上后再微调）' }), pg, chips]));
+  const tg = h('div', { class: 'presets' }), tchips = h('div', { class: 'chips' });
+  TEMPLATES.forEach(tp => tg.appendChild(h('button', { text: tp.name, title: tp.tip || '', onclick: () => applyTemplate(P, tp) })));
+  myTpl.forEach((tp, i) => {
+    const x = h('button', { class: 'x', text: '✕', title: '删除这个连续动作' });
+    x.onclick = () => { if (x.classList.contains('armed')) { myTpl.splice(i, 1); store.set('pose3d.tpl', myTpl); renderInspector(); } else { x.classList.add('armed'); x.textContent = '删?'; setTimeout(() => { x.classList.remove('armed'); x.textContent = '✕'; }, 2500); } };
+    tchips.appendChild(h('span', { class: 'chip' }, [h('button', { text: tp.name + '（' + tp.steps.length + '帧）', onclick: () => applyTemplate(P, tp) }), x]));
+  });
+  tchips.appendChild(btn('＋ 把几帧存成连续动作', () => saveTemplate(P)));
+  el.appendChild(h('section', {}, [h('h3', { text: '连续动作（从这一帧往后自动加几帧）' }), tg, tchips,
+    h('div', { class: 'tip', text: '只动这个人；新加的帧里其他人原地不动，可以再去调。「下车」要先让他坐进车里，「拔剑」「打电话」会自动给他兵器或手机。' })]));
 
   const bm = h('div', { class: 'bodymap' });
   MAP.flat().forEach(n => { if (!n) { bm.appendChild(h('span')); return; } bm.appendChild(h('button', { text: JN[n], 'aria-pressed': String(n === j), onclick: () => select({ type: 'joint', P, joint: n, keepMode: true }) })); });
@@ -1096,6 +1132,91 @@ $('#delFrame').onclick = e => {
 function moveFrame(dir) { const n = cur + dir; if (n < 0 || n >= doc.frames.length) return; snap(); const f = doc.frames.splice(cur, 1)[0]; doc.frames.splice(n, 0, f); cur = n; buildStrip(); commit(); }
 $('#leftFrame').onclick = () => moveFrame(-1); $('#rightFrame').onclick = () => moveFrame(1);
 
+/* ============ multi-frame action templates ============
+   A step is a pose (like capturePose: y, tilt, j in degrees, fist) plus where the body goes, measured from where the
+   person stands when the template starts: f = metres forward, l = metres to their left, yaw = degrees turned left.
+   ik: hand/foot targets in the body's own space ('g' for y = on the ground). keepY: stay at the starting height. */
+const WALK_A = PRESETS[1].j, WALK_B = { spine: [3, 0, 0], rHip: [-25, 0, 0], rKn: [10, 0, 0], rAn: [-10, 0, 0], lHip: [15, 0, 0], lKn: [22, 0, 0], lAn: [12, 0, 0], lSh: [-22, 0, 4], lEl: [-22, 0, 0], rSh: [20, 0, -4], rEl: [-12, 0, 0] };
+const STAND = PRESETS[0].j, GUARD = { spine: [8, 0, 0], head: [-6, 0, 0], lSh: [-60, 0, 10], lEl: [-120, 0, 0], rSh: [-50, 0, -10], rEl: [-130, 0, 0], lHip: [-22, 0, 4], lKn: [22, 0, 0], rHip: [12, 0, -4], rKn: [20, 0, 0], rAn: [8, 0, 0] };
+const withJ = (a, b) => Object.assign({}, a, b);
+const TEMPLATES = [
+  { name: '走几步', steps: [{ y: -.02, j: WALK_A, f: .35, dur: .45 }, { y: -.02, j: WALK_B, f: .75, dur: .45 }, { y: -.02, j: WALK_A, f: 1.15, dur: .45 }, { j: STAND, f: 1.4, dur: .45 }] },
+  { name: '转身', steps: [{ j: withJ(STAND, { head: [0, 55, 0], chest: [0, 20, 0] }), dur: .35 }, { y: -.02, j: WALK_A, yaw: 100, f: .1, dur: .35 }, { j: STAND, yaw: 180, f: .15, dur: .35 }] },
+  { name: '回头', steps: [{ j: withJ(STAND, { head: [0, 35, 0], chest: [0, 10, 0] }), dur: .3 }, { j: withJ(STAND, { head: [-5, 70, 0], chest: [0, 30, 0], spine: [0, 12, 0] }), dur: .35 }] },
+  { name: '出拳', steps: [{ y: -.03, fist: [1, 1], j: GUARD, dur: .4 }, { y: -.03, fist: [1, 1], j: withJ(GUARD, { chest: [0, -25, 0], rSh: [-30, 0, -25], rEl: [-140, 0, 0] }), dur: .25 },
+    { y: -.04, fist: [1, 1], j: withJ(GUARD, { spine: [12, 12, 0], chest: [0, 22, 0], rSh: [-88, 0, 4], rEl: [-6, 0, 0], lHip: [-30, 0, 4], lKn: [28, 0, 0] }), f: .18, dur: .2 }] },
+  { name: '踢腿', steps: [{ y: -.03, fist: [1, 1], j: GUARD, dur: .4 }, { fist: [1, 1], j: withJ(GUARD, { spine: [-4, 0, 0], rHip: [-100, 0, -4], rKn: [110, 0, 0], rAn: [25, 0, 0], lKn: [10, 0, 0], lHip: [-5, 0, 4] }), dur: .25 },
+    { fist: [1, 1], j: withJ(GUARD, { spine: [-16, 0, 0], rHip: [-95, 0, 0], rKn: [4, 0, 0], rAn: [-15, 0, 0], lKn: [12, 0, 0], lHip: [-6, 0, 4] }), dur: .2 }, { y: -.03, fist: [1, 1], j: GUARD, f: .25, dur: .4 }] },
+  { name: '拔剑', tip: '会自动把剑放到右手', steps: [
+    { hold: { r: 'sword' }, j: withJ(STAND, { head: [12, 15, 0], chest: [0, 18, 0] }), ik: { rWr: [.2, -.05, .2] }, dur: .4 },
+    { hold: { r: 'sword' }, j: withJ(STAND, { chest: [0, 8, 0] }), ik: { rWr: [-.1, .5, .3] }, dur: .3 },
+    { hold: { r: 'sword' }, y: -.03, j: withJ(STAND, { spine: [6, 0, 0], rSh: [-80, 0, -8], rEl: [-6, 0, 0], rWr: [72, 0, 0], lHip: [-18, 0, 4], lKn: [18, 0, 0] }), f: .1, dur: .35 }] },
+  { name: '打电话', tip: '会自动把手机放到右手', steps: [
+    { hold: { r: 'phone' }, j: STAND, ik: { rWr: [-.2, -.08, .06] }, dur: .4 },
+    { hold: { r: 'phone' }, j: withJ(STAND, { head: [22, 0, 0] }), ik: { rWr: [-.04, .42, .3] }, dur: .45 },
+    { hold: { r: 'phone' }, j: withJ(STAND, { head: [0, -8, 0] }), ik: { rWr: [-.12, .67, .03] }, dur: .5 }] },
+  { name: '被打倒地', steps: [
+    { j: withJ(STAND, { spine: [-18, 0, 0], chest: [-10, 0, 0], head: [-22, 0, 0], lSh: [-60, 0, 35], rSh: [-60, 0, -35], lEl: [-30, 0, 0], rEl: [-30, 0, 0] }), f: -.2, dur: .25 },
+    { y: -.2, j: { spine: [-25, 0, 0], head: [-15, 0, 0], lHip: [-30, 0, 6], lKn: [45, 0, 0], rHip: [5, 0, -6], rKn: [40, 0, 0], lSh: [-80, 0, 40], rSh: [-80, 0, -40], lEl: [-20, 0, 0], rEl: [-20, 0, 0] }, f: -.55, dur: .3 },
+    { y: -.85, tilt: [-90, 0], j: { head: [10, 0, 0], lSh: [0, 0, 60], rSh: [0, 0, -60], lEl: [-10, 0, 0], rEl: [-10, 0, 0], lHip: [-10, 0, 8], rHip: [-4, 0, -8], lKn: [15, 0, 0] }, f: -1.0, dur: .45 }] },
+  { name: '爬起来', tip: '先让他躺在地上', steps: [
+    { y: -.86, j: { spine: [25, 0, 0], head: [-15, 0, 0], lHip: [-85, 0, 6], lKn: [8, 0, 0], rHip: [-95, 0, -6], rKn: [35, 0, 0], lSh: [30, 0, 20], rSh: [30, 0, -20], lEl: [-10, 0, 0], rEl: [-10, 0, 0] }, f: 0, dur: .45 },
+    { y: -.45, j: PRESETS[6].j, f: .35, dur: .45 }, { j: STAND, f: .45, dur: .5 }] },
+  { name: '下车', tip: '先让他坐进车里，再打开那边的车门（默认往他左手边下车）', steps: [
+    { keepY: true, yaw: 60, j: withJ(PRESETS[5].j, { lHip: [-75, 0, 10] }), ik: { lAn: [.2, 'g', .62] }, dur: .6 },
+    { keepY: true, yaw: 85, l: .22, j: PRESETS[5].j, ik: { lAn: [.17, 'g', .58], rAn: [-.17, 'g', .55] }, dur: .5 },
+    { y: -.1, yaw: 90, l: 1.0, j: withJ(STAND, { spine: [25, 0, 0], head: [-20, 0, 0], lHip: [-30, 0, 4], lKn: [40, 0, 0], rHip: [-35, 0, -4], rKn: [45, 0, 0] }), dur: .5 },
+    { yaw: 90, l: 1.15, j: STAND, dur: .5 }] },
+];
+let myTpl = store.get('pose3d.tpl', []); if (!Array.isArray(myTpl)) myTpl = [];
+function ensureHold(P, hand, type) {
+  let Pr = props.find(x => x.d.type === type && x.d.attach && x.d.attach.person === P.d.id);
+  if (Pr) { if (Pr.d.attach.hand !== hand) attachTo(Pr, P, hand); return; }
+  const s0 = sel; sel = { type: 'joint', P, joint: 'root' }; Pr = addProp(type); sel = s0;
+  if (Pr.d.attach && Pr.d.attach.hand !== hand) attachTo(Pr, P, hand);
+}
+function applyTemplate(P0, tp) {
+  if (play) return;
+  snap(); P0.root.updateMatrixWorld(true);
+  const id = P0.d.id, s = P0.S.s, base = P0.root.position.clone(), yaw0 = new THREE.Euler().setFromQuaternion(P0.root.quaternion, 'YXZ').y, start = cur;
+  for (const st of tp.steps) {
+    doc.frames[cur].dur = st.dur || 1;
+    const c = clone(doc.frames[cur]); delete c.arrows; delete c.dur; doc.frames.splice(cur + 1, 0, c); cur++; loadFrame();
+    const P = people.find(x => x.d.id === id); if (!P) break;
+    applyPose(P, st);
+    const t = st.tilt || [0, 0], off = new V3(st.l || 0, 0, st.f || 0).multiplyScalar(s).applyAxisAngle(new V3(0, 1, 0), yaw0);
+    P.root.rotation.set(t[0] * D, yaw0 + (st.yaw || 0) * D, t[1] * D, 'YXZ');
+    P.root.position.set(base.x + off.x, st.keepY ? base.y : st.dy != null ? base.y + st.dy * s : (BASE_Y + (st.y || 0)) * s, base.z + off.z);
+    if (st.fist) { setFist(P, 'l', !!st.fist[0]); setFist(P, 'r', !!st.fist[1]); }
+    if (st.hold) for (const hd in st.hold) ensureHold(P, hd, st.hold[hd]);
+    if (st.hold && st.hold.r === 'phone' && !st.fist) setFist(P, 'r', false);
+    if (st.ik) { P.root.updateMatrixWorld(true); for (const e in st.ik) { const [x, y, z] = st.ik[e], w = P.root.localToWorld(new V3(x, y === 'g' ? 0 : y, z)); if (y === 'g') w.y = .08 * s; solveIK(P, e, w); } }
+    doc.frames[cur] = serFrame();
+  }
+  loadFrame(); buildStrip(); commit(); select({ type: 'joint', P: people.find(x => x.d.id === id), joint: 'root' });
+  toast('加了 ' + (cur - start) + ' 帧（第 ' + (start + 2) + '–' + (cur + 1) + ' 帧）。点「播放动作」看看，哪帧不对就点进去改');
+}
+async function saveTemplate(P) {
+  const v = await ask('把第几帧到第几帧存起来？（第一帧是起点，比如 2-5）', Math.max(1, cur) + '-' + (cur + 1)); if (!v) return;
+  const m = v.replace(/[～~—至到]/g, '-').match(/(\d+)\s*-\s*(\d+)/); if (!m) { toast('写成「2-5」这样'); return; }
+  const a = +m[1] - 1, b = +m[2] - 1;
+  if (a < 0 || b >= doc.frames.length || b <= a) { toast('帧号不对：一共 ' + doc.frames.length + ' 帧，后面的数要比前面大'); return; }
+  snap();
+  const pick = fr => fr.people.find(x => x.id === P.d.id);
+  if (doc.frames.slice(a, b + 1).some(fr => !pick(fr))) { toast(P.d.name + ' 不是每一帧都在，存不了'); return; }
+  const s = P.S.s, d0 = pick(doc.frames[a]), p0 = new V3().fromArray(d0.root.p), e0 = new THREE.Euler().setFromQuaternion(new Q().fromArray(d0.root.q), 'YXZ'), steps = [];
+  for (let k = a + 1; k <= b; k++) {
+    const d = pick(doc.frames[k]), e = new THREE.Euler().setFromQuaternion(new Q().fromArray(d.root.q), 'YXZ'), j = {}, eu = new THREE.Euler();
+    for (const n in d.joints) { eu.setFromQuaternion(new Q().fromArray(d.joints[n])); j[n] = [eu.x / D, eu.y / D, eu.z / D].map(x => Math.round(x * 10) / 10); }
+    const off = new V3().fromArray(d.root.p).sub(p0).applyAxisAngle(new V3(0, 1, 0), -e0.y).divideScalar(s), hold = {};
+    for (const pd of doc.frames[k].props) if (pd.attach && pd.attach.person === P.d.id) hold[pd.attach.hand] = pd.type;
+    steps.push({ j, tilt: [r5(e.x / D), r5(e.z / D)], yaw: r5((e.y - e0.y) / D), l: r5(off.x), f: r5(off.z), dy: r5(off.y), fist: [d.fist && d.fist.l ? 1 : 0, d.fist && d.fist.r ? 1 : 0], hold: Object.keys(hold).length ? hold : undefined, dur: frameDur(k - 1) });
+  }
+  const name = await ask('给这个连续动作起个名字', ''); if (!name) return;
+  myTpl.push({ name, steps }); store.set('pose3d.tpl', myTpl); renderInspector();
+  toast('存好了「' + name + '」（' + steps.length + '帧）。以后选中任何人，点一下就从当前帧往后接着演');
+}
+
 /* ============ sit / lie on things, close-ups ============ */
 function seatPerson(P, Pr, seat) {
   const [, p, yaw, kind, floor] = seat, s = P.S.s;
@@ -1123,9 +1244,10 @@ function closeUp(P, j, low) {
 /* ============ imported GLB models: the file lives in IndexedDB, the frame only keeps its key ============ */
 const idb = (() => {
   let op = null;
-  const open = () => op || (op = new Promise((res, rej) => { const r = indexedDB.open('pose3d', 1); r.onupgradeneeded = () => r.result.createObjectStore('models'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
-  const tx = (m, fn) => open().then(db => new Promise((res, rej) => { const t = db.transaction('models', m), q = fn(t.objectStore('models')); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }));
-  return { get: k => tx('readonly', st => st.get(k)), put: (k, v) => tx('readwrite', st => st.put(v, k)), del: k => tx('readwrite', st => st.delete(k)) };
+  const open = () => op || (op = new Promise((res, rej) => { const r = indexedDB.open('pose3d', 2); r.onupgradeneeded = () => { for (const n of ['models', 'projects']) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
+  const tx = (sn, m, fn) => open().then(db => new Promise((res, rej) => { const t = db.transaction(sn, m), q = fn(t.objectStore(sn)); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }));
+  const api = sn => ({ get: k => tx(sn, 'readonly', st => st.get(k)), put: (k, v) => tx(sn, 'readwrite', st => st.put(v, k)), del: k => tx(sn, 'readwrite', st => st.delete(k)) });
+  return Object.assign(api('models'), { proj: api('projects') });
 })();
 const modelCache = new Map(); let gltfLoader = null, modelReadyT = 0;
 let modelLib = store.get('pose3d.models', []); if (!Array.isArray(modelLib)) modelLib = [];
@@ -1185,6 +1307,111 @@ view.addEventListener('dragover', e => { if (e.dataTransfer && [...e.dataTransfe
 view.addEventListener('dragleave', () => view.classList.remove('drop'));
 view.addEventListener('drop', e => { e.preventDefault(); view.classList.remove('drop'); for (const f of e.dataTransfer.files) importModelFile(f); });
 renderLib();
+
+/* ============ episodes / projects: each lives in IndexedDB, the open one is also the working copy in localStorage ============ */
+let projs = store.get('pose3d.projs', []); if (!Array.isArray(projs)) projs = [];
+let projId = store.get('pose3d.proj', null), projT = 0;
+const saveProjs = () => store.set('pose3d.projs', projs);
+const curProj = () => projs.find(x => x.id === projId);
+if (!curProj()) { projId = 'p' + uid() + uid(); projs.push({ id: projId, name: '第1集', t: Date.now(), fresh: !store.get('pose3d.doc', null) }); saveProjs(); store.set('pose3d.proj', projId); }
+function syncProjBtn() { $('#projName').textContent = (curProj() || {}).name || '故事板'; }
+function flushProject() {
+  clearTimeout(projT); const pr = curProj(); if (!pr) return Promise.resolve();
+  pr.t = Date.now(); pr.n = doc.frames.length; saveProjs();
+  return idb.proj.put(projId, { doc: JSON.stringify(doc), cur, thumb: thumbs[0] || '' }).catch(() => {});
+}
+function saveProjectSoon() { clearTimeout(projT); projT = setTimeout(flushProject, 1200); }
+const blankDoc = () => ({ v: 1, aspect: doc.aspect || '16:9', grid: true, frames: [{ people: [], props: [], cam: { p: [.4, 1.45, 4.6], t: [0, 1.05, 0], f: 35, roll: 0 } }] });
+function useDoc(d, c) {
+  if (play) stopPlay(); if (arrowMode) setArrowMode(false);
+  doc = d; cur = Math.max(0, Math.min(c | 0, doc.frames.length - 1));
+  undoS.length = 0; redoS.length = 0; for (const k in thumbs) delete thumbs[k]; frameInfos.length = 0;
+  loadFrame(); syncAspect(); fit(); lastSnap = snap(); updUndo(); buildStrip(); renderOutline(); renderInspector();
+  store.set('pose3d.doc', doc); store.set('pose3d.cur', cur); syncProjBtn(); ensureModels(doc.frames).then(modelReady);
+}
+async function openProject(id) {
+  if (id === projId) { $('#proj').hidden = true; return; }
+  snap(); await flushProject();
+  const rec = await idb.proj.get(id).catch(() => null);
+  if (!rec) { toast('这一集的数据找不到了'); return; }
+  projId = id; store.set('pose3d.proj', id); useDoc(JSON.parse(rec.doc), rec.cur); $('#proj').hidden = true; toast('打开了「' + curProj().name + '」');
+}
+async function newProject(d, name) {
+  snap(); await flushProject();
+  const id = 'p' + uid() + uid(); projs.push({ id, name, t: Date.now(), n: d.frames.length }); saveProjs();
+  await idb.proj.put(id, { doc: JSON.stringify(d), cur: 0, thumb: '' });
+  projId = id; store.set('pose3d.proj', id); useDoc(d, 0); flushProject();
+}
+const sortedProjs = () => projs.slice().sort((a, b) => a.name.localeCompare(b.name, 'zh', { numeric: true }));
+function nextEpName() { let n = projs.length + 1; while (projs.some(x => x.name === '第' + n + '集')) n++; return '第' + n + '集'; }
+async function renderProjList() {
+  await flushProject();
+  const el = $('#projList'); el.innerHTML = '';
+  for (const pr of sortedProjs()) {
+    const img = h('img', { alt: '' }), when = new Date(pr.t || Date.now());
+    const row = h('div', { class: 'pi', 'aria-current': String(pr.id === projId) }, [
+      h('button', { class: 'open', onclick: () => openProject(pr.id) }, [img, h('div', { class: 'nm' }, [h('b', { text: pr.name }), h('span', { text: (pr.n || 1) + ' 帧 · ' + (when.getMonth() + 1) + '月' + when.getDate() + '日 ' + String(when.getHours()).padStart(2, '0') + ':' + String(when.getMinutes()).padStart(2, '0') })])]),
+      btn('改名', () => ask('这一集叫什么？（比如「第3集」「第3集 打斗」）', pr.name).then(v => { if (!v) return; pr.name = v; saveProjs(); syncProjBtn(); renderProjList(); })),
+      btn('删除', async () => {
+        if (!confirm('删除「' + pr.name + '」？删了就找不回来了（除非你之前备份过文件）')) return;
+        if (pr.id === projId) { const other = sortedProjs().find(x => x.id !== pr.id); if (other) await openProject(other.id); else { await newProject(blankDoc(), '第1集'); } }
+        projs = projs.filter(x => x !== pr); saveProjs(); idb.proj.del(pr.id).catch(() => {}); $('#proj').hidden = false; renderProjList();
+      }, 'danger')]);
+    el.appendChild(row);
+    idb.proj.get(pr.id).then(r => { if (r && r.thumb) img.src = r.thumb; }).catch(() => {});
+  }
+}
+$('#projBtn').onclick = () => { snap(); $('#proj').hidden = false; renderProjList(); };
+$('#projClose').onclick = () => { $('#proj').hidden = true; };
+$('#projNew').onclick = async () => { const v = await ask('新的一集叫什么？', nextEpName()); if (!v) return; await newProject(blankDoc(), v); $('#proj').hidden = true; toast('新建了「' + v + '」'); };
+$('#projDup').onclick = async () => { snap(); const v = await ask('复制出来的这一集叫什么？', nextEpName()); if (!v) return; await newProject(clone(doc), v); $('#proj').hidden = true; toast('复制好了「' + v + '」，人物道具机位都在'); };
+/* files */
+function b64of(buf) { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); }
+function bufOf(b64) { const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u.buffer; }
+async function packModels(keys) { const o = {}; for (const k of keys) { const r = await idb.get(k).catch(() => null); if (r) o[k] = { name: r.name, b64: b64of(r.buf) }; } return o; }
+function saveFile(name, text) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  a.download = name.replace(/[\\/:*?"<>|]/g, '_') + '.json'; document.body.appendChild(a); a.click(); setTimeout(() => { a.remove(); URL.revokeObjectURL(a.href); }, 60000);
+}
+const stamp = () => { const d = new Date(); return (d.getMonth() + 1) + '月' + d.getDate() + '日'; };
+$('#projSave').onclick = async () => {
+  snap(); await flushProject(); toast('正在打包…');
+  saveFile(curProj().name, JSON.stringify({ kind: 'pose3d-project', v: 1, name: curProj().name, doc, models: await packModels(modelKeys(doc.frames)) }));
+  toast('存好了，在浏览器的下载里');
+};
+$('#projBackup').onclick = async () => {
+  snap(); await flushProject(); toast('正在打包全部…');
+  const list = [];
+  for (const pr of sortedProjs()) { const r = await idb.proj.get(pr.id).catch(() => null); if (r) list.push({ name: pr.name, doc: JSON.parse(r.doc) }); }
+  saveFile('3D动作台备份 ' + stamp(), JSON.stringify({ kind: 'pose3d-backup', v: 1, projects: list, mine: myPoses, tpl: myTpl, models: await packModels(modelLib.map(x => x.key)) }));
+  toast('备份好了：' + list.length + ' 集，在浏览器的下载里');
+};
+$('#projOpen').onclick = () => $('#projIn').click();
+$('#projIn').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  let data; try { data = JSON.parse(await f.text()); } catch (er) { toast('这个文件打不开，不是动作台存的文件'); return; }
+  const okDoc = d => d && Array.isArray(d.frames) && d.frames.length;
+  for (const k in data.models || {}) if (!modelLib.some(x => x.key === k)) {
+    const m = data.models[k]; try { await idb.put(k, { buf: bufOf(m.b64), name: m.name }); modelLib.push({ key: k, name: m.name }); } catch (er) {}
+  }
+  store.set('pose3d.models', modelLib); renderLib();
+  const old = data.kind === 'pose3d-backup' && projs.length === 1 && projs[0].fresh ? projs[0] : null;
+  const uniq = n => { let x = n, i = 2; while (projs.some(p => p !== old && p.name === x)) x = n + '（' + i++ + '）'; return x; };
+  if (data.kind === 'pose3d-project' && okDoc(data.doc)) { await newProject(data.doc, uniq(data.name || f.name.replace(/\.json$/i, ''))); $('#proj').hidden = true; toast('打开了「' + curProj().name + '」'); return; }
+  if (data.kind === 'pose3d-backup' && Array.isArray(data.projects)) {
+    snap(); await flushProject(); let n = 0;
+    for (const it of data.projects) { if (!okDoc(it.doc)) continue; const id = 'p' + uid() + uid(); projs.push({ id, name: uniq(it.name || '故事板'), t: Date.now(), n: it.doc.frames.length }); await idb.proj.put(id, { doc: JSON.stringify(it.doc), cur: 0, thumb: '' }); n++; }
+    const first = projs[projs.length - n];
+    saveProjs();
+    if (old && first) { await openProject(first.id); projs = projs.filter(x => x !== old); saveProjs(); idb.proj.del(old.id).catch(() => {}); $('#proj').hidden = false; }
+    for (const m of data.mine || []) if (!myPoses.some(x => x.name === m.name)) myPoses.push(m);
+    for (const t of data.tpl || []) if (!myTpl.some(x => x.name === t.name)) myTpl.push(t);
+    store.set('pose3d.mine', myPoses); store.set('pose3d.tpl', myTpl); renderInspector(); renderProjList();
+    toast('恢复了 ' + n + ' 集（名字重复的加了编号），点一集打开'); return;
+  }
+  toast('这个文件打不开，不是动作台存的文件');
+};
+syncProjBtn();
 
 /* ============ shot description, axis check, over-the-shoulder at the opponent ============ */
 function colorWord(hex) {
@@ -1275,7 +1502,12 @@ function describeShot(ppl, cam, f, prs) {
     if (info.length && dist < near - .4 && box.distanceToPoint(C) < near - .3) bits.push('挡在人物前面（前景）');
     else if (info.length && box.distanceToPoint(C) > far + .3) bits.push('在人物身后（背景）');
     const inXZ = (v, m) => v.x > box.min.x - m && v.x < box.max.x + m && v.z > box.min.z - m && v.z < box.max.z + m;
-    const on = info.filter(a => { const ft = a.la.y < a.ra.y ? a.la : a.ra; return ft.y > .08 && ft.y < box.max.y + .15 && inXZ(ft, .05); });
+    const pdef = PROPS[Pr.d.type], seated = [];
+    if (pdef.seats) for (const st of pdef.seats) {
+      const w = Pr.obj.localToWorld(new V3(...st[1]));
+      for (const a of info) { const r = a.P.root.position; if (Math.hypot(r.x - w.x, r.z - w.z) < .3 * a.s && Math.abs(r.y - w.y - (st[3] === 'lie' ? .13 : .09) * a.s) < .2) seated.push([a, st]); }
+    }
+    const on = info.filter(a => { if (seated.some(x => x[0] === a)) return false; const ft = a.la.y < a.ra.y ? a.la : a.ra; return ft.y > .08 && ft.y < box.max.y + .15 && inXZ(ft, .05); });
     if (on.length) bits.push(on.map(a => a.P.d.name).join('和') + '站在上面');
     if (info.length >= 2) {
       const A = info[0].P.root.position, B = info[1].P.root.position, AB = new V3(B.x - A.x, 0, B.z - A.z), L = AB.length();
@@ -1284,12 +1516,8 @@ function describeShot(ppl, cam, f, prs) {
         const tall = box.max.y - box.min.y > .4, around = info.some(a => inXZ(a.P.root.position, 0));
         if (t > .25 && t < .75 && off < .4 && tall && !around && !on.length) bits.push('隔在' + info[0].P.d.name + '和' + info[1].P.d.name + '之间'); }
     }
-    const pdef = PROPS[Pr.d.type];
     if (pdef.parts) { const op = pdef.parts.filter(([k]) => ((Pr.d.open && Pr.d.open[k]) || 0) > 15).map(([, n]) => n === '开门' ? '门' : n); if (op.length) bits.push(op.join('、') + '开着'); }
-    if (pdef.seats) for (const st of pdef.seats) {
-      const w = Pr.obj.localToWorld(new V3(...st[1]));
-      for (const a of info) { const r = a.P.root.position; if (Math.hypot(r.x - w.x, r.z - w.z) < .3 * a.s && Math.abs(r.y - w.y - (st[3] === 'lie' ? .13 : .09) * a.s) < .2) bits.push(a.P.d.name + (st[3] === 'lie' ? '躺在上面' : st[0] ? '坐在' + st[0] : '坐在上面')); }
-    }
+    for (const [a, st] of seated) bits.push(a.P.d.name + (st[3] === 'lie' ? '躺在上面' : st[0] ? '坐在' + st[0] : '坐在上面'));
     if (box.min.y > .6) {
       const over = info.filter(a => { const hp = a.P.joints.head.getWorldPosition(new V3()); return ctr.y > hp.y + .2 && Math.hypot(ctr.x - hp.x, ctr.z - hp.z) < 1.2; });
       bits.push(over.length ? '悬在' + over.map(a => a.P.d.name).join('和') + '头顶上方' : '悬在半空');
@@ -1609,11 +1837,12 @@ async function runExport() {
   }, 'image/png'));
 }
 let expUrl = null;
-document.querySelectorAll('.modal').forEach(m => m.addEventListener('pointerdown', e => { if (e.target === m && m.id === 'exp') m.hidden = true; }));
+document.querySelectorAll('.modal').forEach(m => m.addEventListener('pointerdown', e => { if (e.target === m && (m.id === 'exp' || m.id === 'proj')) m.hidden = true; }));
 
 /* ============ keyboard ============ */
 document.addEventListener('keydown', e => {
   const t = e.target.tagName; if (t === 'INPUT' && e.target.type === 'text') return;
+  if (document.querySelector('.modal:not([hidden])')) { if (e.key === 'Escape') { const m = $('#proj'); if (!m.hidden) m.hidden = true; } return; }
   const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
   if (play) { if (k === 'escape') stopPlay(); return; }
   if (arrowMode && !mod) { if (k === 'escape') setArrowMode(false); else if (k === 'delete' || k === 'backspace') { e.preventDefault(); delArrow(); } else if (k === 'a') setArrowMode(false); return; }
@@ -1658,8 +1887,8 @@ if (!doc || !Array.isArray(doc.frames) || !doc.frames.length) demoDoc();
 else { cur = Math.max(0, Math.min(store.get('pose3d.cur', 0) | 0, doc.frames.length - 1)); loadFrame(); }
 syncAspect(); fit(); lastSnap = snap(); updUndo(); buildStrip(); renderOutline(); renderInspector(); persist();
 ensureModels(doc.frames).then(modelReady);
-document.addEventListener('visibilitychange', () => { if (document.hidden) { snap(); store.set('pose3d.doc', doc); store.set('pose3d.cur', cur); } });
-window.__pose = { get people() { return people; }, solveIK, select, PRESETS, applyPose, addProp, addPerson, commit, get doc() { return doc; }, get props() { return props; }, persp, orbit, req, seatPerson, closeUp, PROPS };
+document.addEventListener('visibilitychange', () => { if (document.hidden) { snap(); store.set('pose3d.doc', doc); store.set('pose3d.cur', cur); flushProject(); } });
+window.__pose = { get people() { return people; }, solveIK, select, PRESETS, applyPose, addProp, addPerson, commit, get doc() { return doc; }, get props() { return props; }, get cur() { return cur; }, applyTemplate, TEMPLATES, persp, orbit, req, seatPerson, closeUp, PROPS };
 loop();
 </script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}))</script>
