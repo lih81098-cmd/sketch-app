@@ -1117,7 +1117,7 @@ function refreshShotUI() {
 }
 async function copyText(t) { try { await navigator.clipboard.writeText(t); toast('已复制'); } catch (e) { toast('复制不了，请手动选中文字复制'); } }
 $('#copyDesc').onclick = () => { const me = frameInfos[cur]; if (me) copyText(me.text); };
-// reference list, numbered in the order the user uploads and @-tags the images: people first, then props/scene pieces
+// reference list, one line per thing in the order the user uploads and @-tags the images (no numbers: the model misreads them): people first, then props/scene pieces
 function storyboardKey(frames) {
   const ppl = new Map(), things = [];
   for (const fr of frames) {
@@ -1127,7 +1127,7 @@ function storyboardKey(frames) {
   const lines = [...ppl.values()].map(p => colorWord(p.color) + '色人偶：' + (p.name || '人物') + '参考').concat(things.map(n => n + '参考'));
   const byCol = {}; for (const p of ppl.values()) (byCol[colorWord(p.color)] = byCol[colorWord(p.color)] || []).push(p.name);
   const clash = Object.entries(byCol).filter(([, v]) => v.length > 1).map(([c, v]) => v.join('、') + '都是' + c + '色人偶');
-  return '故事板只参考机位、景别、站位和动作，人物、场景、道具的样子以参考图为准：\n' + lines.map((l, i) => (i + 1) + '. ' + l).join('\n')
+  return '故事板只参考机位、景别、站位和动作，人物、场景、道具的样子以参考图为准：\n' + lines.join('\n')
     + (clash.length ? '\n（注意：' + clash.join('；') + '，即梦分不清，请在软件里给其中一个点「换颜色」）' : '');
 }
 function allShotLines(withTime) {
