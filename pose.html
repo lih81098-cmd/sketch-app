@@ -200,6 +200,7 @@ body.playing #left,body.playing #right,body.playing #cambar,body.playing .facts,
     <section><h3>场景</h3><div class="addgrid three" id="addScene"></div></section>
     <section><h3>一键布景·现代（整个场景的每一帧都换上）</h3><div class="addgrid" id="addSets"></div></section>
     <section><h3>一键布景·古风修仙</h3><div class="addgrid" id="addSetsX"></div></section>
+    <section><h3>照片变场景（全景图能转一圈；普通照片能小角度转）</h3><div class="row"><button class="btn" id="panoBtn">导入全景图（360°）</button><button class="btn" id="photoBtn">导入普通照片</button><input type="file" id="photoIn" accept="image/*" hidden></div><div class="list" id="addPhotos"></div></section>
     <section><h3>搭建（墙上可以开窗，可以盖几层楼；楼房能走进去）</h3><div class="addgrid three" id="addBuild"></div></section>
     <section><h3>生活物件（真实大小）</h3><div class="addgrid three" id="addLife"></div></section>
     <section><h3>古风修仙物件</h3><div class="addgrid three" id="addGu"></div></section>
@@ -879,6 +880,7 @@ const PROPS = {
     const m = modelInstance(d.model); if (m) { g.add(m); return; }
     const ph = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: '#8A8F96', wireframe: true })); ph.position.y = .5; g.add(ph); g.userData.placeholder = true;
   } },
+  photo: { name: '照片场景', cat: 'p', nopick: true, build(g, d) { const m = photoInstance(d); if (m) g.add(m); else g.userData.placeholder = true; } },
   boulder: { name: '巨石', cat: 'f', seeded: true, trail: true, s: [1, 1, 1], build(g, d) { const m = new THREE.Mesh(rockGeo(d.seed), stone('#8E877C')); g.add(m); if (d.trail) trail(g, '#F4F1EA', 3.2, 9); } },
   fireball: { name: '火球', cat: 'f', seeded: true, trail: true, s: [.8, .8, .8], build(g, d) {
     const m = new THREE.Mesh(rockGeo(d.seed, 1), mat('#5A2A1A', { flatShading: true, emissive: '#FF5A1F', emissiveIntensity: .9 })); g.add(m);
@@ -918,7 +920,7 @@ const PROPS = {
 };
 function buildProp(d) {
   const g = new THREE.Group(), def = PROPS[d.type]; def.build(g, d);
-  g.traverse(m => { if (m.isMesh) { const tr = m.material && m.material.transparent; m.castShadow = !tr && d.type !== 'crack' && m.name !== 'noShadow'; m.receiveShadow = !tr; m.userData = { pick: 'prop', prop: d.id, shared: !!(m.userData && m.userData.shared) }; } });
+  g.traverse(m => { if (m.isMesh) { const tr = m.material && m.material.transparent; m.castShadow = !tr && d.type !== 'crack' && m.name !== 'noShadow'; m.receiveShadow = !tr || m.name === 'shadowCatcher'; m.userData = { pick: def.nopick ? null : 'prop', prop: d.id, shared: !!(m.userData && m.userData.shared) }; } });
   applyParts(g, d);
   g.userData.propId = d.id; g.position.fromArray(d.p); g.quaternion.fromArray(d.q); g.scale.fromArray(d.s || [1, 1, 1]);
   return { d, obj: g };
@@ -931,13 +933,13 @@ function makeStage(grid) {
   scene.add(new THREE.HemisphereLight('#ffffff', '#8A8478', 1.15));
   const sun = new THREE.DirectionalLight('#ffffff', 2.3); sun.position.set(4, 9, 5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: .5, far: 60 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .02; scene.add(sun);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ color: '#D9D5CD', roughness: .95 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
-  const gridH = new THREE.GridHelper(40, 40, '#A7A296', '#C5C0B6'); gridH.position.y = .002; gridH.visible = !!grid; scene.add(gridH);
-  return { scene, gridH };
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ color: '#D9D5CD', roughness: .95 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.name = 'ground'; scene.add(ground);
+  const gridH = new THREE.GridHelper(40, 40, '#A7A296', '#C5C0B6'); gridH.position.y = .002; gridH.name = 'grid'; gridH.visible = !!grid; scene.add(gridH);
+  return { scene, gridH, ground };
 }
 function dispose(o) { o.traverse(m => { if (m.userData && m.userData.shared) return; if (m.geometry) m.geometry.dispose(); if (m.material) (Array.isArray(m.material) ? m.material : [m.material]).forEach(x => x.dispose()); }); }
 function populate(scene, fr) {
-  const ppl = {}, out = { people: [], props: [] };
+  const ppl = {}, out = { people: [], props: [] }; photoLook(scene, fr.props.find(d => d.type === 'photo'));
   for (const pd of fr.people) { const P = buildPerson(clone(pd)); scene.add(P.root); ppl[pd.id] = P; out.people.push(P); }
   for (const d of fr.props) {
     const Pr = buildProp(clone(d));
@@ -995,7 +997,7 @@ function updLabels(cam) {
 function loop() {
   requestAnimationFrame(loop); if (play) { tickPlay(); return; } if (!needs) return; needs = false;
   if (!topView) { persp.up.set(0, 1, 0); persp.lookAt(orbit.target); persp.rotateZ(camRoll * D); persp.updateMatrixWorld(); }
-  renderer.render(stage.scene, activeCam()); updLabels(activeCam());
+  const ph = props.find(Pr => Pr.d.type === 'photo'); photoLook(stage.scene, ph && ph.d); renderer.render(stage.scene, activeCam()); updLabels(activeCam());
 }
 
 /* selection highlight */
@@ -1251,13 +1253,14 @@ function renderInspector() {
   }
   if (sel.type === 'prop') {
     const Pr = sel.Pr, def = PROPS[Pr.d.type];
-    el.appendChild(h('div', { class: 'jt' }, [h('b', { text: propName(Pr.d) }), h('span', { class: 'muted', text: def.cat === 'f' ? '破坏 / 特效' : def.cat === 'k' ? '技能特效' : def.cat === 'g' ? '巨兽' : def.cat === 'w' ? '兵器' : def.cat === 'b' ? '搭建' : '场景' })]));
+    el.appendChild(h('div', { class: 'jt' }, [h('b', { text: propName(Pr.d) }), h('span', { class: 'muted', text: def.cat === 'f' ? '破坏 / 特效' : def.cat === 'k' ? '技能特效' : def.cat === 'g' ? '巨兽' : def.cat === 'w' ? '兵器' : def.cat === 'b' ? '搭建' : def.cat === 'p' ? '照片场景' : '场景' })]));
     el.appendChild(h('div', { class: 'row' }, [btn('改名', () => ask('它在戏里叫什么？（和提示词、参考图的名字一字不差，比如「山门」「石柱」）', propName(Pr.d)).then(v => { if (v == null) return; if (v && v !== def.name) Pr.d.label = v; else delete Pr.d.label; renderOutline(); renderInspector(); commit(); }))]));
     el.appendChild(h('section', {}, [h('h3', { text: '拖动方式' }), modeRow([['move', '移动'], ['rotate', '转动'], ['scale', '缩放']])]));
     if (Pr.d.set) el.appendChild(h('section', {}, [h('h3', { text: '属于布景「' + Pr.d.set + '」（每一帧都一样）' }), h('div', { class: 'row' }, [
       btn('拿出来单独用', () => { delete Pr.d.set; renderOutline(); renderInspector(); commit(); toast('它现在是单独的东西了，只在这一帧'); }),
       btn('拆掉整套布景', () => { if (confirm('拆掉「' + Pr.d.set + '」整套布景（所有帧）？可以撤销')) removeSet(Pr.d.set); }, 'danger')])]));
     if (Pr.d.type === 'bwall') wallInspector(el, Pr);
+    if (Pr.d.type === 'photo') photoInspector(el, Pr);
     if (def.cat === 'k' || def.cat === 'g') fxInspector(el, Pr, def);
     if (Pr.d.type === 'slab' || Pr.d.type === 'bldg') {
       const box = h('div', { class: 'sliders' }), re = () => rebuildProp(Pr);
@@ -1967,7 +1970,7 @@ function addHoleAt(Pr, local, k) {
 const groundRC = new THREE.Raycaster();
 function groundUnder(pt) {
   groundRC.set(new V3(pt.x, pt.y, pt.z), new V3(0, -1, 0));
-  const hit = groundRC.intersectObjects(props.filter(Pr => !Pr.d.attach && Pr.obj.visible).map(Pr => Pr.obj), true).find(x => !(x.object.material && x.object.material.transparent));
+  const hit = groundRC.intersectObjects(props.filter(Pr => !Pr.d.attach && Pr.obj.visible && Pr.d.type !== 'photo').map(Pr => Pr.obj), true).find(x => !(x.object.material && x.object.material.transparent));
   return hit ? Math.max(0, hit.point.y) : 0;
 }
 const floorOf = (d, o) => Math.floor((o.y + .01) / (d.hh || FLOOR_H)) + 1;
@@ -2036,6 +2039,7 @@ function loadModel(key) {
   c = { scene: null }; modelCache.set(key, c);
   c.p = (async () => {
     const rec = await idb.get(key); if (!rec) throw new Error('这台电脑上找不到这个模型文件，请重新导入');
+    if (rec.kind === 'photo') { c.photo = await photoData(rec); return c.photo; }
     if (!gltfLoader) { const { GLTFLoader } = await import('./vendor/loaders/GLTFLoader.js'); gltfLoader = new GLTFLoader(); }
     const src = (await gltfLoader.parseAsync(rec.buf, './')).scene; src.updateMatrixWorld(true);
     const sz = new THREE.Box3().setFromObject(src).getSize(new V3()); if (sz.y > 30 || Math.max(sz.x, sz.z) > 80) src.scale.multiplyScalar(.01); // made in centimetres
@@ -2054,16 +2058,16 @@ function modelInstance(key) {
 }
 function modelReady() {
   clearTimeout(modelReadyT);
-  modelReadyT = setTimeout(() => { for (const Pr of props) if (Pr.d.type === 'model' && Pr.obj.userData.placeholder && modelCache.get(Pr.d.model) && modelCache.get(Pr.d.model).scene) rebuildProp(Pr); doc.frames.forEach((_, i) => thumbSoon(i)); req(); }, 60);
+  modelReadyT = setTimeout(() => { for (const Pr of props) { const c = (Pr.d.type === 'model' || Pr.d.type === 'photo') && Pr.obj.userData.placeholder && modelCache.get(Pr.d.model); if (c && (c.scene || c.photo)) rebuildProp(Pr); } doc.frames.forEach((_, i) => thumbSoon(i)); req(); }, 60);
 }
 const failed = new Set();
 function modelFail(key, e) { if (failed.has(key)) return; failed.add(key); const it = modelLib.find(x => x.key === key); toast('模型「' + (it ? it.name : '') + '」读不出来：' + ((e && e.message) || e)); }
-function modelKeys(frames) { const k = new Set(); for (const fr of frames) for (const d of fr.props) if (d.type === 'model' && d.model) k.add(d.model); return [...k]; }
+function modelKeys(frames) { const k = new Set(); for (const fr of frames) for (const d of fr.props) if ((d.type === 'model' || d.type === 'photo') && d.model) k.add(d.model); return [...k]; }
 const ensureModels = frames => Promise.all(modelKeys(frames).map(k => loadModel(k).catch(() => null)));
 function renderLib() {
   const el = $('#addModels'); el.innerHTML = '';
-  if (!modelLib.length) { el.appendChild(h('div', { class: 'tip', text: '还没有导入过。导入后会留在这台电脑的浏览器里，以后点一下就能再放进来。' })); return; }
-  for (const it of modelLib) el.appendChild(h('div', { class: 'mlib' }, [
+  if (!modelLib.some(x => x.kind !== 'photo')) { el.appendChild(h('div', { class: 'tip', text: '还没有导入过。导入后会留在这台电脑的浏览器里，以后点一下就能再放进来。' })); return; }
+  for (const it of modelLib) if (it.kind !== 'photo') el.appendChild(h('div', { class: 'mlib' }, [
     btn(it.name, () => { const Pr = addProp('model', { extra: { model: it.key, label: it.name } }); select({ type: 'prop', Pr }); commit(); }),
     h('button', { class: 'x', text: '×', title: '从模型库删掉（已经摆进画面的会变成线框）', onclick: async () => { if (!confirm('从模型库删掉「' + it.name + '」？')) return; await idb.del(it.key).catch(() => {}); modelLib = modelLib.filter(x => x !== it); store.set('pose3d.models', modelLib); renderLib(); } })]));
 }
@@ -2083,6 +2087,267 @@ async function importModelFile(file) {
 }
 $('#importBtn').onclick = () => $('#importIn').click();
 $('#importIn').onchange = e => { for (const f of e.target.files) importModelFile(f); e.target.value = ''; };
+
+/* ============ 照片变场景：一张照片 / 360° 全景图 → 能站人的立体场景（远近在浏览器里算，免费） ============ */
+const DEPTH_DIR = 'vendor/depth/';
+let ortP = null, depthP = null, photoBusy = false;
+function holdToast(m) { const t = $('#toast'); clearTimeout(toastT); t.textContent = m; t.hidden = false; }
+function loadOrt() {
+  if (!ortP) ortP = new Promise((res, rej) => {
+    if (window.ort) return res(window.ort);
+    const s = document.createElement('script'); s.src = DEPTH_DIR + 'ort.wasm.min.js';
+    s.onload = () => { const o = window.ort; o.env.wasm.wasmPaths = new URL(DEPTH_DIR, location.href).href; o.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1; res(o); };
+    s.onerror = () => { ortP = null; rej(new Error('深度程序下载失败，检查网络后再试')); };
+    document.head.appendChild(s);
+  });
+  return ortP;
+}
+async function fetchProg(url, onp) {
+  const r = await fetch(url); if (!r.ok) throw new Error('深度模型下载失败（' + r.status + '）');
+  const n = +r.headers.get('content-length') || 0; if (!r.body) return new Uint8Array(await r.arrayBuffer());
+  const rd = r.body.getReader(), parts = []; let got = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; if (n) onp(Math.min(1, got / n)); }
+  const out = new Uint8Array(got); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out;
+}
+function depthSession(onp) {
+  if (!depthP) { depthP = (async () => { const ort = await loadOrt(), buf = await fetchProg(DEPTH_DIR + 'depth-anything-v2-small-q8.onnx', onp); return ort.InferenceSession.create(buf, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' }); })(); depthP.catch(() => { depthP = null; }); }
+  return depthP;
+}
+// relative inverse depth (bigger = nearer) scaled to 0..1; the canvas sides must be multiples of 14
+async function estimateDepth(cv) {
+  const sess = await depthSession(() => {}), ort = window.ort, W = cv.width, H = cv.height, px = cv.getContext('2d').getImageData(0, 0, W, H).data, N = W * H, x = new Float32Array(3 * N);
+  const mean = [.485, .456, .406], sd = [.229, .224, .225];
+  for (let i = 0; i < N; i++) for (let c = 0; c < 3; c++) x[c * N + i] = (px[i * 4 + c] / 255 - mean[c]) / sd[c];
+  const out = (await sess.run({ [sess.inputNames[0]]: new ort.Tensor('float32', x, [1, 3, H, W]) }))[sess.outputNames[0]];
+  const dm = out.dims; return { d: Float32Array.from(out.data), w: dm[dm.length - 1], h: dm[dm.length - 2] };
+}
+function norm01(a) { let lo = Infinity, hi = -Infinity; for (const v of a) { if (v < lo) lo = v; if (v > hi) hi = v; } for (let i = 0; i < a.length; i++) a[i] = (a[i] - lo) / (hi - lo || 1); return a; }
+// view ray of an image point (u, v in 0..1). Panorama: unit ray, length along it = distance. Photo: camera-space z is -1, length along it = depth
+function photoRay(m, u, v, out) {
+  if (m.pano) { const lon = (u - .5) * 2 * Math.PI, lat = (.5 - v) * Math.PI; return out.set(Math.sin(lon) * Math.cos(lat), Math.sin(lat), -Math.cos(lon) * Math.cos(lat)); }
+  const t = Math.tan(m.fov * D / 2), x = (u - .5) * 2 * t, y = (.5 - v) * 2 * t / m.asp, p = m.pitch * D, c = Math.cos(p), s = Math.sin(p);
+  return out.set(x, y * c + s, y * s - c);
+}
+function sampleDisp(P, u, v) {
+  const W = P.dw, H = P.dh, pano = P.m.pano; let x = u * W - .5; const y = Math.min(H - 1, Math.max(0, v * H - .5));
+  x = pano ? ((x % W) + W) % W : Math.min(W - 1, Math.max(0, x));
+  const x0 = Math.floor(x), y0 = Math.floor(y), x1 = pano ? (x0 + 1) % W : Math.min(W - 1, x0 + 1), y1 = Math.min(H - 1, y0 + 1), fx = x - x0, fy = y - y0, d = P.disp;
+  return (d[y0 * W + x0] * (1 - fx) + d[y0 * W + x1] * fx) * (1 - fy) + (d[y1 * W + x0] * (1 - fx) + d[y1 * W + x1] * fx) * fy;
+}
+// straight-line fit that ignores the worst 40% (furniture, people, vehicles standing on the floor)
+function robustLine(xs, ys, w, zeroB) {
+  let idx = xs.map((_, i) => i), a = 0, b = 0;
+  for (let it = 0; it < 4; it++) {
+    let n = 0, sx = 0, sy = 0, sxx = 0, sxy = 0; for (const i of idx) { const k = w ? w[i] : 1; n += k; sx += k * xs[i]; sy += k * ys[i]; sxx += k * xs[i] * xs[i]; sxy += k * xs[i] * ys[i]; }
+    if (zeroB) { if (sxx < 1e-12) break; a = sxy / sxx; b = 0; } else {
+    const den = n * sxx - sx * sx; if (Math.abs(den) < 1e-12) break; a = (n * sxy - sx * sy) / den; b = (sy - a * sx) / n; }
+    const res = xs.map((x, i) => Math.abs(a * x + b - ys[i]) * (w ? w[i] : 1)); idx = xs.map((_, i) => i).sort((p, q) => res[p] - res[q]).slice(0, Math.max(20, Math.floor(xs.length * .6)));
+  }
+  return [a, b];
+}
+// scale: the floor is 1 m under the camera, so a floor pixel's 1/depth is known from its ray alone; fit the model's output to that
+function photoFit(P, m, zeroB) {
+  const r = new V3(), xs = [], ys = [], st = Math.max(1, Math.floor(Math.sqrt(P.dw * P.dh / 15000)));
+  for (let j = 0; j < P.dh; j += st) for (let i = 0; i < P.dw; i += st) {
+    photoRay(m, (i + .5) / P.dw, (j + .5) / P.dh, r); const sn = -r.y / r.length();
+    if (sn < (m.pano ? .2 : .03) || sn > .97) continue; // panorama: 12°..75° below the horizon; a normal photo only sees a little floor
+    xs.push(P.disp[j * P.dw + i]); ys.push(-r.y);
+  }
+  if (xs.length < 60) return null;
+  const [a, b] = robustLine(xs, ys, null, zeroB); return a > 1e-6 ? { a, b } : null;
+}
+// a normal photo: find the horizon (where the floor's nearness runs out) to know how much the camera was tilted
+function autoPitch(P, m) {
+  const W = P.dw, H = P.dh, srt = Float32Array.from(P.disp).sort(), far = srt[Math.floor(srt.length * .02)], vs = [], ds = [];
+  for (let j = Math.floor(H * .6); j < H; j++) { const row = []; for (let i = Math.floor(W * .2); i < W * .8; i++) row.push(P.disp[j * W + i]); row.sort((p, q) => p - q); vs.push((j + .5) / H); ds.push(row[row.length >> 1]); }
+  const [al, be] = robustLine(vs, ds); if (al < 1e-3) return 0;
+  const vh = (far - be) / al, t = Math.tan(m.fov * D / 2);
+  return Math.max(-25, Math.min(25, Math.round(Math.atan((vh - .5) * 2 * t / m.asp) / D * 2) / 2));
+}
+// A 360° picture confuses the depth model (it was trained on normal photos and the 2:1 stretch bends its sense of distance).
+// So: cut 8 normal 110° views around + 1 looking up, measure each one, size each by its own floor, and stitch them back into one 360° distance map.
+function tileBasis(yaw, pitch) {
+  const y = yaw * D, p = pitch * D, F = new V3(Math.sin(y) * Math.cos(p), Math.sin(p), -Math.cos(y) * Math.cos(p)), R = new V3(Math.cos(y), 0, Math.sin(y));
+  return { F, R, U: new V3().crossVectors(R, F) };
+}
+// opt.raw + opt.zeroB: keep the model's own zero (far = 0) and fit only a scale. With a 360° picture the floor is only seen close by,
+// so a free offset can't be pinned down and squashes the whole room to a few metres; the scale-only fit comes out the same for every tile.
+async function panoDepth(img, onStep, opt = {}) {
+  const SW = 2048, SH = 1024, src = document.createElement('canvas'); src.width = SW; src.height = SH; src.getContext('2d').drawImage(img, 0, 0, SW, SH);
+  const spx = src.getContext('2d').getImageData(0, 0, SW, SH).data, N = 392, FOV = 110, t = Math.tan(FOV / 2 * D), w = new V3();
+  const tiles = []; for (let k = 0; k < 8; k++) tiles.push({ yaw: k * 45, pitch: 0 }); tiles.push({ yaw: 0, pitch: 90 });
+  for (let k = 0; k < tiles.length; k++) {
+    const T = tiles[k]; Object.assign(T, tileBasis(T.yaw, T.pitch)); onStep(k, tiles.length); await new Promise(r => setTimeout(r, 40)); // let the progress message paint
+    const cv = document.createElement('canvas'); cv.width = cv.height = N; const cx = cv.getContext('2d'), id = cx.createImageData(N, N);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const x = ((i + .5) / N - .5) * 2 * t, y = (.5 - (j + .5) / N) * 2 * t; w.copy(T.F).addScaledVector(T.R, x).addScaledVector(T.U, y).normalize();
+      const lon = Math.atan2(w.x, -w.z), lat = Math.asin(Math.max(-1, Math.min(1, w.y))), sx = Math.min(SW - 1, Math.floor((lon / (2 * Math.PI) + .5) * SW)), sy = Math.min(SH - 1, Math.max(0, Math.floor((.5 - lat / Math.PI) * SH)));
+      const a = (sy * SW + sx) * 4, b = (j * N + i) * 4; id.data[b] = spx[a]; id.data[b + 1] = spx[a + 1]; id.data[b + 2] = spx[a + 2]; id.data[b + 3] = 255;
+    }
+    cx.putImageData(id, 0, 0); const o = await estimateDepth(cv); T.disp = opt.raw ? o.d : norm01(o.d); T.n = o.w;
+    if (T.pitch === 0) T.fit = photoFit({ disp: T.disp, dw: o.w, dh: o.h, m: { pano: false } }, { pano: false, asp: 1, fov: FOV, pitch: 0 }, opt.zeroB);
+  }
+  const dw = 784, dh = 392, look = (T, dir) => { // where a world direction lands in a tile: [x, y, depth-cos, weight]
+    const c = dir.dot(T.F); if (c < .2) return null; const x = dir.dot(T.R) / c, y = dir.dot(T.U) / c; if (Math.abs(x) >= t || Math.abs(y) >= t) return null;
+    const e = 1 - Math.max(Math.abs(x), Math.abs(y)) / t; return [x, y, c, e * e * c * c];
+  };
+  const tileInv = (T, L) => { const n = T.n, u = Math.min(n - 1, Math.max(0, Math.floor((L[0] / (2 * t) + .5) * n))), v = Math.min(n - 1, Math.max(0, Math.floor((.5 - L[1] / (2 * t)) * n))); return Math.max(1e-4, T.fit.a * T.disp[v * n + u] + T.fit.b) * L[2]; }; // 1/distance at camera height 1
+  const blend = () => {
+    const inv = new Float32Array(dw * dh), r = new V3();
+    for (let j = 0; j < dh; j++) for (let i = 0; i < dw; i++) {
+      photoRay({ pano: true }, (i + .5) / dw, (j + .5) / dh, r); let s = 0, ws = 0;
+      for (const T of tiles) { if (!T.fit) continue; const L = look(T, r); if (!L || L[3] <= 0) continue; s += L[3] * tileInv(T, L); ws += L[3]; }
+      inv[j * dw + i] = ws > 0 ? s / ws : 0;
+    }
+    return inv;
+  };
+  const good = tiles.filter(T => T.fit);
+  if (!good.length) throw new Error('这张全景图里找不到地面，没法估出大小');
+  // tiles that saw no floor (and the one looking up) are sized to agree with their neighbours where they overlap
+  let inv = blend();
+  for (const T of tiles) {
+    if (T.fit) continue; const xs = [], ys = [], dir = new V3(), n = T.n;
+    for (let j = 0; j < n; j += 3) for (let i = 0; i < n; i += 3) {
+      const x = ((i + .5) / n - .5) * 2 * t, y = (.5 - (j + .5) / n) * 2 * t; dir.copy(T.F).addScaledVector(T.R, x).addScaledVector(T.U, y).normalize();
+      const lon = Math.atan2(dir.x, -dir.z), lat = Math.asin(dir.y), pi = Math.min(dw - 1, Math.floor((lon / (2 * Math.PI) + .5) * dw)), pj = Math.min(dh - 1, Math.max(0, Math.floor((.5 - lat / Math.PI) * dh))), iv = inv[pj * dw + pi];
+      if (iv > 0) { xs.push(T.disp[j * n + i]); ys.push(iv / dir.dot(T.F)); }
+    }
+    if (xs.length > 80) { const [a, b] = robustLine(xs, ys); if (a > 1e-5) T.fit = { a, b }; }
+  }
+  return { inv: blend(), dw, dh, fits: tiles.map(T => T.fit) };
+}
+function photoMeta(P, d) { return P.m.pano ? P.m : Object.assign({}, P.m, { fov: d.fov || P.m.fov, pitch: d.pitch != null ? d.pitch : P.m.pitch }); }
+function photoGeo(P, d) {
+  const m = photoMeta(P, d), Hc = d.camH || 1.6, key = [Hc, m.fov, m.pitch].join('|'); if (P.geo.has(key)) return P.geo.get(key);
+  const fk = m.fov + '|' + m.pitch; if (!P.m.inv && !P.fit.has(fk)) P.fit.set(fk, photoFit(P, m) || { a: .6, b: .02 }); const F = P.fit.get(fk);
+  const make = (GW, GH, fixed) => {
+    const n = (GW + 1) * (GH + 1), pos = new Float32Array(n * 3), uv = new Float32Array(n * 2), dist = new Float32Array(n), flo = new Uint8Array(n), r = new V3(), idx = [];
+    for (let j = 0; j <= GH; j++) for (let i = 0; i <= GW; i++) {
+      const k = j * (GW + 1) + i, u = i / GW, v = j / GH; photoRay(m, u, v, r);
+      let z = fixed || Math.max(.3, Hc / Math.max(P.m.inv ? sampleDisp(P, u, v) : F.a * sampleDisp(P, u, v) + F.b, Hc / 60));
+      // whatever lands under the floor or just above it is floor: slide it along its own ray (the picture from the camera stays the same)
+      if (!fixed && r.y < 0 && (Hc + r.y * z < .12 || (m.pano && -r.y > .85))) { z = Hc / -r.y; flo[k] = 1; } // straight under a 360° camera is always floor (the model guesses worst there)
+      pos[k * 3] = r.x * z; pos[k * 3 + 1] = Hc + r.y * z; pos[k * 3 + 2] = r.z * z; uv[k * 2] = u; uv[k * 2 + 1] = 1 - v; dist[k] = z * r.length();
+    }
+    for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) {
+      const a = j * (GW + 1) + i, b = a + 1, c = a + GW + 1, e = c + 1;
+      if (!fixed && !(flo[a] && flo[b] && flo[c] && flo[e])) { const mx = Math.max(dist[a], dist[b], dist[c], dist[e]), mn = Math.min(dist[a], dist[b], dist[c], dist[e]); if (mx / mn > 1.3) continue; } // torn edge between near and far
+      idx.push(a, c, b, b, c, e);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx); g.computeBoundingSphere(); return g;
+  };
+  const GW = m.pano ? 384 : 256, GH = m.pano ? 192 : Math.round(256 / m.asp);
+  const out = [make(GW, GH, 0), make(m.pano ? 96 : 32, m.pano ? 48 : Math.max(8, Math.round(32 / m.asp)), m.pano ? 75 : 70)];
+  if (P.geo.size > 6) P.geo.delete(P.geo.keys().next().value);
+  P.geo.set(key, out); return out;
+}
+async function photoData(rec) {
+  const img = new Image(); img.src = URL.createObjectURL(new Blob([rec.buf], { type: 'image/jpeg' })); await img.decode();
+  const tex = new THREE.Texture(img); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; if (rec.meta.pano) tex.wrapS = THREE.RepeatWrapping; tex.needsUpdate = true;
+  let disp; if (rec.meta.inv) disp = new Float32Array(rec.disp); else { const u16 = new Uint16Array(rec.disp); disp = new Float32Array(u16.length); for (let i = 0; i < u16.length; i++) disp[i] = u16[i] / 65535; }
+  const sc = document.createElement('canvas'); sc.width = 48; sc.height = 27; const sx = sc.getContext('2d'); sx.drawImage(img, 0, 0, 48, 27); const px = sx.getImageData(0, 0, 48, 27).data;
+  const avg = (y0, y1) => { const t = [0, 0, 0]; let n = 0; for (let y = y0; y < y1; y++) for (let x = 0; x < 48; x++) { for (let c = 0; c < 3; c++) t[c] += px[(y * 48 + x) * 4 + c]; n++; } return new THREE.Color().setRGB(t[0] / n / 255, t[1] / n / 255, t[2] / n / 255, THREE.SRGBColorSpace); };
+  return { m: rec.meta, dw: rec.meta.dw, dh: rec.meta.dh, disp, tex, floorCol: avg(23, 27), bgCol: avg(0, 27), mat: new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }) /* one-sided: from outside a wall you see into the room */, geo: new Map(), fit: new Map() };
+}
+function photoInstance(d) {
+  const c = d.model && modelCache.get(d.model);
+  if (!c || !c.photo) { if (d.model) loadModel(d.model).then(modelReady, e => modelFail(d.model, e)); return null; }
+  const P = c.photo, g = new THREE.Group();
+  for (const gg of photoGeo(P, d)) { const m = new THREE.Mesh(gg, P.mat); m.name = 'noShadow'; m.userData.shared = true; g.add(m); }
+  // people's shadows on the photo's floor
+  const sc = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({ opacity: .3, depthWrite: false })); sc.rotation.x = -Math.PI / 2; sc.position.y = .006; sc.name = 'shadowCatcher'; g.add(sc);
+  return g;
+}
+// a photo scene replaces the grey floor: a 360° one hides it; a normal photo tints it (and the sky) to the picture's colours so what the photo never showed doesn't glare white
+const BG0 = new THREE.Color('#E9EBEE'), GROUND0 = new THREE.Color('#D9D5CD');
+function photoLook(scene, d) {
+  const gr = scene.userData.ground || (scene.userData.ground = scene.getObjectByName('ground')); if (!gr) return;
+  const P = d && photoOf(d), flat = P && !P.m.pano;
+  gr.visible = !d || !!flat; gr.material.color.copy(flat ? P.floorCol : GROUND0); gr.position.y = flat ? -.02 : 0; gr.receiveShadow = !flat;
+  if (scene.background && scene.background.isColor) scene.background.copy(flat ? P.bgCol : BG0);
+  const gh = scene.userData.grid || (scene.userData.grid = scene.getObjectByName('grid')); if (gh) gh.position.y = d ? -1e4 : .002; // out of sight: grid lines would draw over the photo's floor and float outside its walls
+}
+const photoOf = d => { const c = d && modelCache.get(d.model); return c && c.photo; };
+function photoCam(d) {
+  const P = photoOf(d); if (!P) return; const Hc = d.camH || 1.6;
+  if (topView) setTop(false); camRoll = 0; persp.position.set(0, Hc, 0);
+  if (P.m.pano) { camF = 24; persp.setFocalLength(camF); persp.updateProjectionMatrix(); orbit.target.set(0, Hc, -2); orbit.update(); setCamMode('look'); }
+  else {
+    const m = photoMeta(P, d), p = m.pitch * D; camF = Math.round(17.5 / Math.tan(m.fov * D / 2) * 10) / 10; persp.setFocalLength(camF); persp.updateProjectionMatrix();
+    orbit.target.set(0, Hc + Math.sin(p) * 5, -Math.cos(p) * 5); camMode = 'orbit'; orbit.enableZoom = true; orbit.rotateSpeed = 1; syncCamMode(); orbit.update();
+  }
+  syncCamUI(); req();
+}
+function placePhotoSet(key, name) {
+  if (play) return;
+  snap();
+  for (const fr of doc.frames) fr.props = fr.props.filter(d => !d.set);
+  for (const Pr of props.filter(x => x.d.set)) deleteProp(Pr);
+  const d = { id: uid(), type: 'photo', model: key, label: name, set: name, camH: 1.6, p: [0, 0, 0], q: [0, 0, 0, 1], s: [1, 1, 1], attach: null };
+  const Pr = buildProp(d); stage.scene.add(Pr.obj); props.push(Pr);
+  // stand the people on the floor a few steps in front of the lens
+  const P = photoOf(d); let dz = 3;
+  if (P && !P.m.pano) { const r = photoRay(photoMeta(P, d), .5, .8, new V3()); if (r.y < 0) dz = Math.max(2.5, Math.min(8, -r.z * 1.6 / -r.y)); }
+  people.forEach((Q, i) => { const s = Q.S.s; Q.root.position.x = (i - (people.length - 1) / 2) * 1.1 * s; Q.root.position.z = -dz; if (Q.root.position.y > BASE_Y * s + .3 || Q.root.position.y < BASE_Y * s - .3) Q.root.position.y = BASE_Y * s; });
+  photoCam(d);
+  const sc = doc.scenes[doc.si]; if (/^场景\d+$/.test(sc.name)) { sc.name = name; syncSceneUI(); }
+  select(null); renderOutline(); req(); commit(); doc.frames.forEach((_, i) => thumbSoon(i));
+}
+async function importPhoto(file, pano) {
+  if (photoBusy) { toast('上一张还在算，等它好了再导'); return; }
+  if (!/^image\//.test(file.type)) { toast('请选一张图片（jpg / png / webp）'); return; }
+  const img = new Image(), url = URL.createObjectURL(file); img.src = url;
+  try { await img.decode(); } catch (e) { toast('这张图片打不开'); return; }
+  const W0 = img.naturalWidth, H0 = img.naturalHeight, asp = W0 / H0;
+  if (pano && Math.abs(asp - 2) > .2 && !confirm('全景图应该是宽:高＝2:1 的（这张是 ' + asp.toFixed(2) + ':1），当全景图用会变形。还是要用吗？')) return;
+  if (!pano && Math.abs(asp - 2) < .05 && confirm('这张看起来是 360° 全景图（2:1）。按全景图导入吗？（点“取消”按普通照片）')) pano = true;
+  const name = await ask('这个场景在戏里叫什么？（和提示词、参考图里的名字一字不差，比如「机库」）', file.name.replace(/\.[^.]+$/, '').slice(0, 20)); if (!name) return;
+  photoBusy = true;
+  try {
+    holdToast('准备深度模型…（第一次用要下载约 38MB，之后就不用了）');
+    await depthSession(p => holdToast('第一次用，下载深度模型… ' + Math.round(p * 100) + '%（之后就不用了）'));
+    holdToast('正在看懂照片里的远近，大约 10～60 秒，页面会卡住一会儿，别关…'); await new Promise(r => setTimeout(r, 80));
+    const cv = document.createElement('canvas'), cx = cv.getContext('2d'); let disp, dw, dh;
+    if (pano) {
+      const o = await panoDepth(img, (k, n) => holdToast('正在看懂全景图里的远近：第 ' + (k + 1) + ' / ' + n + ' 块（一共大约半分钟到两分钟，页面会卡，别关）…'), { raw: true, zeroB: true }); disp = o.inv; dw = o.dw; dh = o.dh;
+    } else {
+      const sh = 518, k = Math.min(sh / Math.min(W0, H0), 1036 / Math.max(W0, H0)); cv.width = Math.max(14, Math.round(W0 * k / 14) * 14); cv.height = Math.max(14, Math.round(H0 * k / 14) * 14);
+      cx.drawImage(img, 0, 0, cv.width, cv.height); const o = await estimateDepth(cv); disp = o.d; dw = o.w; dh = o.h;
+    }
+    if (!pano) norm01(disp);
+    const meta = { pano, inv: pano, asp: pano ? 2 : asp, fov: pano ? 360 : 60, pitch: 0, dw, dh };
+    if (!pano) meta.pitch = autoPitch({ disp, dw, dh, m: meta }, meta);
+    const mx = pano ? 4096 : 2560, ks = Math.min(1, mx / W0), jc = document.createElement('canvas'); jc.width = Math.round(W0 * ks); jc.height = Math.round(H0 * ks); jc.getContext('2d').drawImage(img, 0, 0, jc.width, jc.height);
+    const buf = await (await new Promise(r => jc.toBlob(r, 'image/jpeg', .9))).arrayBuffer();
+    let dbuf; if (pano) dbuf = disp.buffer.slice(0); else { const u16 = new Uint16Array(disp.length); for (let i = 0; i < disp.length; i++) u16[i] = Math.round(disp[i] * 65535); dbuf = u16.buffer; }
+    const key = 'm' + uid() + uid(); await idb.put(key, { name, kind: 'photo', buf, disp: dbuf, meta });
+    modelLib.push({ key, name, kind: 'photo', size: buf.byteLength }); store.set('pose3d.models', modelLib); renderPhotoLib();
+    await loadModel(key); placePhotoSet(key, name);
+    toast('「' + name + '」变成立体场景了。' + (pano ? '拖动画面能转一圈看；人物在中心几米内走动最自然' : '镜头左右转二三十度以内最自然') + '。人物显得太大/太小，就在场景里调「拍摄高度」');
+  } catch (e) { console.error(e); toast('没做成：' + ((e && e.message) || e)); }
+  finally { photoBusy = false; URL.revokeObjectURL(url); }
+}
+function renderPhotoLib() {
+  const el = $('#addPhotos'); el.innerHTML = ''; const list = modelLib.filter(x => x.kind === 'photo');
+  if (!list.length) { el.appendChild(h('div', { class: 'tip', text: '用 GPT / 即梦出一张场景图导进来，就能在里面摆人、拍镜头。全景图（2:1 的 360° 图）能转一圈；普通照片能小角度转。都在你自己的浏览器里算，不花钱。' })); return; }
+  for (const it of list) el.appendChild(h('div', { class: 'mlib' }, [
+    btn(it.name, () => { if (photoBusy) return; holdToast('正在打开「' + it.name + '」…'); loadModel(it.key).then(() => { placePhotoSet(it.key, it.name); toast('换成「' + it.name + '」了，这个场景的每一帧都是它'); }, e => modelFail(it.key, e)); }),
+    h('button', { class: 'x', text: '×', title: '从照片场景里删掉（已经用了它的帧会变空）', onclick: async () => { if (!confirm('删掉照片场景「' + it.name + '」？')) return; await idb.del(it.key).catch(() => {}); modelCache.delete(it.key); modelLib = modelLib.filter(x => x !== it); store.set('pose3d.models', modelLib); renderPhotoLib(); } })]));
+}
+function photoInspector(el, Pr) {
+  const d = Pr.d, P = photoOf(d), box = h('div', { class: 'sliders' }), re = () => rebuildProp(Pr);
+  box.appendChild(slider('拍摄高度', .5, 4, .05, () => d.camH || 1.6, v => { d.camH = v; re(); }, v => (+v).toFixed(2) + 'm'));
+  if (P && !P.m.pano) {
+    box.appendChild(slider('照片视角', 30, 110, 1, () => d.fov || P.m.fov, v => { d.fov = v; re(); }));
+    box.appendChild(slider('相机抬头', -30, 30, .5, () => d.pitch != null ? d.pitch : P.m.pitch, v => { d.pitch = v; re(); }));
+  }
+  el.appendChild(h('section', {}, [h('h3', { text: '照片场景' }), box, h('div', { class: 'row' }, [btn('镜头回到拍照的位置', () => { photoCam(d); commit(); })]),
+    h('div', { class: 'tip', text: '拍摄高度＝拍这张图时相机离地多高。人物显得太大就调高，太小就调低（整个场景跟着放大缩小）。' + (P && !P.m.pano ? '地面看着是斜的，就调「相机抬头」；屋子显得太深或太浅，调「照片视角」。' : '') + '镜头离拍照的位置越远、转得越多，照片背后看不到的地方越会露出空洞或拉丝。' })]));
+}
+$('#panoBtn').onclick = () => { $('#photoIn').dataset.pano = '1'; $('#photoIn').click(); };
+$('#photoBtn').onclick = () => { $('#photoIn').dataset.pano = ''; $('#photoIn').click(); };
+$('#photoIn').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) importPhoto(f, !!$('#photoIn').dataset.pano); };
+renderPhotoLib();
 view.addEventListener('dragover', e => { if (e.dataTransfer && [...e.dataTransfer.items].some(i => i.kind === 'file')) { e.preventDefault(); view.classList.add('drop'); } });
 view.addEventListener('dragleave', () => view.classList.remove('drop'));
 view.addEventListener('drop', e => { e.preventDefault(); view.classList.remove('drop'); for (const f of e.dataTransfer.files) importModelFile(f); });
@@ -2148,7 +2413,7 @@ $('#projDup').onclick = async () => { snap(); const v = await ask('复制出来�
 /* files */
 function b64of(buf) { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); }
 function bufOf(b64) { const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u.buffer; }
-async function packModels(keys) { const o = {}; for (const k of keys) { const r = await idb.get(k).catch(() => null); if (r) o[k] = { name: r.name, b64: b64of(r.buf) }; } return o; }
+async function packModels(keys) { const o = {}; for (const k of keys) { const r = await idb.get(k).catch(() => null); if (r) o[k] = Object.assign({ name: r.name, b64: b64of(r.buf) }, r.kind === 'photo' ? { kind: r.kind, meta: r.meta, disp: b64of(r.disp) } : {}); } return o; }
 function saveFile(name, text) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
   a.download = name.replace(/[\\/:*?"<>|]/g, '_') + '.json'; document.body.appendChild(a); a.click(); setTimeout(() => { a.remove(); URL.revokeObjectURL(a.href); }, 60000);
@@ -2172,9 +2437,9 @@ $('#projIn').onchange = async e => {
   let data; try { data = JSON.parse(await f.text()); } catch (er) { toast('这个文件打不开，不是动作台存的文件'); return; }
   const okDoc = d => d && Array.isArray(d.frames) && d.frames.length;
   for (const k in data.models || {}) if (!modelLib.some(x => x.key === k)) {
-    const m = data.models[k]; try { await idb.put(k, { buf: bufOf(m.b64), name: m.name }); modelLib.push({ key: k, name: m.name }); } catch (er) {}
+    const m = data.models[k]; try { await idb.put(k, Object.assign({ buf: bufOf(m.b64), name: m.name }, m.kind === 'photo' ? { kind: 'photo', meta: m.meta, disp: bufOf(m.disp) } : {})); modelLib.push(Object.assign({ key: k, name: m.name }, m.kind ? { kind: m.kind } : {})); } catch (er) {}
   }
-  store.set('pose3d.models', modelLib); renderLib();
+  store.set('pose3d.models', modelLib); renderLib(); renderPhotoLib();
   const old = data.kind === 'pose3d-backup' && projs.length === 1 && projs[0].fresh ? projs[0] : null;
   const uniq = n => { let x = n, i = 2; while (projs.some(p => p !== old && p.name === x)) x = n + '（' + i++ + '）'; return x; };
   if (data.kind === 'pose3d-project' && okDoc(data.doc)) { await newProject(data.doc, uniq(data.name || f.name.replace(/\.json$/i, ''))); $('#proj').hidden = true; toast('打开了「' + curProj().name + '」'); return; }
@@ -2502,7 +2767,7 @@ function makePlayer(scene) {
   return {
     show(T) {
       const [i, t] = segAt(T);
-      if (i !== segI) { if (seg) { scene.remove(seg.group); dispose(seg.group); } seg = buildSeg(doc.frames[i], doc.frames[i + 1]); scene.add(seg.group); segI = i; }
+      if (i !== segI) { if (seg) { scene.remove(seg.group); dispose(seg.group); } seg = buildSeg(doc.frames[i], doc.frames[i + 1]); scene.add(seg.group); segI = i; photoLook(scene, doc.frames[i].props.find(d => d.type === 'photo')); }
       return { cam: seg.set(t), i, t };
     },
     done() { if (seg) { scene.remove(seg.group); dispose(seg.group); } seg = null; segI = -1; }
@@ -2672,7 +2937,7 @@ ensureScenes(doc);
 syncAspect(); fit(); lastSnap = snap(); updUndo(); buildStrip(); renderOutline(); renderInspector(); persist();
 ensureModels(doc.frames).then(modelReady);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { snap(); store.set('pose3d.doc', doc); store.set('pose3d.cur', cur); flushProject(); } });
-window.__pose = { get people() { return people; }, solveIK, select, PRESETS, applyPose, addProp, addPerson, commit, get doc() { return doc; }, get props() { return props; }, get cur() { return cur; }, applyTemplate, TEMPLATES, persp, orbit, req, seatPerson, closeUp, PROPS };
+window.__pose = { get people() { return people; }, solveIK, select, PRESETS, applyPose, addProp, addPerson, commit, get doc() { return doc; }, get props() { return props; }, get cur() { return cur; }, applyTemplate, TEMPLATES, persp, orbit, req, seatPerson, closeUp, PROPS, modelCache };
 loop();
 </script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}))</script>
