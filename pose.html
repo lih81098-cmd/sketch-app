@@ -1070,18 +1070,21 @@ function describeShot(ppl, cam, f, prs) {
     bits.push(wide ? '横贯画面' : mx < -.28 ? '在画面左侧' : mx > .28 ? '在画面右侧' : '在画面中间');
     if (info.length && dist < near - .4 && box.distanceToPoint(C) < near - .3) bits.push('挡在人物前面（前景）');
     else if (info.length && box.distanceToPoint(C) > far + .3) bits.push('在人物身后（背景）');
-    const on = info.filter(a => { const ft = a.la.y < a.ra.y ? a.la : a.ra; return ft.y > .1 && box.max.y < ft.y + .2 && ft.x > box.min.x - .1 && ft.x < box.max.x + .1 && ft.z > box.min.z - .1 && ft.z < box.max.z + .1; });
+    const inXZ = (v, m) => v.x > box.min.x - m && v.x < box.max.x + m && v.z > box.min.z - m && v.z < box.max.z + m;
+    const on = info.filter(a => { const ft = a.la.y < a.ra.y ? a.la : a.ra; return ft.y > .08 && ft.y < box.max.y + .15 && inXZ(ft, .05); });
     if (on.length) bits.push(on.map(a => a.P.d.name).join('和') + '站在上面');
     if (info.length >= 2) {
       const A = info[0].P.root.position, B = info[1].P.root.position, AB = new V3(B.x - A.x, 0, B.z - A.z), L = AB.length();
       if (L > .3) { const t = new V3(ctr.x - A.x, 0, ctr.z - A.z).dot(AB) / (L * L), off = new V3(ctr.x - A.x, 0, ctr.z - A.z).sub(AB.clone().multiplyScalar(t)).length();
-        if (t > .15 && t < .85 && off < .6 && !on.length) bits.push('隔在' + info[0].P.d.name + '和' + info[1].P.d.name + '之间'); }
+        // only a thing standing up between them, not something they stand around or on
+        const tall = box.max.y - box.min.y > .4, around = info.some(a => inXZ(a.P.root.position, 0));
+        if (t > .25 && t < .75 && off < .4 && tall && !around && !on.length) bits.push('隔在' + info[0].P.d.name + '和' + info[1].P.d.name + '之间'); }
     }
     if (box.min.y > .6) {
       const over = info.filter(a => { const hp = a.P.joints.head.getWorldPosition(new V3()); return ctr.y > hp.y + .2 && Math.hypot(ctr.x - hp.x, ctr.z - hp.z) < 1.2; });
       bits.push(over.length ? '悬在' + over.map(a => a.P.d.name).join('和') + '头顶上方' : '悬在半空');
     }
-    things.push(name + bits.join('，'));
+    const line = name + bits.join('，'); if (!things.includes(line)) things.push(line);
   }
   const text = [size, how, angle + lens].filter(Boolean).join('，') + '。' + (where.length ? where.join('；') + '。' : '') + (things.length ? '画面里还有：' + things.join('；') + '。' : '');
   const xs = {}; for (const a of info) if (a.vis.includes('chest') || a.vis.includes('head')) xs[a.P.d.id] = { x: a.x, name: a.P.d.name };
@@ -1114,13 +1117,18 @@ function refreshShotUI() {
 }
 async function copyText(t) { try { await navigator.clipboard.writeText(t); toast('已复制'); } catch (e) { toast('复制不了，请手动选中文字复制'); } }
 $('#copyDesc').onclick = () => { const me = frameInfos[cur]; if (me) copyText(me.text); };
-// one header that tells the video model what the storyboard is for, and which mannequin / grey block is which real thing
+// reference list, numbered in the order the user uploads and @-tags the images: people first, then props/scene pieces
 function storyboardKey(frames) {
-  const ppl = new Map(), things = new Set();
-  for (const fr of frames) { for (const p of fr.people) if (!ppl.has(p.id)) ppl.set(p.id, p); for (const d of fr.props) things.add(propName(d)); }
-  const who = [...ppl.values()].map(p => colorWord(p.color) + '色人偶是' + (p.name || '人物'));
-  return '故事板只用来参考机位、景别、人物站位和动作；人物长相、服装、场景和道具以参考图为准，不照搬故事板里人偶的样子、颜色和灰色方块。'
-    + (who.length ? '故事板里' + who.join('，') + '。' : '') + (things.size ? '故事板里的道具和场景物件分别是：' + [...things].join('、') + '。' : '');
+  const ppl = new Map(), things = [];
+  for (const fr of frames) {
+    for (const p of fr.people) { const k = p.name || '人物'; if (!ppl.has(k)) ppl.set(k, p); }
+    for (const d of fr.props) { const n = propName(d); if (!things.includes(n)) things.push(n); }
+  }
+  const lines = [...ppl.values()].map(p => colorWord(p.color) + '色人偶：' + (p.name || '人物') + '参考').concat(things.map(n => n + '参考'));
+  const byCol = {}; for (const p of ppl.values()) (byCol[colorWord(p.color)] = byCol[colorWord(p.color)] || []).push(p.name);
+  const clash = Object.entries(byCol).filter(([, v]) => v.length > 1).map(([c, v]) => v.join('、') + '都是' + c + '色人偶');
+  return '故事板只参考机位、景别、站位和动作，人物、场景、道具的样子以参考图为准：\n' + lines.map((l, i) => (i + 1) + '. ' + l).join('\n')
+    + (clash.length ? '\n（注意：' + clash.join('；') + '，即梦分不清，请在软件里给其中一个点「换颜色」）' : '');
 }
 function allShotLines(withTime) {
   let acc = 0;
