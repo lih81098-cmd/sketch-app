@@ -72,6 +72,8 @@ header{grid-area:head;display:flex;align-items:center;gap:8px;min-width:0;flex-w
 #view canvas{position:absolute;inset:0;margin:auto;border-radius:3px;box-shadow:var(--shadow);touch-action:none;display:block}
 #labels{position:absolute;pointer-events:none;overflow:hidden}
 #labels div{position:absolute;transform:translate(-50%,-100%);font-family:var(--hand);font-size:15px;color:#1C1F24;background:rgba(255,255,255,.82);padding:0 6px;border-radius:6px;white-space:nowrap}
+#refImg{position:absolute;pointer-events:none;object-fit:contain;transform-origin:50% 50%;z-index:1}
+body.playing #refImg,body.topview #refImg{display:none}
 #view #arrowLayer{pointer-events:none;touch-action:none;box-shadow:none;border-radius:0}
 body.arrowing #view #arrowLayer{pointer-events:auto;cursor:crosshair}
 body.playing #view #arrowLayer,body.topview #view #arrowLayer{display:none}
@@ -199,12 +201,14 @@ body.playing #left,body.playing #right,body.playing #cambar,body.playing .facts,
     <section><h3>兵器（先选中人物，会直接握在右手）</h3><div class="addgrid three" id="addWeapons"></div></section>
     <section><h3>场景</h3><div class="addgrid three" id="addScene"></div></section>
     <section><h3>一键布景·现代（整个场景的每一帧都换上）</h3><div class="addgrid" id="addSets"></div></section>
+    <section><h3>参考图描摹（把想要的姿势图叠在画面上，照着摆）</h3><div class="row"><button class="btn" id="refBtn">导入参考图…</button><button class="btn" id="refTog" hidden>隐藏</button><button class="btn" id="refDel" hidden>删掉</button><input type="file" id="refIn" accept="image/*" hidden></div><div class="sliders" id="refSl"></div></section>
     <section><h3>一键布景·古风修仙</h3><div class="addgrid" id="addSetsX"></div></section>
     <section><h3>照片变场景（全景图能转一圈；普通照片能小角度转）</h3><div class="row"><button class="btn" id="panoBtn">导入全景图（360°）</button><button class="btn" id="photoBtn">导入普通照片</button><input type="file" id="photoIn" accept="image/*" hidden></div><div class="list" id="addPhotos"></div></section>
     <section><h3>搭建（墙上可以开窗，可以盖几层楼；楼房能走进去）</h3><div class="addgrid three" id="addBuild"></div></section>
     <section><h3>生活物件（真实大小）</h3><div class="addgrid three" id="addLife"></div></section>
     <section><h3>古风修仙物件</h3><div class="addgrid three" id="addGu"></div></section>
     <section><h3>技能特效（先选中人物，就出现在他面前、朝他看的方向）</h3><div class="addgrid three" id="addSkill"></div></section>
+    <section><h3>天空·氛围（月亮、星球、飘带、花瓣、云海；飘带选中人物会握在手里）</h3><div class="addgrid three" id="addSky"></div></section>
     <section><h3>破坏 / 特效（先选中人物，就落在他头上/脚下）</h3><div class="addgrid" id="addFx"></div></section>
     <section><h3>巨兽（大块头替身，可以调多高）</h3><div class="addgrid" id="addGiant"></div></section>
     <section><h3>导入模型（.glb，也可以直接拖进画面）</h3><div class="row"><button class="btn" id="importBtn">导入模型…</button><input type="file" id="importIn" accept=".glb" multiple hidden></div><div class="list" id="addModels"></div></section>
@@ -212,12 +216,13 @@ body.playing #left,body.playing #right,body.playing #cambar,body.playing .facts,
   </aside>
 
   <section id="mid">
-    <div id="view"><div id="labels"></div><canvas id="arrowLayer"></canvas><div id="topTag" hidden>俯视站位：拖动平移，滚轮缩放。再点「俯视站位」回到机位</div></div>
+    <div id="view"><img id="refImg" alt="" hidden><div id="labels"></div><canvas id="arrowLayer"></canvas><div id="topTag" hidden>俯视站位：拖动平移，滚轮缩放。再点「俯视站位」回到机位</div></div>
     <div id="cambar">
       <label class="rng" title="焦段越大越像特写，越小越广">焦段 <input type="range" id="focal" min="14" max="135" step="1"><output id="focalO"></output></label>
       <label class="rng" title="镜头左右倾斜（荷兰角）">倾斜 <input type="range" id="roll" min="-35" max="35" step="1"><output id="rollO"></output></label>
       <div class="seg" id="camModeSeg" title="自由视角：围着人物转；原地转头：镜头不动，只转方向（方向键挪位置，滚轮前后推）"><button data-c="orbit">自由视角</button><button data-c="look">原地转头</button></div>
       <label class="chk"><input type="checkbox" id="gridChk"> 地面网格</label>
+      <label class="chk" title="关掉后没有地面，人可以在天上、云里（空中打戏用）"><input type="checkbox" id="groundChk" checked> 地面</label>
       <label class="chk"><input type="checkbox" id="nameChk"> 显示名字</label>
       <button class="btn" id="arrowBtn" title="在画面上画箭头，标出往哪个方向动（A）">✏ 画箭头</button>
       <span id="arrowBar">拖动画箭头，按住 Shift 画直线 · 点箭头选中后按 Delete 删除 · Esc 退出
@@ -265,6 +270,7 @@ body.playing #left,body.playing #right,body.playing #cambar,body.playing .facts,
       <label class="chk"><input type="checkbox" id="expNum" checked> 格子标序号</label>
       <label class="chk"><input type="checkbox" id="expGrid"> 带地面网格</label>
       <label class="chk"><input type="checkbox" id="expName"> 带名字</label>
+      <label class="chk" title="手、脚、兵器划过的路线（在右边人物面板里选）。给 Gemini 看的视频建议开；给生成视频用的故事板图建议关"><input type="checkbox" id="expTrail" checked> 画出动作轨迹</label>
       <label class="chk" title="带上你在画面上画的箭头"><input type="checkbox" id="expArrow" checked> 带箭头</label>
       <label class="chk" title="每一帧自动写一句景别、机位、人物左右站位"><input type="checkbox" id="expDesc" checked> 附镜头说明</label>
       <button class="btn primary" id="expGo">生成</button>
@@ -486,7 +492,7 @@ const lite = (c, k) => '#' + new THREE.Color(c).lerp(new THREE.Color('#ffffff'),
 function blade(g, pts, m, th) { const sh = new THREE.Shape(); pts.forEach(([x, z], i) => i ? sh.lineTo(x, z) : sh.moveTo(x, z)); const geo = new THREE.ExtrudeGeometry(sh, { depth: th || .008, bevelEnabled: false }); geo.rotateX(Math.PI / 2); geo.translate(0, (th || .008) / 2, 0); const o = new THREE.Mesh(geo, m); g.add(o); return o; }
 const rod = (g, z0, z1, r, m, r1) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r1 || r, r, z1 - z0, 10), m); c.rotation.x = Math.PI / 2; c.position.z = (z0 + z1) / 2; g.add(c); return c; };
 const glassMat = gu => new THREE.MeshBasicMaterial({ color: gu ? '#EADCB8' : '#A9C8E2', transparent: true, opacity: gu ? .55 : .16, side: THREE.DoubleSide, depthWrite: false });
-function applyParts(g, d) { const ps = g.userData.parts; if (!ps) return; for (const k in ps) ps[k].o.rotation.y = ps[k].sign * ((d.open && d.open[k]) || 0) * D; }
+function applyParts(g, d) { const ps = g.userData.parts; if (!ps) return; for (const k in ps) { const v = (d.open && d.open[k]) || 0; if (ps[k].fn) ps[k].fn(v); else ps[k].o.rotation.y = ps[k].sign * v * D; } }
 const PROPS = {
   sword: { name: '剑', cat: 'w', build(g) {
     const gr = new THREE.Mesh(new THREE.CylinderGeometry(.014, .014, .2, 10), dark()); gr.rotation.x = Math.PI / 2; g.add(gr);
@@ -515,10 +521,7 @@ const PROPS = {
   axe: { name: '斧', cat: 'w', build(g) { rod(g, -.15, .7, .02, mat('#6B4A32')); blade(g, [[0, .48], [.08, .46], [.24, .38], [.26, .56], [.24, .76], [.08, .68], [0, .66]], steel(), .016); } },
   hammer: { name: '锤', cat: 'w', build(g) { rod(g, -.12, .62, .02, mat('#6B4A32')); const h = cyl(.1, .26, steel(), 16); h.rotation.z = Math.PI / 2; h.position.z = .68; g.add(h); } },
   halberd: { name: '戟', cat: 'w', build(g) { rod(g, -.6, 1.6, .018, mat('#6B4A32')); blade(g, [[-.02, 1.6], [.02, 1.6], [.015, 1.85], [0, 1.92], [-.015, 1.85]], steel()); blade(g, [[0, 1.5], [.08, 1.47], [.2, 1.42], [.22, 1.55], [.1, 1.6], [0, 1.62]], steel(), .01); } },
-  bow: { name: '弓', cat: 'w', build(g) {
-    const W = mat('#6B4A32'), c = new THREE.QuadraticBezierCurve3(new V3(0, .22, -.72), new V3(0, -.12, 0), new V3(0, .22, .72)); g.add(new THREE.Mesh(new THREE.TubeGeometry(c, 24, .014, 6), W));
-    beam(g, [0, .22, -.72], [0, .22, .72], .003, mat('#EDE6D6')); rod(g, -.06, .06, .02, mat('#3A2A1E'));
-  } },
+  bow: { name: '弓', cat: 'w', parts: [['draw', '拉弓（每一帧可以不一样，弦和箭跟着动）', 100, '%']], build(g) { buildBow(g, {}); } },
   arrow: { name: '箭', cat: 'w', build(g) { rod(g, -.15, .7, .006, mat('#8C7358')); const t = new THREE.Mesh(new THREE.ConeGeometry(.015, .06, 4), steel()); t.rotation.x = Math.PI / 2; t.position.z = .73; g.add(t); for (const a of [0, 2.1, 4.2]) { const f = bx(g, .002, .03, .08, Math.cos(a) * .015, Math.sin(a) * .015, -.1, mat('#EDE6D6')); f.rotation.z = a; } } },
   whip: { name: '鞭', cat: 'w', build(g) { rod(g, -.05, .18, .015, dark()); const pts = []; for (let i = 0; i <= 20; i++) { const t = i / 20; pts.push(new V3(Math.sin(t * 5) * .18 * t, -t * t * .9, .18 + t * 1.3)); } g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, .009, 6), mat('#5E4634'))); } },
   whisk: { name: '拂尘', cat: 'w', build(g) { rod(g, -.08, .3, .012, mat('#C9A227')); const t = new THREE.Mesh(new THREE.ConeGeometry(.07, .55, 12, 1, true), mat('#F4F1EA', { side: THREE.DoubleSide })); t.rotation.x = Math.PI / 2; t.position.z = -.34; g.add(t); } },
@@ -918,6 +921,88 @@ const PROPS = {
     for (let i = 0; i < 18; i++) { const a = i / 18 * 6.28 + R() * .3, r = 1 + R() * .6, s = .3 + R() * .35; const m = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), M); m.scale.set(s * 1.3, s, s * 1.3); m.position.set(Math.cos(a) * r, s * .7, Math.sin(a) * r); g.add(m); }
   } },
 };
+/* ============ 弓：能拉开的弓（手里的弓和「光弓」特效共用） ============ */
+// weapon frame: grip at the origin, limbs along z, string on the +y side (the archer), arrows fly toward -y. draw = 0..100
+function buildBow(g, o) {
+  const WM = o.wood || mat('#6B4A32'), SM = o.string || mat('#EDE6D6'), R = o.r || .014, limb = new THREE.Mesh(new THREE.BufferGeometry(), WM), str = new THREE.Mesh(new THREE.BufferGeometry(), SM), halo = o.halo ? new THREE.Mesh(new THREE.BufferGeometry(), glow(o.halo, .22)) : null;
+  g.add(limb); g.add(str); if (halo) g.add(halo);
+  rod(g, -.07, .07, R * 1.5, o.grip || mat('#3A2A1E'));
+  const ar = new THREE.Group(); ar.rotation.x = Math.PI / 2; g.add(ar); // arrow built along +z, turned to fly along -y
+  if (o.lightArrow) { rod(ar, -.2, 1.15, .022, mat(o.lightArrow, { emissive: o.lightArrow, emissiveIntensity: 1 })); const hd = new THREE.Mesh(new THREE.ConeGeometry(.07, .3, 8), mat(o.lightArrow, { emissive: o.lightArrow, emissiveIntensity: 1 })); hd.rotation.x = Math.PI / 2; hd.position.z = 1.27; ar.add(hd); const gl = new THREE.Mesh(new THREE.CylinderGeometry(.11, .035, 1.6, 10, 1, true), glow(o.lightArrow, .4)); gl.rotation.x = Math.PI / 2; gl.position.z = .55; ar.add(gl); }
+  else PROPS.arrow.build(ar);
+  const upd = v => {
+    const d = Math.max(0, Math.min(1, v / 100)), tz = .72 - d * .12, ty = .22 + d * .1, pull = d * .55 * (o.pullK || 1);
+    const lc = new THREE.QuadraticBezierCurve3(new V3(0, ty, -tz), new V3(0, -.12 - d * .05, 0), new V3(0, ty, tz));
+    limb.geometry.dispose(); limb.geometry = new THREE.TubeGeometry(lc, 24, R, 6);
+    if (halo) { halo.geometry.dispose(); halo.geometry = new THREE.TubeGeometry(lc, 24, R * 4.5, 8); }
+    const cp = new THREE.CurvePath(); cp.add(new THREE.LineCurve3(new V3(0, ty, -tz), new V3(0, ty + pull, 0))); cp.add(new THREE.LineCurve3(new V3(0, ty + pull, 0), new V3(0, ty, tz)));
+    str.geometry.dispose(); str.geometry = new THREE.TubeGeometry(cp, 6, o.stringR || .003, 4);
+    ar.visible = d > .03; ar.position.set(0, ty + pull - .15, 0);
+  };
+  upd(0); g.userData.parts = Object.assign(g.userData.parts || {}, { draw: { fn: upd } });
+}
+Object.assign(PROPS, {
+  guanggong: { name: '光弓', cat: 'k', col: '#FFD36A', len: ['弓高', .8, 12, 3, 'm'], parts: [['draw', '拉弓', 100, '%']], place: [1.3, 1.5], build(g, d) {
+    const c = d.col || '#FFD36A', k = (d.len || 3) / 1.44, w = new THREE.Group(); w.rotation.x = -Math.PI / 2; w.scale.setScalar(k); g.add(w);
+    buildBow(w, { wood: mat(c, { emissive: c, emissiveIntensity: .8, metalness: .5, roughness: .3 }), string: mat(lite(c, .7), { emissive: lite(c, .7), emissiveIntensity: 1 }), grip: mat(lite(c, .3), { emissive: c, emissiveIntensity: .6 }), r: .02, stringR: .004, halo: c, lightArrow: lite(c, .6), pullK: 2.6 }); g.userData.parts = w.userData.parts;
+    for (const s of [-1, 1]) { const tz = new THREE.Mesh(new THREE.CylinderGeometry(.012, .005, .22, 6), mat('#C8283A')); tz.position.set(0, .2, s * .66); w.add(tz); } // red tassels on the tips
+  } },
+  moon: { name: '月亮', cat: 'a', sky: [100, 9], col: '#E8EBF4', len: ['半径', 3, 80, 20, 'm'], seeded: true, build(g, d) {
+    const R = d.len || 20, c = d.col || '#E8EBF4', tex = moonTex(d.seed || 1), m = new THREE.Mesh(new THREE.SphereGeometry(R, 56, 36), new THREE.MeshBasicMaterial({ map: tex, color: c })); m.name = 'noShadow'; g.add(m);
+    for (const [k, op] of [[1.05, .2], [1.16, .1], [1.34, .05]]) { const h2 = new THREE.Mesh(new THREE.SphereGeometry(R * k, 40, 24), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, depthWrite: false, side: THREE.BackSide })); h2.name = 'noShadow'; g.add(h2); }
+  } },
+  sun: { name: '太阳', cat: 'a', sky: [100, 10], col: '#FFB347', len: ['半径', 3, 80, 12, 'm'], build(g, d) {
+    const R = d.len || 12, c = d.col || '#FFB347', m = new THREE.Mesh(new THREE.SphereGeometry(R, 40, 28), new THREE.MeshBasicMaterial({ color: lite(c, .55) })); m.name = 'noShadow'; g.add(m);
+    for (const [k, op] of [[1.12, .35], [1.4, .18], [1.9, .08]]) { const h2 = new THREE.Mesh(new THREE.SphereGeometry(R * k, 32, 20), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, depthWrite: false, side: THREE.BackSide })); h2.name = 'noShadow'; g.add(h2); }
+  } },
+  planet: { name: '星球', cat: 'a', sky: [120, 14], col: '#C98A5A', len: ['半径', 3, 80, 20, 'm'], seeded: true, build(g, d) {
+    const R = d.len || 20, c = d.col || '#C98A5A', m = new THREE.Mesh(new THREE.SphereGeometry(R, 48, 32), new THREE.MeshBasicMaterial({ map: bandTex(d.seed || 3, c) })); m.name = 'noShadow'; g.add(m);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(R * 1.35, R * 2.1, 80), new THREE.MeshBasicMaterial({ color: lite(c, .4), transparent: true, opacity: .55, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = Math.PI / 2 - .35; ring.rotation.y = .2; ring.name = 'noShadow'; g.add(ring);
+    const h2 = new THREE.Mesh(new THREE.SphereGeometry(R * 1.08, 32, 20), new THREE.MeshBasicMaterial({ color: lite(c, .5), transparent: true, opacity: .12, depthWrite: false, side: THREE.BackSide })); h2.name = 'noShadow'; g.add(h2);
+  } },
+  cloudsea: { name: '云海', cat: 'a', col: '#F4F6FA', len: ['范围', 4, 80, 30, 'm'], n: ['云团', 10, 200, 70], seeded: true, build(g, d) {
+    const R = d.len || 30, n = d.n || 70, rnd = rng(d.seed || 5), M = new THREE.MeshBasicMaterial({ color: d.col || '#F4F6FA', transparent: true, opacity: .75, depthWrite: false });
+    for (let i = 0; i < n; i++) { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * R, s = (.1 + rnd() * .14) * R * (1 - r / R * .5), m = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), M); m.scale.set(s * (1.2 + rnd()), s * .32, s * (1 + rnd() * .6)); m.position.set(Math.cos(a) * r, rnd() * s * .2, Math.sin(a) * r); m.name = 'noShadow'; g.add(m); }
+  } },
+  stars: { name: '夜空', cat: 'a', sky: [0, 0], col: '#FFFFFF', len: ['半径', 50, 300, 200, 'm'], n: ['星星数', 100, 3000, 1200], seeded: true, build(g, d) {
+    const n = d.n || 1200, R = d.len || 200, rnd = rng(d.seed || 7), pos = new Float32Array(n * 3);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(R * 1.02, 32, 20), new THREE.MeshBasicMaterial({ color: '#0B1228', side: THREE.BackSide, depthWrite: false })); dome.name = 'noShadow'; dome.renderOrder = -2; g.add(dome);
+    for (let i = 0; i < n; i++) { const u = rnd() * 2 - 1, a = rnd() * 6.283, r = Math.sqrt(1 - u * u); pos[i * 3] = Math.cos(a) * r * R; pos[i * 3 + 1] = u * R; pos[i * 3 + 2] = Math.sin(a) * r * R; }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); const pt = new THREE.Points(geo, new THREE.PointsMaterial({ color: d.col || '#FFFFFF', size: 3.2, sizeAttenuation: false, transparent: true, opacity: .9, depthWrite: false })); pt.frustumCulled = false; g.add(pt);
+  } },
+  ribbon: { name: '飘带', cat: 'a', hold: true, col: '#F5B8C4', len: ['长', .5, 10, 3, 'm'], seeded: true, build(g, d) {
+    const L = d.len || 3, rnd = rng(d.seed || 9), ph = rnd() * 6.28, N = 40, amp = .12 + L * .05, w0 = Math.min(.45, .12 + L * .05), pos = [], idx = [];
+    for (let i = 0; i <= N; i++) { const t = i / N, z = L * t, y = Math.sin(t * 7 + ph) * amp * t + t * t * amp * .6, x = Math.sin(t * 5 + ph * 1.7) * amp * .5 * t, w = w0 * (1 - t * .55) / 2, tw = Math.sin(t * 6 + ph) * .9; pos.push(x - Math.cos(tw) * w, y - Math.sin(tw) * w, z, x + Math.cos(tw) * w, y + Math.sin(tw) * w, z); if (i) idx.push(2 * i - 2, 2 * i, 2 * i - 1, 2 * i - 1, 2 * i, 2 * i + 1); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: d.col || '#F5B8C4', transparent: true, opacity: .88, side: THREE.DoubleSide, roughness: .5, emissive: d.col || '#F5B8C4', emissiveIntensity: .15 })); m.name = 'noShadow'; g.add(m);
+  } },
+  petals: { name: '花瓣飞舞', cat: 'a', col: '#F6B6C8', len: ['范围', .5, 30, 4, 'm'], n: ['数量', 10, 500, 120], seeded: true, build(g, d) {
+    const n = d.n || 120, R = d.len || 4, rnd = rng(d.seed || 11), sh = new THREE.Shape(); sh.moveTo(0, 0); sh.quadraticCurveTo(.5, .35, 0, 1); sh.quadraticCurveTo(-.5, .35, 0, 0);
+    const geo = new THREE.ShapeGeometry(sh), im = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.DoubleSide, transparent: true, opacity: .92 }), n), o = new THREE.Object3D(), col = new THREE.Color(), base = new THREE.Color(d.col || '#F6B6C8');
+    for (let i = 0; i < n; i++) { const a = rnd() * 6.283, u = rnd() * 2 - 1, r = Math.cbrt(rnd()) * R, s = (.1 + rnd() * .1) * Math.max(.6, Math.min(2.5, R / 4)); o.position.set(Math.cos(a) * Math.sqrt(1 - u * u) * r, 1 + u * r * .8, Math.sin(a) * Math.sqrt(1 - u * u) * r); o.rotation.set(rnd() * 6.28, rnd() * 6.28, rnd() * 6.28); o.scale.setScalar(s); o.updateMatrix(); im.setMatrixAt(i, o.matrix); im.setColorAt(i, col.copy(base).offsetHSL((rnd() - .5) * .04, 0, (rnd() - .5) * .12)); }
+    im.name = 'noShadow'; im.frustumCulled = false; g.add(im);
+  } },
+  sparkle: { name: '星尘光点', cat: 'a', col: '#FFE9A8', len: ['范围', .5, 30, 3, 'm'], n: ['数量', 10, 600, 120], seeded: true, build(g, d) {
+    const n = d.n || 120, R = d.len || 3, rnd = rng(d.seed || 13), im = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 6, 4), new THREE.MeshBasicMaterial({ color: d.col || '#FFE9A8', transparent: true, opacity: .95 }), n), o = new THREE.Object3D();
+    for (let i = 0; i < n; i++) { const a = rnd() * 6.283, u = rnd() * 2 - 1, r = Math.cbrt(rnd()) * R, s = (.014 + rnd() * .03) * Math.max(.6, Math.min(3, R / 3)); o.position.set(Math.cos(a) * Math.sqrt(1 - u * u) * r, 1.2 + u * r * .8, Math.sin(a) * Math.sqrt(1 - u * u) * r); o.scale.setScalar(s); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }
+    im.name = 'noShadow'; im.frustumCulled = false; g.add(im);
+  } },
+});
+const moonTexC = new Map(), bandTexC = new Map();
+function moonTex(seed) {
+  if (moonTexC.has(seed)) return moonTexC.get(seed);
+  const W = 1024, H = 512, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), rnd = rng(seed);
+  const gr = x.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#C9CCD6'); gr.addColorStop(.5, '#D8DAE2'); gr.addColorStop(1, '#BFC2CD'); x.fillStyle = gr; x.fillRect(0, 0, W, H);
+  for (let i = 0; i < 9; i++) { const cx = rnd() * W, cy = H * (.25 + rnd() * .5), r = 40 + rnd() * 90; const g2 = x.createRadialGradient(cx, cy, 0, cx, cy, r); g2.addColorStop(0, 'rgba(120,124,140,.55)'); g2.addColorStop(1, 'rgba(120,124,140,0)'); x.fillStyle = g2; x.fillRect(cx - r, cy - r, 2 * r, 2 * r); }
+  for (let i = 0; i < 260; i++) { const cx = rnd() * W, cy = rnd() * H, r = 2 + rnd() * rnd() * 30; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fillStyle = 'rgba(105,108,124,.22)'; x.fill(); x.beginPath(); x.arc(cx - r * .12, cy - r * .12, r * .86, 0, 7); x.fillStyle = 'rgba(235,237,245,.18)'; x.fill(); x.lineWidth = Math.max(1, r * .1); x.strokeStyle = 'rgba(80,84,100,.25)'; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; moonTexC.set(seed, t); return t;
+}
+function bandTex(seed, col) {
+  const key = seed + col; if (bandTexC.has(key)) return bandTexC.get(key);
+  const c = document.createElement('canvas'); c.width = 512; c.height = 256; const x = c.getContext('2d'), rnd = rng(seed), base = new THREE.Color(col);
+  for (let y = 0; y < 256; y += 4) { const k = (rnd() - .5) * .35 + Math.sin(y / 256 * 18 + seed) * .08; x.fillStyle = '#' + base.clone().offsetHSL(0, 0, k).getHexString(); x.fillRect(0, y, 512, 4); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; bandTexC.set(key, t); return t;
+}
 function buildProp(d) {
   const g = new THREE.Group(), def = PROPS[d.type]; def.build(g, d);
   g.traverse(m => { if (m.isMesh) { const tr = m.material && m.material.transparent; m.castShadow = !tr && d.type !== 'crack' && m.name !== 'noShadow'; m.receiveShadow = !tr || m.name === 'shadowCatcher'; m.userData = { pick: def.nopick ? null : 'prop', prop: d.id, shared: !!(m.userData && m.userData.shared) }; } });
@@ -954,6 +1039,87 @@ function applyCam(cam, c, aspect) {
   cam.lookAt(new V3().fromArray(c.t)); cam.rotateZ((c.roll || 0) * D); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
 }
 
+/* ============ 动作轨迹：把手、脚、兵器尖划过的路线画出来（给 Gemini 看清这一招怎么动的） ============ */
+const TRAIL_J = [['rWr', '右手', '#FFD36A'], ['lWr', '左手', '#7FC8FF'], ['rAn', '右脚', '#FF8A5C'], ['lAn', '左脚', '#7FE0A8'], ['head', '头', '#F2F6FA'], ['tip', '兵器尖', '#FF5A45']];
+const tipCache = new Map();
+function tipLen(Pr) {
+  const d = Pr.d, key = d.type + '|' + (d.len || '') + '|' + (d.col || ''); if (tipCache.has(key)) return tipCache.get(key);
+  const t = buildProp(Object.assign({}, d, { p: [0, 0, 0], q: [0, 0, 0, 1], s: [1, 1, 1], attach: null })).obj; t.updateMatrixWorld(true);
+  const b = new THREE.Box3().setFromObject(t), z = b.isEmpty() ? .5 : b.max.z; dispose(t); tipCache.set(key, z); return z;
+}
+function trailPoint(P, j, props, v) {
+  if (j === 'head') return P.joints.head.localToWorld(v.set(0, .1, 0));
+  if (j === 'tip') { const Pr = props.find(x => x.d.attach && x.d.attach.person === P.d.id && x.obj.visible); return Pr ? Pr.obj.localToWorld(v.set(0, 0, tipLen(Pr))) : null; }
+  return P.joints[j] ? P.joints[j].getWorldPosition(v) : null;
+}
+function trailTracks(frames) {
+  const list = (doc.trails || []).filter(tr => frames.some(f => f.people.some(p => p.id === tr.pid)));
+  if (!list.length || frames.length < 2) return [];
+  const out = list.map(tr => ({ tr, ts: [], pts: [], kf: [], col: (TRAIL_J.find(x => x[0] === tr.j) || [0, 0, '#FFD36A'])[2] })), v = new V3(); let T = 0;
+  for (let i = 0; i < frames.length - 1; i++) {
+    const seg = buildSeg(frames[i], frames[i + 1]), dur = frameDur(i), K = Math.max(8, Math.min(60, Math.round(dur * 30)));
+    for (let k = i ? 1 : 0; k <= K; k++) {
+      seg.set(k / K); seg.group.updateMatrixWorld(true);
+      for (const o of out) { const P = seg.people.find(x => x.d.id === o.tr.pid); if (!P || !P.root.visible) continue; const w = trailPoint(P, o.tr.j, seg.props, v); if (!w) continue; if (k === K || (!i && !k)) o.kf.push(o.pts.length); o.ts.push(T + k / K * dur); o.pts.push(w.toArray()); }
+    }
+    T += dur; dispose(seg.group);
+  }
+  return out.filter(o => o.pts.length > 1);
+}
+// a tube that gets thicker toward its head (taper) or a thin even line
+function trailTube(pts, col, r0, r1, op) {
+  const n = pts.length; if (n < 2) return null; const S = 7, pos = [], idx = [], P = pts.map(a => a.isVector3 ? a : new V3().fromArray(a));
+  let nrm = null;
+  for (let i = 0; i < n; i++) {
+    const t = P[Math.min(n - 1, i + 1)].clone().sub(P[Math.max(0, i - 1)]); if (t.lengthSq() < 1e-12) t.set(0, 0, 1); t.normalize();
+    if (!nrm) { nrm = new V3().crossVectors(t, Math.abs(t.y) > .9 ? new V3(1, 0, 0) : new V3(0, 1, 0)).normalize(); } else { nrm.addScaledVector(t, -t.dot(nrm)); if (nrm.lengthSq() < 1e-8) nrm.set(1, 0, 0).addScaledVector(t, -t.x); nrm.normalize(); }
+    const bn = new V3().crossVectors(t, nrm), r = r0 + (r1 - r0) * (i / (n - 1));
+    for (let s = 0; s < S; s++) { const a = s / S * Math.PI * 2, c = Math.cos(a) * r, d = Math.sin(a) * r; pos.push(P[i].x + nrm.x * c + bn.x * d, P[i].y + nrm.y * c + bn.y * d, P[i].z + nrm.z * c + bn.z * d); }
+  }
+  for (let i = 0; i < n - 1; i++) for (let s = 0; s < S; s++) { const a = i * S + s, b = i * S + (s + 1) % S, c = a + S, d = b + S; idx.push(a, c, b, b, c, d); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false, depthTest: false, side: THREE.DoubleSide })); m.renderOrder = 999; m.name = 'noShadow'; m.userData.shared = false; m.frustumCulled = false; return m;
+}
+function trailDot(p, col, r) { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .9, depthTest: false })); m.position.fromArray(p); m.renderOrder = 1000; m.frustumCulled = false; return m; }
+// the swoosh at time T: the last `len` seconds of the path, thin at the tail, thick at the head
+function trailWindow(o, T, len) {
+  const { ts, pts } = o; if (T < ts[0]) return []; const out = [], t0 = Math.max(ts[0], T - len), lerp = (a, b, f) => a.map((x, i) => x + (b[i] - x) * f);
+  const at = t => { let i = 0; while (i < ts.length - 2 && ts[i + 1] < t) i++; const f = ts[i + 1] > ts[i] ? Math.min(1, Math.max(0, (t - ts[i]) / (ts[i + 1] - ts[i]))) : 0; return lerp(pts[i], pts[i + 1], f); };
+  out.push(at(t0)); for (let i = 0; i < ts.length; i++) if (ts[i] > t0 && ts[i] < Math.min(T, ts[ts.length - 1])) out.push(pts[i]); out.push(at(Math.min(T, ts[ts.length - 1]))); return out;
+}
+function trailSwoosh(tracks, T, len) {
+  const g = new THREE.Group(); g.name = 'trails';
+  for (const o of tracks) { const m = trailTube(trailWindow(o, T, len), o.col, .004, .05, .7); if (m) g.add(m); }
+  return g;
+}
+// editor: the whole path across the frames, with a dot on every frame and a big one on the open frame
+let trailKey = '', trailTk = [], trailT = 0;
+function trailGet() { const key = JSON.stringify([doc.trails, doc.frames.map(f => [f.people, f.props.filter(d => d.attach), f.dur])]); if (key !== trailKey) { trailKey = key; trailTk = trailTracks(doc.frames); } return trailTk; }
+function trailSoon() { clearTimeout(trailT); trailT = setTimeout(trailRefresh, 120); }
+function trailRefresh() {
+  if (play || !stage) return;
+  const old = stage.scene.getObjectByName('trails'); if (old) { stage.scene.remove(old); dispose(old); }
+  if (!(doc.trails || []).length) { trailKey = ''; req(); return; }
+  const g = new THREE.Group(); g.name = 'trails';
+  for (const o of trailGet()) {
+    const m = trailTube(o.pts, o.col, .012, .012, .55); if (m) g.add(m);
+    o.kf.forEach((k, i) => g.add(trailDot(o.pts[k], i === cur ? '#FFFFFF' : o.col, i === cur ? .055 : .032)));
+  }
+  stage.scene.add(g); req();
+}
+function trailToggle(P, j) {
+  snap(); doc.trails = doc.trails || []; const i = doc.trails.findIndex(t => t.pid === P.d.id && t.j === j);
+  if (i >= 0) doc.trails.splice(i, 1); else doc.trails.push({ pid: P.d.id, j });
+  commit(); trailSoon(); renderInspector();
+}
+function trailInspector(el, P) {
+  const row = h('div', { class: 'presets' }), has = j => (doc.trails || []).some(t => t.pid === P.d.id && t.j === j);
+  TRAIL_J.forEach(([j, n, c]) => { const b = h('button', { text: n, 'aria-pressed': String(has(j)), style: has(j) ? 'box-shadow:inset 0 -3px 0 ' + c : '', onclick: () => trailToggle(P, j) }); row.appendChild(b); });
+  const box = h('div', { class: 'sliders' }); box.appendChild(slider('拖尾长度', .2, 2, .05, () => doc.trailLen || .6, v => { doc.trailLen = v; }, v => (+v).toFixed(2) + '秒'));
+  el.appendChild(h('section', {}, [h('h3', { text: '动作轨迹（画出手、脚、兵器划过的路线）' }), row, box,
+    h('div', { class: 'tip', text: '编辑时：整条路线是细线，每一帧一个点，白色大点是当前帧。播放和导出视频时：跟着动作拖出一条越来越粗的尾巴。导出时勾「画出动作轨迹」，Gemini 看视频就知道这一脚、这一剑是从哪划到哪的。要给生成视频用的图时，把它关掉。' })]));
+}
+
 /* ============ editor state ============ */
 let doc = store.get('pose3d.doc', null);
 let cur = 0;
@@ -979,6 +1145,7 @@ function fit() {
   renderer.setSize(w, h); persp.aspect = w / h; persp.setFocalLength(camF); persp.updateProjectionMatrix();
   const hh = 4.5; ortho.left = -hh * w / h; ortho.right = hh * w / h; ortho.top = hh; ortho.bottom = -hh; ortho.updateProjectionMatrix();
   Object.assign(labelsEl.style, { left: (r.width - w) / 2 + 'px', top: (r.height - h) / 2 + 'px', width: w + 'px', height: h + 'px' });
+  Object.assign($('#refImg').style, { left: (r.width - w) / 2 + 'px', top: (r.height - h) / 2 + 'px', width: w + 'px', height: h + 'px' });
   const al = $('#arrowLayer'), dpr = Math.min(window.devicePixelRatio || 1, 2); al.width = w * dpr; al.height = h * dpr;
   Object.assign(al.style, { width: w + 'px', height: h + 'px' }); drawArrowLayer(); // centred exactly like the 3D canvas (inset:0 + margin:auto)
   req();
@@ -1042,7 +1209,7 @@ function persist() { clearTimeout(saveT); saveT = setTimeout(() => { store.set('
 function commit() {
   const s = snap(); if (s === lastSnap) return;
   if (lastSnap) { undoS.push(lastSnap); if (undoS.length > 60) undoS.shift(); }
-  redoS.length = 0; lastSnap = s; persist(); thumbSoon(cur); updUndo();
+  redoS.length = 0; lastSnap = s; persist(); thumbSoon(cur); updUndo(); if ((doc.trails || []).length || trailKey) trailSoon();
   const pr = projs.find(x => x.id === projId); if (pr && pr.fresh) { delete pr.fresh; store.set('pose3d.projs', projs); }
 }
 function restoreSnap(s) { doc = ensureScenes(JSON.parse(s)); lastSnap = s; cur = Math.min(cur, doc.frames.length - 1); loadFrame(); buildStrip(); persist(); updUndo(); }
@@ -1061,7 +1228,7 @@ function loadFrame() {
   const fr = doc.frames[cur], o = populate(stage.scene, fr); people = o.people; props = o.props;
   camF = fr.cam.f || 35; camRoll = fr.cam.roll || 0; persp.position.fromArray(fr.cam.p); orbit.target.fromArray(fr.cam.t);
   camMode = fr.cam.mode === 'look' ? 'look' : 'orbit'; orbit.enableZoom = camMode !== 'look'; orbit.rotateSpeed = camMode === 'look' ? -.5 : 1; orbit.update(); syncCamMode();
-  arrowSel = -1; syncCamUI(); fit(); select(null); $('#durIn').value = frameDur(cur);
+  arrowSel = -1; syncCamUI(); fit(); select(null); $('#durIn').value = frameDur(cur); trailSoon();
 }
 
 /* ============ adding things ============ */
@@ -1086,6 +1253,7 @@ function addProp(type, opts) {
   }
   stage.scene.add(Pr.obj);
   if (def.cat === 'k' || def.cat === 'g') { placeFx(Pr, P); return Pr; }
+  if (def.sky) { const v = new V3().subVectors(t, persp.position).setY(0); if (v.lengthSq() < 1e-6) v.set(0, 0, -1); v.normalize(); const cp = persp.position; Pr.obj.position.set(def.sky[0] ? t.x + v.x * def.sky[0] : cp.x, def.sky[0] ? def.sky[1] : cp.y, def.sky[0] ? t.z + v.z * def.sky[0] : cp.z); return Pr; }
   if (type === 'mount') { const v = new V3().subVectors(t, persp.position).setY(0).normalize(); Pr.obj.position.set(t.x + v.x * 150, -20, t.z + v.z * 150); return Pr; }
   else if (type === 'cliff') { Pr.obj.position.set(t.x, 0, t.z - 3); return Pr; }
   else if (def.cat === 'o' || def.cat === 'm' || def.cat === 'x') {
@@ -1137,7 +1305,7 @@ function fxInspector(el, Pr, def) {
   if (def.n) { const [lab, mn, mx, dv] = def.n; box.appendChild(slider(lab, mn, mx, 1, () => Pr.d.n || dv, v => { Pr.d.n = v; re(); }, v => v + '把')); }
   if (def.grow) box.appendChild(slider('长出来多少', 5, 100, 5, () => Math.round((Pr.d.t == null ? 1 : Pr.d.t) * 100), v => { Pr.d.t = v / 100; re(); }, v => v + '%'));
   el.appendChild(h('section', {}, [h('h3', { text: '大小' }), box]));
-  if (def.cat === 'k') {
+  if (def.cat === 'k' || def.cat === 'a') {
     const row = h('div', { class: 'swatches' });
     FXCOL.forEach(([n, c]) => row.appendChild(h('button', { class: 'sw', title: n, 'aria-pressed': String((Pr.d.col || def.col) === c), style: 'background:' + c, onclick: () => { Pr.d.col = c; re(); renderInspector(); commit(); } })));
     el.appendChild(h('section', {}, [h('h3', { text: '颜色（描述里会写成「' + fxColWord(Pr.d.col || def.col) + '色' + propName(Pr.d) + '」）' }), row,
@@ -1194,7 +1362,7 @@ function fillAdd(el, cat) {
   el.innerHTML = '';
   for (const k in PROPS) if (PROPS[k].cat === cat) { const b = document.createElement('button'); b.textContent = PROPS[k].name; b.onclick = () => { const Pr = addProp(k); select({ type: 'prop', Pr }); commit(); }; el.appendChild(b); }
 }
-fillAdd($('#addWeapons'), 'w'); fillAdd($('#addScene'), 's'); fillAdd($('#addFx'), 'f'); fillAdd($('#addLife'), 'o'); fillAdd($('#addBuild'), 'b'); fillAdd($('#addGu'), 'x'); fillAdd($('#addSkill'), 'k'); fillAdd($('#addGiant'), 'g');
+fillAdd($('#addWeapons'), 'w'); fillAdd($('#addScene'), 's'); fillAdd($('#addFx'), 'f'); fillAdd($('#addLife'), 'o'); fillAdd($('#addBuild'), 'b'); fillAdd($('#addGu'), 'x'); fillAdd($('#addSkill'), 'k'); fillAdd($('#addGiant'), 'g'); fillAdd($('#addSky'), 'a');
 $('#addM').onclick = () => { const P = addPerson('m'); select({ type: 'joint', P, joint: 'root' }); commit(); };
 $('#addF').onclick = () => { const P = addPerson('f'); select({ type: 'joint', P, joint: 'root' }); commit(); };
 const propName = d => d.label || PROPS[d.type].name;
@@ -1253,7 +1421,7 @@ function renderInspector() {
   }
   if (sel.type === 'prop') {
     const Pr = sel.Pr, def = PROPS[Pr.d.type];
-    el.appendChild(h('div', { class: 'jt' }, [h('b', { text: propName(Pr.d) }), h('span', { class: 'muted', text: def.cat === 'f' ? '破坏 / 特效' : def.cat === 'k' ? '技能特效' : def.cat === 'g' ? '巨兽' : def.cat === 'w' ? '兵器' : def.cat === 'b' ? '搭建' : def.cat === 'p' ? '照片场景' : '场景' })]));
+    el.appendChild(h('div', { class: 'jt' }, [h('b', { text: propName(Pr.d) }), h('span', { class: 'muted', text: def.cat === 'f' ? '破坏 / 特效' : def.cat === 'k' ? '技能特效' : def.cat === 'g' ? '巨兽' : def.cat === 'w' ? '兵器' : def.cat === 'b' ? '搭建' : def.cat === 'p' ? '照片场景' : def.cat === 'a' ? '天空·氛围' : '场景' })]));
     el.appendChild(h('div', { class: 'row' }, [btn('改名', () => ask('它在戏里叫什么？（和提示词、参考图的名字一字不差，比如「山门」「石柱」）', propName(Pr.d)).then(v => { if (v == null) return; if (v && v !== def.name) Pr.d.label = v; else delete Pr.d.label; renderOutline(); renderInspector(); commit(); }))]));
     el.appendChild(h('section', {}, [h('h3', { text: '拖动方式' }), modeRow([['move', '移动'], ['rotate', '转动'], ['scale', '缩放']])]));
     if (Pr.d.set) el.appendChild(h('section', {}, [h('h3', { text: '属于布景「' + Pr.d.set + '」（每一帧都一样）' }), h('div', { class: 'row' }, [
@@ -1261,7 +1429,7 @@ function renderInspector() {
       btn('拆掉整套布景', () => { if (confirm('拆掉「' + Pr.d.set + '」整套布景（所有帧）？可以撤销')) removeSet(Pr.d.set); }, 'danger')])]));
     if (Pr.d.type === 'bwall') wallInspector(el, Pr);
     if (Pr.d.type === 'photo') photoInspector(el, Pr);
-    if (def.cat === 'k' || def.cat === 'g') fxInspector(el, Pr, def);
+    if (def.cat === 'k' || def.cat === 'g' || def.cat === 'a') fxInspector(el, Pr, def);
     if (Pr.d.type === 'slab' || Pr.d.type === 'bldg') {
       const box = h('div', { class: 'sliders' }), re = () => rebuildProp(Pr);
       box.appendChild(slider('宽', 1, 40, .1, () => Pr.d.w || (Pr.d.type === 'slab' ? 6 : 10), v => { Pr.d.w = v; re(); }, v => (+v).toFixed(1) + 'm'));
@@ -1278,8 +1446,8 @@ function renderInspector() {
     }
     if (def.parts) {
       const box = h('div', { class: 'sliders' });
-      for (const [k, n, mx] of def.parts) box.appendChild(slider(n, 0, mx, 1, () => (Pr.d.open && Pr.d.open[k]) || 0, v => { Pr.d.open = Object.assign({}, Pr.d.open, { [k]: v }); applyParts(Pr.obj, Pr.d); }));
-      el.appendChild(h('section', {}, [h('h3', { text: '开合（每一帧可以不一样，播放时会慢慢打开）' }), box]));
+      for (const [k, n, mx, u] of def.parts) box.appendChild(slider(n, 0, mx, 1, () => (Pr.d.open && Pr.d.open[k]) || 0, v => { Pr.d.open = Object.assign({}, Pr.d.open, { [k]: v }); applyParts(Pr.obj, Pr.d); }, u ? v => Math.round(v) + u : undefined));
+      el.appendChild(h('section', {}, [h('h3', { text: def.parts[0][3] ? '拉弓（每一帧可以不一样，播放时弦慢慢拉开）' : '开合（每一帧可以不一样，播放时会慢慢打开）' }), box]));
     }
     if (def.seats) el.appendChild(h('div', { class: 'tip', text: '让人坐上去：先选中人物，在右边「坐上去 / 躺上去」里点座位。' }));
     if (def.cat === 'w' || def.hold) {
@@ -1332,6 +1500,7 @@ function renderInspector() {
   const sg = h('div', { class: 'presets' }); SKILLS.forEach(tp => sg.appendChild(h('button', { text: tp.name, title: tp.tip || '', onclick: () => applyTemplate(P, tp) })));
   el.appendChild(h('section', {}, [h('h3', { text: '技能招式（起手→发招→命中，特效一帧帧跟着出来）' }), sg,
     h('div', { class: 'tip', text: '会转身对准离他最近的人打过去。特效的颜色、大小加完以后可以点选再改。' })]));
+  trailInspector(el, P);
   el.appendChild(h('section', {}, [h('h3', { text: '连续动作（从这一帧往后自动加几帧）' }), tg, tchips,
     h('div', { class: 'tip', text: '只动这个人；新加的帧里其他人原地不动，可以再去调。「下车」要先让他坐进车里，「拔剑」「打电话」会自动给他兵器或手机。' })]));
 
@@ -1391,7 +1560,7 @@ function renderInspector() {
 }
 
 /* ============ camera bar ============ */
-function syncCamUI() { $('#focal').value = camF; $('#focalO').textContent = camF + 'mm'; $('#roll').value = camRoll; $('#rollO').textContent = camRoll + '°'; $('#gridChk').checked = doc.grid !== false; stage.gridH.visible = doc.grid !== false; $('#nameChk').checked = showNames; }
+function syncCamUI() { $('#focal').value = camF; $('#focalO').textContent = camF + 'mm'; $('#roll').value = camRoll; $('#rollO').textContent = camRoll + '°'; $('#gridChk').checked = doc.grid !== false; $('#groundChk').checked = doc.ground !== false; stage.gridH.visible = doc.grid !== false; $('#nameChk').checked = showNames; }
 let camMode = 'orbit';
 function syncCamMode() {
   document.querySelectorAll('#camModeSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.c === camMode)));
@@ -1500,6 +1669,7 @@ $('#focal').oninput = e => { camF = +e.target.value; persp.setFocalLength(camF);
 $('#focal').onchange = commit;
 $('#roll').oninput = e => { camRoll = +e.target.value; $('#rollO').textContent = camRoll + '°'; req(); };
 $('#roll').onchange = commit;
+$('#groundChk').onchange = e => { doc.ground = e.target.checked; photoLook(stage.scene, props.find(Pr => Pr.d.type === 'photo') && props.find(Pr => Pr.d.type === 'photo').d); req(); commit(); };
 $('#gridChk').onchange = e => { doc.grid = e.target.checked; stage.gridH.visible = doc.grid; req(); commit(); };
 $('#nameChk').onchange = e => { showNames = e.target.checked; store.set('pose3d.names', showNames); req(); };
 orbit.addEventListener('end', () => commit());
@@ -1521,6 +1691,7 @@ function offRenderer() { if (!xr) { xr = new THREE.WebGLRenderer({ antialias: tr
 function renderFrameCanvas(fr, w, hgt, opt) {
   const st = makeStage(opt.grid), o = populate(st.scene, fr), cam = new THREE.PerspectiveCamera(40, w / hgt, .05, 400);
   applyCam(cam, fr.cam, w / hgt);
+  if (opt.trails && (doc.trails || []).length) { const fi = doc.frames.indexOf(fr), g = new THREE.Group(); for (const t of trailGet()) { const m = trailTube(t.pts, t.col, .014, .014, .7); if (m) g.add(m); t.kf.forEach((k, i) => g.add(trailDot(t.pts[k], i === fi ? '#FFFFFF' : t.col, i === fi ? .06 : .035))); } st.scene.add(g); }
   // render bigger and shrink (supersampling) so edges come out smooth; keep the buffer within what GPUs allow
   const r = offRenderer(), mt = r.capabilities.maxTextureSize || 4096, ss = opt.ss ? Math.max(1, Math.min(opt.ss, mt / Math.max(w, hgt), 8192 / Math.max(w, hgt))) : 1;
   r.setPixelRatio(ss); r.setSize(w, hgt, false); r.render(st.scene, cam);
@@ -2263,7 +2434,7 @@ const BG0 = new THREE.Color('#E9EBEE'), GROUND0 = new THREE.Color('#D9D5CD');
 function photoLook(scene, d) {
   const gr = scene.userData.ground || (scene.userData.ground = scene.getObjectByName('ground')); if (!gr) return;
   const P = d && photoOf(d), flat = P && !P.m.pano;
-  gr.visible = !d || !!flat; gr.material.color.copy(flat ? P.floorCol : GROUND0); gr.position.y = flat ? -.02 : 0; gr.receiveShadow = !flat;
+  gr.visible = doc.ground !== false && (!d || !!flat); gr.material.color.copy(flat ? P.floorCol : GROUND0); gr.position.y = flat ? -.02 : 0; gr.receiveShadow = !flat;
   if (scene.background && scene.background.isColor) scene.background.copy(flat ? P.bgCol : BG0);
   const gh = scene.userData.grid || (scene.userData.grid = scene.getObjectByName('grid')); if (gh) gh.position.y = d ? -1e4 : .002; // out of sight: grid lines would draw over the photo's floor and float outside its walls
 }
@@ -2348,6 +2519,29 @@ $('#panoBtn').onclick = () => { $('#photoIn').dataset.pano = '1'; $('#photoIn').
 $('#photoBtn').onclick = () => { $('#photoIn').dataset.pano = ''; $('#photoIn').click(); };
 $('#photoIn').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) importPhoto(f, !!$('#photoIn').dataset.pano); };
 renderPhotoLib();
+
+/* ============ 参考图描摹：把姿势参考图半透明叠在画面上 ============ */
+const refSet = Object.assign({ on: true, op: .5, s: 1, x: 0, y: 0, fill: false }, store.get('pose3d.ref', {})); let refUrl = null;
+function refApply() {
+  const im = $('#refImg'), has = !!refUrl; im.hidden = !has || !refSet.on;
+  if (has) { if (im.dataset.u !== refUrl) { im.src = refUrl; im.dataset.u = refUrl; } im.style.opacity = refSet.op; im.style.objectFit = refSet.fill ? 'cover' : 'contain'; im.style.transform = `translate(${refSet.x}%, ${refSet.y}%) scale(${refSet.s})`; }
+  $('#refTog').hidden = $('#refDel').hidden = !has; $('#refTog').textContent = refSet.on ? '隐藏' : '显示'; $('#refSl').hidden = !has;
+  store.set('pose3d.ref', refSet);
+}
+async function refLoad(blob) { if (refUrl) URL.revokeObjectURL(refUrl); refUrl = blob ? URL.createObjectURL(blob) : null; refApply(); }
+function refBuildUI() {
+  const el = $('#refSl'); el.innerHTML = '';
+  const row = (lab, mn, mx, st, k, fmt) => { const inp = h('input', { type: 'range', min: mn, max: mx, step: st }), out = h('output'); inp.value = refSet[k]; out.textContent = fmt(refSet[k]); inp.oninput = () => { refSet[k] = +inp.value; out.textContent = fmt(refSet[k]); refApply(); }; el.appendChild(h('label', { class: 'sl' }, [h('span', { text: lab }), inp, out])); };
+  row('透明度', .1, 1, .05, 'op', v => Math.round(v * 100) + '%'); row('大小', .3, 3, .02, 's', v => Math.round(v * 100) + '%');
+  row('左右', -100, 100, 1, 'x', v => v + '%'); row('上下', -100, 100, 1, 'y', v => v + '%');
+  el.appendChild(h('div', { class: 'row' }, [btn('图铺满画面（会裁边）', () => { refSet.fill = !refSet.fill; refApply(); }), btn('归位', () => { Object.assign(refSet, { s: 1, x: 0, y: 0 }); refBuildUI(); refApply(); })]));
+  el.appendChild(h('div', { class: 'tip', text: '只在编辑时显示，导出的图和视频里没有它。图带黑边就用「大小」「上下」放大对齐；先对准头和脚，再摆中间的关节。' }));
+}
+$('#refBtn').onclick = () => $('#refIn').click();
+$('#refIn').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (!/^image\//.test(f.type)) { toast('请选一张图片'); return; } try { await idb.put('refimg', { name: f.name, buf: await f.arrayBuffer(), type: f.type, kind: 'ref' }); } catch (er) {} refSet.on = true; await refLoad(f); toast('参考图放上去了。用「透明度」调淡，照着摆'); };
+$('#refTog').onclick = () => { refSet.on = !refSet.on; refApply(); };
+$('#refDel').onclick = async () => { await idb.del('refimg').catch(() => {}); await refLoad(null); };
+refBuildUI(); refApply(); idb.get('refimg').then(r => { if (r && r.buf) refLoad(new Blob([r.buf], { type: r.type || 'image/png' })); }).catch(() => {});
 view.addEventListener('dragover', e => { if (e.dataTransfer && [...e.dataTransfer.items].some(i => i.kind === 'file')) { e.preventDefault(); view.classList.add('drop'); } });
 view.addEventListener('dragleave', () => view.classList.remove('drop'));
 view.addEventListener('drop', e => { e.preventDefault(); view.classList.remove('drop'); for (const f of e.dataTransfer.files) importModelFile(f); });
@@ -2470,6 +2664,7 @@ const whoIs = P => P.d.name || '人物';
 const bodyFwd = P => { const f = new V3(0, 0, 1).applyQuaternion(P.root.getWorldQuaternion(new Q())); f.y = 0; return f.lengthSq() < 1e-6 ? f.set(0, 0, 1) : f.normalize(); };
 const bodyRight = P => new V3().crossVectors(bodyFwd(P), new V3(0, 1, 0)).normalize();
 // Describe what a camera sees, in words a video model can follow. ppl: built people (world matrices fresh).
+function bowState(d) { if (d.type !== 'bow' && d.type !== 'guanggong') return ''; const v = (d.open && d.open.draw) || 0; return v >= 60 ? '（弓拉满，箭搭在弦上）' : v >= 20 ? '（弓拉开了一半）' : ''; }
 function describeShot(ppl, cam, f, prs) {
   cam.updateMatrixWorld(); cam.updateProjectionMatrix();
   const C = cam.getWorldPosition(new V3()), fw = cam.getWorldDirection(new V3()), up = new V3(0, 1, 0);
@@ -2481,7 +2676,7 @@ function describeShot(ppl, cam, f, prs) {
     P.root.updateMatrixWorld(true);
     const s = P.S.s, hc = headCenter(P);
     if (hc.distanceTo(C) < .3 * s) { pov = P; continue; }
-    const held = (prs || []).filter(Pr => Pr.d.attach && Pr.d.attach.person === P.d.id).map(Pr => (Pr.d.attach.hand === 'l' ? '左手' : '右手') + '握着' + propName(Pr.d));
+    const held = (prs || []).filter(Pr => Pr.d.attach && Pr.d.attach.person === P.d.id).map(Pr => (Pr.d.attach.hand === 'l' ? '左手' : '右手') + '握着' + propName(Pr.d) + bowState(Pr.d));
     const la = P.joints.lAn.getWorldPosition(new V3()), ra = P.joints.rAn.getWorldPosition(new V3());
     const pts = { top: P.joints.head.localToWorld(new V3(0, .22, 0)), head: hc, chest: P.joints.chest.localToWorld(new V3(0, .12, 0)), hip: P.joints.root.getWorldPosition(new V3()),
       knee: P.joints.lKn.getWorldPosition(new V3()).add(P.joints.rKn.getWorldPosition(new V3())).multiplyScalar(.5), ankle: la.y < ra.y ? la : ra };
@@ -2536,6 +2731,7 @@ function describeShot(ppl, cam, f, prs) {
   let place = null;
   for (const Pr of prs || []) {
     if (Pr.d.attach) continue;
+    if (Pr.d.type === 'stars') { things.push('背景是满天星的夜空'); continue; }
     if (Pr.d.set) { if (!place) { const b = new THREE.Box3().setFromObject(Pr.obj); if (!b.isEmpty() && b.distanceToPoint(C) < 60) place = Pr.d.set; } continue; }
     Pr.obj.updateMatrixWorld(true); const box = new THREE.Box3(); // solid parts only: fall trails and dust would blow the size up
     Pr.obj.traverse(m => { if (m.isMesh && !(m.material && m.material.isMeshBasicMaterial && m.material.transparent)) box.expandByObject(m, true); });
@@ -2544,7 +2740,7 @@ function describeShot(ppl, cam, f, prs) {
     const fr = cs.filter(v => v.z < 1); if (!fr.length) continue;
     const x0 = Math.max(-1, Math.min(...fr.map(v => v.x))), x1 = Math.min(1, Math.max(...fr.map(v => v.x))), y0 = Math.max(-1, Math.min(...fr.map(v => v.y))), y1 = Math.min(1, Math.max(...fr.map(v => v.y)));
     if (x0 >= x1 || y0 >= y1) continue; // off screen
-    const mx = (x0 + x1) / 2, ctr = box.getCenter(new V3()), dist = ctr.distanceTo(C), name = (PROPS[Pr.d.type].cat === 'k' && !Pr.d.label && Pr.d.col && Pr.d.col !== '#8E877C' ? fxColWord(Pr.d.col) + '色' : '') + propName(Pr.d), bits = [];
+    const mx = (x0 + x1) / 2, ctr = box.getCenter(new V3()), dist = ctr.distanceTo(C), name = ((PROPS[Pr.d.type].cat === 'k' || (PROPS[Pr.d.type].cat === 'a' && Pr.d.col !== PROPS[Pr.d.type].col)) && !Pr.d.label && Pr.d.col && Pr.d.col !== '#8E877C' ? fxColWord(Pr.d.col) + '色' : '') + propName(Pr.d) + bowState(Pr.d), bits = [];
     const wide = x1 - x0 > 1.4;
     bits.push(wide ? '横贯画面' : mx < -.28 ? '在画面左侧' : mx > .28 ? '在画面右侧' : '在画面中间');
     if (info.length && dist < near - .4 && box.distanceToPoint(C) < near - .3) bits.push('挡在人物前面（前景）');
@@ -2555,7 +2751,8 @@ function describeShot(ppl, cam, f, prs) {
       const w = Pr.obj.localToWorld(new V3(...st[1]));
       for (const a of info) { const r = a.P.root.position; if (Math.hypot(r.x - w.x, r.z - w.z) < .3 * a.s && Math.abs(r.y - w.y - (st[3] === 'lie' ? .13 : .09) * a.s) < .2) seated.push([a, st]); }
     }
-    const on = info.filter(a => { if (seated.some(x => x[0] === a)) return false; const ft = a.la.y < a.ra.y ? a.la : a.ra; return ft.y > .08 && ft.y < box.max.y + .15 && inXZ(ft, .05); });
+    const fxLike = pdef.cat === 'a' || pdef.cat === 'k' || pdef.cat === 'g';
+    const on = fxLike ? [] : info.filter(a => { if (seated.some(x => x[0] === a)) return false; const ft = a.la.y < a.ra.y ? a.la : a.ra; return ft.y > .08 && ft.y < box.max.y + .15 && inXZ(ft, .05); });
     if (on.length) bits.push(on.map(a => a.P.d.name).join('和') + '站在上面');
     if (info.length >= 2) {
       const A = info[0].P.root.position, B = info[1].P.root.position, AB = new V3(B.x - A.x, 0, B.z - A.z), L = AB.length();
@@ -2564,9 +2761,9 @@ function describeShot(ppl, cam, f, prs) {
         const tall = box.max.y - box.min.y > .4, around = info.some(a => inXZ(a.P.root.position, 0));
         if (t > .25 && t < .75 && off < .4 && tall && !around && !on.length) bits.push('隔在' + info[0].P.d.name + '和' + info[1].P.d.name + '之间'); }
     }
-    if (pdef.parts) { const op = pdef.parts.filter(([k]) => ((Pr.d.open && Pr.d.open[k]) || 0) > 15).map(([, n]) => n === '开门' ? '门' : n); if (op.length) bits.push(op.join('、') + '开着'); }
+    if (pdef.parts && !pdef.parts[0][3]) { const op = pdef.parts.filter(([k]) => ((Pr.d.open && Pr.d.open[k]) || 0) > 15).map(([, n]) => n === '开门' ? '门' : n); if (op.length) bits.push(op.join('、') + '开着'); }
     for (const [a, st] of seated) bits.push(a.P.d.name + (st[3] === 'lie' ? '躺在上面' : st[0] ? '坐在' + st[0] : '坐在上面'));
-    if (box.min.y > .6) {
+    if (box.min.y > .6 && !fxLike) {
       const over = info.filter(a => { const hp = a.P.joints.head.getWorldPosition(new V3()); return ctr.y > hp.y + .2 && Math.hypot(ctr.x - hp.x, ctr.z - hp.z) < 1.2; });
       bits.push(over.length ? '悬在' + over.map(a => a.P.d.name).join('和') + '头顶上方' : '悬在半空');
     }
@@ -2736,7 +2933,7 @@ function buildSeg(A, B) {
   const cA = A.cam, cB = B.cam, pA = new V3().fromArray(cA.p), pB = new V3().fromArray(cB.p);
   const dA = new V3().fromArray(cA.t).sub(pA).normalize(), dB = new V3().fromArray(cB.t).sub(pB).normalize(), qd = new Q().setFromUnitVectors(dA, dB);
   return {
-    group: g,
+    group: g, people: o.people, props: o.props,
     set(t) {
       const e = easeIO(Math.max(0, Math.min(1, t))), late = t >= .5;
       for (const P of o.people) {
@@ -2762,15 +2959,17 @@ function buildSeg(A, B) {
   };
 }
 // a reusable player: give it a scene, it shows time T (seconds) of the whole sequence
-function makePlayer(scene) {
-  let seg = null, segI = -1;
+function makePlayer(scene, trails) {
+  let seg = null, segI = -1, tg = null; const tracks = trails && (doc.trails || []).length ? trailGet() : [];
   return {
     show(T) {
       const [i, t] = segAt(T);
       if (i !== segI) { if (seg) { scene.remove(seg.group); dispose(seg.group); } seg = buildSeg(doc.frames[i], doc.frames[i + 1]); scene.add(seg.group); segI = i; photoLook(scene, doc.frames[i].props.find(d => d.type === 'photo')); }
-      return { cam: seg.set(t), i, t };
+      const cam = seg.set(t);
+      if (tg) { scene.remove(tg); dispose(tg); tg = null; } if (tracks.length) { let T0 = 0; for (let k = 0; k < i; k++) T0 += frameDur(k); tg = trailSwoosh(tracks, T0 + t * frameDur(i), doc.trailLen || .6); scene.add(tg); }
+      return { cam, i, t };
     },
-    done() { if (seg) { scene.remove(seg.group); dispose(seg.group); } seg = null; segI = -1; }
+    done() { if (tg) { scene.remove(tg); dispose(tg); tg = null; } if (seg) { scene.remove(seg.group); dispose(seg.group); } seg = null; segI = -1; }
   };
 }
 let play = null;
@@ -2778,7 +2977,7 @@ function startPlay() {
   if (doc.frames.length < 2) { toast('至少要两帧才能动起来：点「＋ 下一帧」复制一帧，再把人摆成下一个动作'); return; }
   snap(); if (topView) setTop(false); clearScene(); tc.detach();
   const st = makeStage(doc.grid !== false);
-  play = { st, player: makePlayer(st.scene), t0: performance.now(), total: totalDur(), lastI: -1 };
+  play = { st, player: makePlayer(st.scene, true), t0: performance.now(), total: totalDur(), lastI: -1 };
   orbit.enabled = false; labelsEl.innerHTML = ''; document.body.classList.add('playing'); $('#playBtn').textContent = '■ 停止';
 }
 function stopPlay() {
@@ -2809,7 +3008,7 @@ async function exportVideo(q, opt, onProg) {
   let err = null;
   const enc = new VideoEncoder({ output: (ch, meta) => muxer.addVideoChunk(ch, meta), error: e => { err = e; } });
   enc.configure({ codec, width: W, height: H, bitrate: 12e6, framerate: fps, avc: { format: 'avc' } });
-  const st = makeStage(opt.grid), player = makePlayer(st.scene), cam = new THREE.PerspectiveCamera(40, W / H, .05, 400);
+  const st = makeStage(opt.grid), player = makePlayer(st.scene, opt.trails), cam = new THREE.PerspectiveCamera(40, W / H, .05, 400);
   const r = offRenderer();
   const c2 = document.createElement('canvas'); c2.width = W; c2.height = H; const ctx = c2.getContext('2d'); ctx.imageSmoothingQuality = 'high';
   const total = totalDur() + .5, n = Math.ceil(total * fps);
@@ -2851,7 +3050,7 @@ async function runExport() {
     if (doc.frames.length < 2) { toast('至少要两帧才能做成动作视频'); return; }
     const go = $('#expGo');
     try {
-      const v = await exportVideo(+expQ || 1.5, { grid: $('#expGrid').checked }, f => { go.textContent = '生成中 ' + Math.round(f * 100) + '%'; });
+      const v = await exportVideo(+expQ || 1.5, { grid: $('#expGrid').checked, trails: $('#expTrail').checked }, f => { go.textContent = '生成中 ' + Math.round(f * 100) + '%'; });
       if (expUrl) URL.revokeObjectURL(expUrl); expUrl = URL.createObjectURL(v.blob);
       $('#expImg').hidden = true; const vid = $('#expVid'); vid.hidden = false; vid.src = expUrl; $('#expShot').hidden = false;
       const dl = $('#expDl'); dl.href = expUrl; dl.download = '动作视频.mp4'; dl.hidden = false;
@@ -2863,7 +3062,7 @@ async function runExport() {
     return;
   }
   $('#expImg').hidden = false; $('#expVid').hidden = true;
-  const portrait = doc.aspect === '9:16', q = +expQ || 1.5, opt = { grid: $('#expGrid').checked, names: $('#expName').checked, arrows: $('#expArrow').checked, ss: 2 };
+  const portrait = doc.aspect === '9:16', q = +expQ || 1.5, opt = { grid: $('#expGrid').checked, names: $('#expName').checked, arrows: $('#expArrow').checked, trails: $('#expTrail').checked, ss: 2 };
   let out;
   if (expMode === 'one') out = renderFrameCanvas(doc.frames[cur], Math.round((portrait ? 1080 : 1920) * q), Math.round((portrait ? 1920 : 1080) * q), opt);
   else {
@@ -2937,7 +3136,7 @@ ensureScenes(doc);
 syncAspect(); fit(); lastSnap = snap(); updUndo(); buildStrip(); renderOutline(); renderInspector(); persist();
 ensureModels(doc.frames).then(modelReady);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { snap(); store.set('pose3d.doc', doc); store.set('pose3d.cur', cur); flushProject(); } });
-window.__pose = { get people() { return people; }, solveIK, select, PRESETS, applyPose, addProp, addPerson, commit, get doc() { return doc; }, get props() { return props; }, get cur() { return cur; }, applyTemplate, TEMPLATES, persp, orbit, req, seatPerson, closeUp, PROPS, modelCache };
+window.__pose = { get people() { return people; }, solveIK, select, PRESETS, applyPose, addProp, addPerson, commit, get doc() { return doc; }, get props() { return props; }, get cur() { return cur; }, applyTemplate, TEMPLATES, persp, orbit, req, seatPerson, closeUp, PROPS, modelCache, deleteProp, rebuildProp, trailToggle, trailGet, frameInfo, bowState };
 loop();
 </script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}))</script>
