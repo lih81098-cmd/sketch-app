@@ -390,6 +390,7 @@ const PRESETS = [
   { name: '蹲', y: -.57, j: { spine: [32, 0, 0], chest: [10, 0, 0], head: [-30, 0, 0], lHip: [-100, 0, 8], lKn: [130, 0, 0], lAn: [-30, 0, 0], rHip: [-100, 0, -8], rKn: [130, 0, 0], rAn: [-30, 0, 0], lSh: [-55, 0, 8], rSh: [-55, 0, -8], lEl: [-40, 0, 0], rEl: [-40, 0, 0] } },
   { name: '坐', y: -.44, j: { lHip: [-90, 0, 4], lKn: [90, 0, 0], rHip: [-90, 0, -4], rKn: [90, 0, 0], lSh: [-28, 0, 6], rSh: [-28, 0, -6], lEl: [-55, 0, 0], rEl: [-55, 0, 0] } },
   { name: '单膝跪', y: -.45, j: { lHip: [-90, 0, 6], lKn: [90, 0, 0], rHip: [0, 0, -4], rKn: [90, 0, 0], lSh: [-35, 0, 8], lEl: [-60, 0, 0], rSh: [0, 0, -8], rEl: [-10, 0, 0] } },
+  { name: '打坐', y: -.77, j: { lHip: [-110, 20, 55], lKn: [155, 0, 0], rHip: [-110, -20, -55], rKn: [155, 0, 0], lSh: [-12, 0, 26], rSh: [-12, 0, -26], lEl: [-38, 0, 0], rEl: [-38, 0, 0] } },
   { name: '躺', y: -.85, tilt: [-90, 0], j: { lSh: [0, 0, 55], rSh: [0, 0, -55], lEl: [-10, 0, 0], rEl: [-10, 0, 0] } },
 ];
 let myPoses = store.get('pose3d.mine', []); if (!Array.isArray(myPoses)) myPoses = [];
@@ -695,6 +696,37 @@ const PROPS = {
     bx(g, 2.1, .04, 1.2, 0, 2.25, .05, mat(d.col || '#C0A060')).rotation.x = .12; ['#C8352B', '#D9A441', '#6F8F5A', '#E8E0D0'].forEach((c, i) => bx(g, .25, .15, .25, -.6 + i * .4, .91, 0, mat(c)));
   } },
   yardwall: { name: '院墙', cat: 'x', build(g, d) { const w = d.w || 10; bx(g, w, 2.4, .35, 0, 1.2, 0, mat('#E8E2D4')); bx(g, w, .3, .37, 0, .15, 0, mat('#8C8378')); roof(g, w + .1, .8, .35, 2.4, mat('#3E4248')); } },
+  hbed: { name: '病床', cat: 'o', seats: [['躺下', [0, .66, .05], 0, 'lie'], ['床边', [.45, .66, .15], 90]], build(g) {
+    const M = mat('#C9CDD2'), Wt = mat('#F2F2EE'); bx(g, .95, .1, 2.05, 0, .5, 0, M); bx(g, .9, .14, 1.95, 0, .62, 0, Wt);
+    const back = new THREE.Group(); back.position.set(0, .66, -.45); back.rotation.x = -.3; g.add(back); bx(back, .88, .1, .9, 0, .02, -.45, Wt); bx(g, .5, .1, .3, 0, .9, -.9, mat('#FFFFFF'));
+    bx(g, .78, .04, .8, 0, .72, .45, mat('#9FC3D6'));
+    for (const [x, z] of [[.42, .9], [-.42, .9], [.42, -.9], [-.42, -.9]]) { bx(g, .04, .45, .04, x, .25, z, M); bx(g, .09, .09, .09, x, .045, z, mat('#3A3D42')); }
+    bx(g, .95, .5, .05, 0, .75, -1.03, M); bx(g, .95, .35, .05, 0, .68, 1.03, M); for (const x of [.5, -.5]) bx(g, .03, .2, .9, x, .82, .2, M);
+  } },
+  drip: { name: '输液架', cat: 'o', build(g) { const M = mat('#B8BEC6'); beam(g, [0, 0, 0], [0, 1.95, 0], .025, M); beam(g, [-.18, 1.95, 0], [.18, 1.95, 0], .02, M); for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; beam(g, [0, .06, 0], [Math.cos(a) * .3, .04, Math.sin(a) * .3], .02, M); } bx(g, .12, .2, .04, .15, 1.8, 0, mat('#E8F1F6', { transparent: true, opacity: .8 })); } },
+  monitor: { name: '监护仪', cat: 'o', build(g) { const M = mat('#C9CDD2'); beam(g, [0, 0, 0], [0, 1.2, 0], .03, M); bx(g, .45, .08, .45, 0, .04, 0, M); bx(g, .42, .32, .12, 0, 1.3, 0, mat('#E4E6E8')); bx(g, .34, .24, .01, 0, 1.31, .065, mat('#1F3A2E', { emissive: '#2E8A5A', emissiveIntensity: .35 })); } },
+  bcab: { name: '床头柜', cat: 'o', build(g) { bx(g, .45, .7, .45, 0, .35, 0, mat('#E4E6E8')); bx(g, .4, .02, .01, 0, .55, .23, mat('#9AA0A6')); } },
+  curtain: { name: '隔帘', cat: 'o', build(g, d) { const w = d.w || 2.2; bx(g, w, .03, .03, 0, 2.3, 0, mat('#B8BEC6')); const c = bx(g, w * .55, 2, .02, -w * .2, 1.28, 0, mat('#9FC3D6')); } },
+  counter: { name: '吧台', cat: 'o', build(g, d) { const w = d.w || 2.6; bx(g, w, 1.0, .6, 0, .5, 0, mat(d.col || '#6E5843')); bx(g, w + .1, .05, .7, 0, 1.03, 0, mat('#E8E4DC')); bx(g, .4, .45, .35, -w / 2 + .45, 1.28, 0, mat('#3A3D42')); bx(g, .25, .3, .25, w / 2 - .5, 1.2, 0, mat('#D7CBB8')); } },
+  ctbl: { name: '小圆桌', cat: 'o', build(g) { const M = mat('#3A3D42'), t = cyl(.36, .04, mat('#E8E4DC'), 24); t.position.y = .74; g.add(t); beam(g, [0, 0, 0], [0, .72, 0], .03, M); const b = cyl(.22, .03, M, 18); b.position.y = .015; g.add(b); } },
+  cave: { name: '山洞', cat: 'x', build(g, d) {
+    const R = d.r || 7, gap = 1.1, geo = new THREE.SphereGeometry(R, 22, 9, Math.PI / 2 + gap / 2, Math.PI * 2 - gap, 0, Math.PI / 2), pos = geo.attributes.position, v = new V3();
+    for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i); const n = Math.sin(v.x * 1.7 + v.z * .9) * Math.cos(v.y * 2.3 - v.x * .6) * .5 + Math.sin(v.z * 2.9 + v.y) * .25; v.multiplyScalar(1 + n * .09); v.y *= .62; pos.setXYZ(i, v.x, v.y, v.z); }
+    geo.computeVertexNormals(); const m = new THREE.Mesh(geo, mat(d.col || '#6F6A62', { flatShading: true, side: THREE.DoubleSide })); m.name = 'noShadow'; g.add(m);
+    const fl = cyl(R * 1.04, .08, mat('#7D776C'), 28); fl.position.y = .04; g.add(fl);
+    const r = rng(9); for (let i = 0; i < 9; i++) { const a = Math.PI / 2 + gap / 2 + .2 + r() * (Math.PI * 2 - gap - .4), o = new THREE.Mesh(new THREE.DodecahedronGeometry(.4 + r() * .7), mat('#6F6A62', { flatShading: true })); o.position.set(-Math.cos(a) * R * .9, .2, Math.sin(a) * R * .9); o.rotation.set(r() * 3, r() * 3, 0); g.add(o); }
+  } },
+  stonebed: { name: '石床', cat: 'x', seats: [['躺下', [0, .55, .05], 0, 'lie'], ['打坐', [0, .55, .1], 0, 'lotus']], build(g) { bx(g, 1.3, .55, 2.1, 0, .275, 0, mat('#8E877C', { flatShading: true })); bx(g, 1.1, .04, 1.9, 0, .57, 0, mat('#C9C0A8')); } },
+  cushion: { name: '蒲团', cat: 'x', seats: [['打坐', [0, .12, 0], 0, 'lotus']], build(g) { const c = new THREE.Mesh(new THREE.CylinderGeometry(.32, .34, .12, 20), mat('#C9A55A')); c.position.y = .06; g.add(c); } },
+  furnace: { name: '丹炉', cat: 'x', build(g) {
+    const B = mat('#7A5A2E', { metalness: .4, roughness: .45 }), body = new THREE.Mesh(new THREE.SphereGeometry(.75, 20, 14), B); body.scale.set(1, .85, 1); body.position.y = 1.15; g.add(body);
+    for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2 + Math.PI / 2; beam(g, [Math.cos(a) * .45, .75, Math.sin(a) * .45], [Math.cos(a) * .62, 0, Math.sin(a) * .62], .09, B); }
+    const lid = new THREE.Mesh(new THREE.ConeGeometry(.55, .5, 20), B); lid.position.y = 1.95; g.add(lid); const k = new THREE.Mesh(new THREE.SphereGeometry(.1, 10, 8), mat('#C9A227')); k.position.y = 2.25; g.add(k);
+    for (const x of [-.78, .78]) { const e = new THREE.Mesh(new THREE.TorusGeometry(.14, .035, 8, 16), B); e.position.set(x, 1.55, 0); e.rotation.y = Math.PI / 2; g.add(e); }
+    const f = bx(g, .4, .28, .02, 0, .95, .7, mat('#FF7A2E', { emissive: '#FF5A1E', emissiveIntensity: .9 }));
+  } },
+  herbcab: { name: '药柜', cat: 'x', build(g, d) { const w = d.w || 2.4, W = mat('#6B4A32'), K = mat('#C9A227'); bx(g, w, 2.2, .45, 0, 1.1, 0, W); const n = Math.round(w / .4); for (let i = 0; i < n; i++) for (let j = 0; j < 5; j++) { bx(g, w / n - .04, .36, .02, -w / 2 + (i + .5) * w / n, .35 + j * .4, .23, mat('#7E5A3E')); bx(g, .05, .05, .03, -w / 2 + (i + .5) * w / n, .35 + j * .4, .25, K); } } },
+  pool: { name: '灵泉', cat: 'x', build(g, d) { const r = d.r || 1.4, e = new THREE.Mesh(new THREE.TorusGeometry(r, .18, 8, 28), mat('#8E877C', { flatShading: true })); e.rotation.x = Math.PI / 2; e.position.y = .1; g.add(e); const w = cyl(r, .02, mat('#7FB8C9', { emissive: '#5FA8C0', emissiveIntensity: .35, transparent: true, opacity: .85 }), 28); w.position.y = .08; g.add(w); } },
   model: { name: '导入模型', cat: 'm', build(g, d) {
     const m = modelInstance(d.model); if (m) { g.add(m); return; }
     const ph = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: '#8A8F96', wireframe: true })); ph.position.y = .5; g.add(ph); g.userData.placeholder = true;
@@ -738,7 +770,7 @@ const PROPS = {
 };
 function buildProp(d) {
   const g = new THREE.Group(), def = PROPS[d.type]; def.build(g, d);
-  g.traverse(m => { if (m.isMesh) { const tr = m.material && m.material.transparent; m.castShadow = !tr && d.type !== 'crack'; m.receiveShadow = !tr; m.userData = { pick: 'prop', prop: d.id, shared: !!(m.userData && m.userData.shared) }; } });
+  g.traverse(m => { if (m.isMesh) { const tr = m.material && m.material.transparent; m.castShadow = !tr && d.type !== 'crack' && m.name !== 'noShadow'; m.receiveShadow = !tr; m.userData = { pick: 'prop', prop: d.id, shared: !!(m.userData && m.userData.shared) }; } });
   applyParts(g, d);
   g.userData.propId = d.id; g.position.fromArray(d.p); g.quaternion.fromArray(d.q); g.scale.fromArray(d.s || [1, 1, 1]);
   return { d, obj: g };
@@ -1532,6 +1564,25 @@ Object.assign(SETS, {
     put('couch', -1.3, .02, -1.4, 0); put('screen', 1.5, .02, -1.3, -30); put('fangzhuo', 1.2, .02, .9, 0); put('bench', 1.2, .02, .2, 0);
   }, people: (P, i) => ({ p: [-.5 + i * 1, .02, .3], yaw: i ? -60 : 60 }), cam: [[.5, 1.6, 5.4], [0, 1, -.8], 28] },
 });
+Object.assign(SETS, {
+  医院病房: { build(put) {
+    room(put, 6.4, 5.6, [HL(-1.4, .9, 1.8, 1.4), HL(1.4, .9, 1.8, 1.4)], [], [DOOR(1.6)], '#C9CDCF', '#EEF0F0');
+    for (const x of [-1.5, 1.5]) { put('hbed', x, .02, -1.5, 0); put('bcab', x + (x < 0 ? -.8 : .8), .02, -2.3, 0); }
+    put('drip', -.8, .02, -1.6, 0); put('monitor', -2.6, .02, -.9, 90); put('curtain', 0, .02, -1.3, 90, { w: 2.6 }); put('chair', -.6, .02, -.4, -90);
+  }, people: (P, i) => i === 0 ? { p: [-1.5, .68, -1.45], yaw: 0, lie: true } : { p: [-.6, .48, -.4], yaw: -90, sit: true }, cam: [[-.1, 1.8, 2.4], [-1.6, .7, -1.6], 24] },
+  咖啡厅: { build(put) {
+    room(put, 8, 6.4, [HL(-2.4, .5, 2.2, 2), HL(.6, .5, 2.2, 2)], [DOOR(1.8)], [], '#9A7B5B', '#E8E2D4');
+    put('counter', 2.4, .02, -2.4, 0); for (const [x, z] of [[-2.2, -1.2], [-.2, -1], [-2.4, 1.4], [.4, 1.6]]) { put('ctbl', x, .02, z, 0); put('chair', x - .6, .02, z, 90); put('chair', x + .6, .02, z, -90); }
+  }, people: (P, i) => ({ p: [-3 + i * 1.2, .48, 1.4], yaw: i ? -90 : 90, sit: true }), cam: [[1.6, 1.4, 4.6], [-2.2, .9, .6], 26] },
+  洞府: { gu: true, build(put) {
+    put('cave', 0, 0, 0, 0, { r: 7.5 }); put('stonebed', -3.2, .08, -2.6, 30); put('cushion', 0, .08, -1.2, 0); put('pool', 2.8, .08, -2.4, 0);
+    put('stonetable', 3.4, .08, 1.2, 0); put('lantern', -4.6, .08, .6, 90); put('lantern', 4.8, .08, -1, -90);
+  }, people: (P, i) => i === 0 ? { p: [0, .2, -1.2], yaw: 0, lotus: true } : { p: [1.4, .08, 1.8], yaw: -140 }, cam: [[1.2, 1.5, 5.4], [-.2, .9, -1.6], 24] },
+  炼丹房: { gu: true, build(put) {
+    room(put, 7, 6, [HL(-2.2, 1.2, 1.2, 1.4), HL(2.2, 1.2, 1.2, 1.4)], [], [DOOR(1.8)], '#6B5A48', '#E8E2D4', true);
+    put('furnace', 0, .02, -.6, 0); put('herbcab', -1, .02, -2.72, 0, { w: 3 }); put('herbcab', -3.27, .02, 0, 90, { w: 2 }); put('cushion', 0, .02, 1.3, 180); put('fangzhuo', 2.4, .02, -1.6, 0);
+  }, people: (P, i) => i === 0 ? { p: [0, .14, 1.3], yaw: 180, lotus: true } : { p: [2.2, .02, -.6], yaw: -110 }, cam: [[2.6, 1.6, 4.2], [-.2, 1, -.6], 24] },
+});
 function buildSet(key) {
   if (play) return;
   const def = SETS[key], name = key === '临街二楼' ? '临街楼房' : key;
@@ -1546,9 +1597,10 @@ function buildSet(key) {
   def.build(put);
   if (!def.people) for (const P of people) { if (P.root.position.y > BASE_Y * P.S.s + .3) P.root.position.y = BASE_Y * P.S.s; }
   if (def.people) people.forEach((P, i) => {
-    const o = def.people(P, i); if (o.j) applyPose(P, { j: o.j });
-    if (o.yaw != null) P.root.rotation.set(0, o.yaw * D, 0, 'YXZ');
-    P.root.position.set(o.p[0], o.p[1] + BASE_Y * P.S.s + (o.j && o.j === WALK_A || o.j === WALK_B ? -.02 * P.S.s : 0), o.p[2]);
+    const o = def.people(P, i); if (o.j) applyPose(P, { j: o.j }); else applyPose(P, PRESETS.find(x => x.name === (o.lie ? '躺' : o.lotus ? '打坐' : o.sit ? '坐' : '站')));
+    if (o.yaw != null) P.root.rotation.set(P.root.rotation.x, o.yaw * D, P.root.rotation.z, 'YXZ');
+    // p[1] is the floor, or the seat / bed / cushion top for sitting, lying, meditating
+    P.root.position.set(o.p[0], o.p[1] + (o.lie ? .13 : o.lotus ? .21 : o.sit ? .09 : BASE_Y + (o.j === WALK_A || o.j === WALK_B ? -.02 : 0)) * P.S.s, o.p[2]);
   });
   if (def.cam) { const [cp, ct, f] = def.cam; if (topView) setTop(false); camMode = 'orbit'; orbit.enableZoom = true; orbit.rotateSpeed = 1; syncCamMode(); camF = f; camRoll = 0; persp.setFocalLength(f); persp.updateProjectionMatrix(); persp.position.set(...cp); orbit.target.set(...ct); orbit.update(); syncCamUI(); }
   const sc = doc.scenes[doc.si]; if (/^场景\d+$/.test(sc.name)) { sc.name = name; syncSceneUI(); }
@@ -1665,13 +1717,13 @@ function wallInspector(el, Pr) {
 /* ============ sit / lie on things, close-ups ============ */
 function seatPerson(P, Pr, seat) {
   const [, p, yaw, kind, floor] = seat, s = P.S.s;
-  applyPose(P, PRESETS.find(x => x.name === (kind === 'lie' ? '躺' : '坐')));
+  applyPose(P, PRESETS.find(x => x.name === (kind === 'lie' ? '躺' : kind === 'lotus' ? '打坐' : '坐')));
   Pr.obj.updateMatrixWorld(true);
   const w = Pr.obj.localToWorld(new V3(p[0], p[1], p[2])), py = new THREE.Euler().setFromQuaternion(Pr.obj.getWorldQuaternion(new Q()), 'YXZ').y;
   P.root.rotation.set((kind === 'lie' ? -90 : 0) * D, py + yaw * D, 0, 'YXZ');
-  P.root.position.set(w.x, w.y + (kind === 'lie' ? .13 : .09) * s, w.z);
+  P.root.position.set(w.x, w.y + (kind === 'lie' ? .13 : kind === 'lotus' ? .21 : .09) * s, w.z);
   if (floor) { P.root.updateMatrixWorld(true); for (const [e, dx] of [['lAn', .12], ['rAn', -.12]]) solveIK(P, e, Pr.obj.localToWorld(new V3(p[0] + dx, floor + .08, p[2] + .55))); } // feet on the car floor, legs reaching forward
-  toast(kind === 'lie' ? '躺上去了' : '坐上去了。腿、手可以接着调，比如把一条腿伸出车门');
+  toast(kind === 'lie' ? '躺上去了' : kind === 'lotus' ? '盘腿坐好了' : '坐上去了。腿、手可以接着调，比如把一条腿伸出车门');
 }
 function closeUp(P, j, low) {
   P.root.updateMatrixWorld(true); if (topView) setTop(false);
