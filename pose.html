@@ -71,6 +71,16 @@ header{grid-area:head;display:flex;align-items:center;gap:8px;min-width:0;flex-w
 #view canvas{position:absolute;inset:0;margin:auto;border-radius:3px;box-shadow:var(--shadow);touch-action:none;display:block}
 #labels{position:absolute;pointer-events:none;overflow:hidden}
 #labels div{position:absolute;transform:translate(-50%,-100%);font-family:var(--hand);font-size:15px;color:#1C1F24;background:rgba(255,255,255,.82);padding:0 6px;border-radius:6px;white-space:nowrap}
+#view #arrowLayer{pointer-events:none;touch-action:none;box-shadow:none;border-radius:0}
+body.arrowing #view #arrowLayer{pointer-events:auto;cursor:crosshair}
+body.playing #view #arrowLayer,body.topview #view #arrowLayer{display:none}
+#arrowBtn.on{background:#E5484D;border-color:#E5484D;color:#fff}
+#arrowBar{display:none;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+body.arrowing #arrowBar{display:flex}
+body.arrowing #camHint{display:none}
+#arrowBar .sw{width:18px;height:18px;border-radius:50%;border:2px solid var(--raise);box-shadow:0 0 0 1px var(--line);padding:0}
+#arrowBar .sw[aria-pressed="true"]{box-shadow:0 0 0 2px var(--ink)}
+#arrowBar .btn{padding:2px 8px;font-size:11px}
 #topTag{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:var(--ink);color:var(--desk);padding:4px 10px;border-radius:8px;font-size:12px}
 #shotLine{display:flex;align-items:center;gap:8px;font-size:12px;min-height:22px;padding:0 4px;flex-wrap:wrap;justify-content:center}
 #shotLine .tag{color:var(--muted);flex:none}
@@ -167,13 +177,16 @@ body.playing #left,body.playing #right,body.playing #cambar,body.playing .facts,
   </aside>
 
   <section id="mid">
-    <div id="view"><div id="labels"></div><div id="topTag" hidden>俯视站位：拖动平移，滚轮缩放。再点「俯视站位」回到机位</div></div>
+    <div id="view"><div id="labels"></div><canvas id="arrowLayer"></canvas><div id="topTag" hidden>俯视站位：拖动平移，滚轮缩放。再点「俯视站位」回到机位</div></div>
     <div id="cambar">
       <label class="rng" title="焦段越大越像特写，越小越广">焦段 <input type="range" id="focal" min="14" max="135" step="1"><output id="focalO"></output></label>
       <label class="rng" title="镜头左右倾斜（荷兰角）">倾斜 <input type="range" id="roll" min="-35" max="35" step="1"><output id="rollO"></output></label>
       <div class="seg" id="camModeSeg" title="自由视角：围着人物转；原地转头：镜头不动，只转方向（方向键挪位置，滚轮前后推）"><button data-c="orbit">自由视角</button><button data-c="look">原地转头</button></div>
       <label class="chk"><input type="checkbox" id="gridChk"> 地面网格</label>
       <label class="chk"><input type="checkbox" id="nameChk"> 显示名字</label>
+      <button class="btn" id="arrowBtn" title="在画面上画箭头，标出往哪个方向动（A）">✏ 画箭头</button>
+      <span id="arrowBar">拖动画箭头，按住 Shift 画直线 · 点箭头选中后按 Delete 删除 · Esc 退出
+        <span class="seg" id="arrowCol"></span><button class="btn" id="arrowDel">删除选中</button><button class="btn" id="arrowClear">清空本帧箭头</button></span>
       <span class="muted" id="camHint">左键转视角 · 右键平移 · 滚轮推拉</span>
     </div>
     <div id="shotLine"><span class="tag">镜头说明</span><span id="shotDesc">—</span><span id="axisWarn" hidden></span><button class="btn" id="copyDesc" title="复制这一帧的镜头说明，粘进视频提示词">复制</button></div>
@@ -212,7 +225,7 @@ body.playing #left,body.playing #right,body.playing #cambar,body.playing .facts,
       <label class="chk"><input type="checkbox" id="expNum" checked> 格子标序号</label>
       <label class="chk"><input type="checkbox" id="expGrid"> 带地面网格</label>
       <label class="chk"><input type="checkbox" id="expName"> 带名字</label>
-      <label class="chk" title="按这一帧到下一帧的动作，画出手脚和身体往哪走"><input type="checkbox" id="expArrow"> 画动作箭头</label>
+      <label class="chk" title="带上你在画面上画的箭头"><input type="checkbox" id="expArrow" checked> 带箭头</label>
       <label class="chk" title="每一帧自动写一句景别、机位、人物左右站位"><input type="checkbox" id="expDesc" checked> 附镜头说明</label>
       <button class="btn primary" id="expGo">生成</button>
     </div>
@@ -520,6 +533,8 @@ function fit() {
   renderer.setSize(w, h); persp.aspect = w / h; persp.setFocalLength(camF); persp.updateProjectionMatrix();
   const hh = 4.5; ortho.left = -hh * w / h; ortho.right = hh * w / h; ortho.top = hh; ortho.bottom = -hh; ortho.updateProjectionMatrix();
   Object.assign(labelsEl.style, { left: (r.width - w) / 2 + 'px', top: (r.height - h) / 2 + 'px', width: w + 'px', height: h + 'px' });
+  const al = $('#arrowLayer'), dpr = Math.min(window.devicePixelRatio || 1, 2); al.width = w * dpr; al.height = h * dpr;
+  Object.assign(al.style, { width: w + 'px', height: h + 'px' }); drawArrowLayer(); // centred exactly like the 3D canvas (inset:0 + margin:auto)
   req();
 }
 new ResizeObserver(fit).observe(view);
@@ -574,7 +589,7 @@ function select(s) {
 let undoS = [], redoS = [], lastSnap = null, saveT = 0;
 function serFrame() {
   const fr = { people: people.map(serPerson), props: props.map(serProp), cam: { p: persp.position.toArray().map(r5), t: orbit.target.toArray().map(r5), f: camF, roll: camRoll, mode: camMode } };
-  const old = doc.frames[cur]; if (old && old.dur) fr.dur = old.dur; return fr;
+  const old = doc.frames[cur]; if (old && old.dur) fr.dur = old.dur; if (old && old.arrows && old.arrows.length) fr.arrows = old.arrows; return fr;
 }
 function snap() { doc.frames[cur] = serFrame(); return JSON.stringify(doc); }
 function persist() { clearTimeout(saveT); saveT = setTimeout(() => { store.set('pose3d.doc', doc); store.set('pose3d.cur', cur); }, 250); }
@@ -599,7 +614,7 @@ function loadFrame() {
   const fr = doc.frames[cur], o = populate(stage.scene, fr); people = o.people; props = o.props;
   camF = fr.cam.f || 35; camRoll = fr.cam.roll || 0; persp.position.fromArray(fr.cam.p); orbit.target.fromArray(fr.cam.t);
   camMode = fr.cam.mode === 'look' ? 'look' : 'orbit'; orbit.enableZoom = camMode !== 'look'; orbit.rotateSpeed = camMode === 'look' ? -.5 : 1; orbit.update(); syncCamMode();
-  syncCamUI(); fit(); select(null); $('#durIn').value = frameDur(cur);
+  arrowSel = -1; syncCamUI(); fit(); select(null); $('#durIn').value = frameDur(cur);
 }
 
 /* ============ adding things ============ */
@@ -723,7 +738,7 @@ function renderInspector() {
   const el = $('#right'); el.innerHTML = ''; sliderEls = [];
   if (!sel) {
     el.appendChild(h('section', {}, [h('h3', { text: '怎么用' }), (() => { const d = h('div', { class: 'tip' }); d.innerHTML =
-      '1. 点人物身上任意部位，就选中那个关节，拖出现的彩色圆环转动它。<br>2. 点「整体」可以移动整个人、抬到空中、转方向、翻跟头。<br>3. 选中手或脚，切到「拉动」，直接拖手脚，整条胳膊或腿跟着走。<br>4. 摆好一帧，点下面「＋ 下一帧」复制一份接着改下一招。<br><br>快捷键：<kbd>R</kbd> 转动 <kbd>G</kbd> 移动/拉动 <kbd>S</kbd> 缩放道具 <kbd>M</kbd> 镜像 <kbd>Delete</kbd> 删除 <kbd>Ctrl+Z</kbd> 撤销 <kbd>F</kbd> 镜头对准选中 <kbd>Esc</kbd> 取消选中'; return d; })()]));
+      '1. 点人物身上任意部位，就选中那个关节，拖出现的彩色圆环转动它。<br>2. 点「整体」可以移动整个人、抬到空中、转方向、翻跟头。<br>3. 选中手或脚，切到「拉动」，直接拖手脚，整条胳膊或腿跟着走。<br>4. 摆好一帧，点下面「＋ 下一帧」复制一份接着改下一招。<br><br>快捷键：<kbd>R</kbd> 转动 <kbd>G</kbd> 移动/拉动 <kbd>S</kbd> 缩放道具 <kbd>M</kbd> 镜像 <kbd>Delete</kbd> 删除 <kbd>Ctrl+Z</kbd> 撤销 <kbd>F</kbd> 镜头对准选中 <kbd>A</kbd> 画箭头 <kbd>Esc</kbd> 取消选中'; return d; })()]));
     return;
   }
   if (sel.type === 'prop') {
@@ -926,6 +941,7 @@ orbit.addEventListener('end', () => commit());
 orbitTop.addEventListener('end', () => req());
 function setTop(on) {
   topView = on; $('#topBtn').classList.toggle('on', on); $('#topTag').hidden = !on;
+  document.body.classList.toggle('topview', on); if (on && arrowMode) setArrowMode(false); drawArrowLayer();
   orbit.enabled = !on; orbitTop.enabled = on; tc.camera = activeCam();
   if (on) { const t = orbit.target; ortho.position.set(t.x, 40, t.z); ortho.up.set(0, 0, -1); orbitTop.target.set(t.x, 0, t.z); ortho.lookAt(t.x, 0, t.z); ortho.zoom = 1; ortho.updateProjectionMatrix(); orbitTop.update(); if (sel && sel.type === 'joint') { sel.joint = 'root'; mode = 'move'; setHighlight(); renderInspector(); } }
   attachGizmo(); req();
@@ -944,7 +960,7 @@ function renderFrameCanvas(fr, w, hgt, opt) {
   const r = offRenderer(), mt = r.capabilities.maxTextureSize || 4096, ss = opt.ss ? Math.max(1, Math.min(opt.ss, mt / Math.max(w, hgt), 8192 / Math.max(w, hgt))) : 1;
   r.setPixelRatio(ss); r.setSize(w, hgt, false); r.render(st.scene, cam);
   const c = document.createElement('canvas'); c.width = w; c.height = hgt; const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(r.domElement, 0, 0, w, hgt);
-  if (opt.arrows && opt.next) drawMotionArrows(ctx, fr, opt.next, cam, w, hgt);
+  if (opt.arrows !== false && fr.arrows) for (const ar of fr.arrows) drawArrow(ctx, ar.pts.map(([x, y]) => [x * w, y * hgt]), Math.max(2.5, hgt * .007), ar.c || '#E5484D');
   if (opt.names) {
     ctx.font = `${Math.round(hgt / 26)}px "ZCOOL KuaiLe","PingFang SC","Microsoft YaHei",sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
     for (const P of o.people) { if (!P.d.name) continue; P.joints.head.getWorldPosition(_p); _p.y += .32 * P.S.s; _p.project(cam); if (_p.z > 1) continue;
@@ -972,7 +988,7 @@ function buildStrip() {
   const c = s.querySelector('[aria-current="true"]'); if (c) c.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 function goFrame(i) { if (i === cur) return; snap(); cur = i; store.set('pose3d.cur', cur); loadFrame(); document.querySelectorAll('.fr').forEach(b => b.setAttribute('aria-current', String(+b.dataset.i === cur))); }
-$('#dupFrame').onclick = () => { snap(); const c = clone(doc.frames[cur]); doc.frames.splice(cur + 1, 0, c); cur++; loadFrame(); buildStrip(); commit(); toast('第 ' + (cur + 1) + ' 帧：接着改下一个动作'); };
+$('#dupFrame').onclick = () => { snap(); const c = clone(doc.frames[cur]); delete c.arrows; doc.frames.splice(cur + 1, 0, c); cur++; loadFrame(); buildStrip(); commit(); toast('第 ' + (cur + 1) + ' 帧：接着改下一个动作'); };
 $('#delFrame').onclick = e => {
   const b = e.currentTarget; if (!b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = '再点一次'; setTimeout(() => { b.classList.remove('armed'); b.textContent = '删除本帧'; }, 2500); return; }
   b.classList.remove('armed'); b.textContent = '删除本帧'; snap();
@@ -1165,47 +1181,64 @@ function shootOpponent(P, side) {
   commit();
 }
 
-// motion arrows: follow each hand/foot (and the body, and loose falling things) from this frame to the next
-function drawMotionArrows(ctx, fr, next, cam, w, hgt) {
-  const seg = buildSeg(fr, next), g = seg.group, N = 16, tracks = [];
-  const ppl = {}; g.children.forEach(c => { if (c.userData.person) ppl[c.userData.person.d.id] = c.userData.person; });
-  const nextP = {}; for (const p of next.people) nextP[p.id] = p;
-  const nextPr = {}; for (const d of next.props) nextPr[d.id] = d;
-  const loose = []; g.children.forEach(c => { const id = c.userData.propId; if (!id) return; const a = fr.props.find(x => x.id === id), b = nextPr[id]; if (a && b && !a.attach && !b.attach) loose.push(c); });
-  const want = []; for (const id in ppl) if (nextP[id]) for (const j of ['lWr', 'rWr', 'lAn', 'rAn', 'root']) want.push([ppl[id], j]);
-  const paths = want.map(() => []), lp = loose.map(() => []);
-  for (let k = 0; k <= N; k++) {
-    seg.set(k / N); g.updateMatrixWorld(true);
-    want.forEach(([P, j], n) => paths[n].push(j === 'root' ? P.joints.chest.localToWorld(new V3(0, .1, 0)) : P.joints[j].getWorldPosition(new V3())));
-    loose.forEach((o, n) => lp[n].push(o.getWorldPosition(new V3())));
-  }
-  const byP = new Map();
-  want.forEach(([P, j], n) => { const pts = paths[n]; if (!byP.has(P)) byP.set(P, {}); byP.get(P)[j] = pts; });
-  for (const [P, m] of byP) {
-    const s = P.S.s, root = m.root, rootMove = root[0].distanceTo(root[N]);
-    const limbs = ['lWr', 'rWr', 'lAn', 'rAn'].map(j => { const a = m[j][0].clone().sub(root[0]), b = m[j][N].clone().sub(root[N]); return { j, rel: a.distanceTo(b) }; })
-      .filter(x => x.rel > .3 * s).sort((a, b) => b.rel - a.rel).slice(0, 2);
-    for (const l of limbs) tracks.push(m[l.j]);
-    if (rootMove > .35 * s) tracks.push(root);
-  }
-  loose.forEach((o, n) => { if (lp[n][0].distanceTo(lp[n][N]) > .4) tracks.push(lp[n]); });
-  const lw = Math.max(3, hgt * .007);
-  for (const pts of tracks) {
-    const sp = pts.map(v => v.clone().project(cam));
-    if (sp.some(v => v.z > 1 || Math.abs(v.x) > 1.25 || Math.abs(v.y) > 1.25) || Math.abs(sp[0].x) > .98 || Math.abs(sp[0].y) > .98) continue; // too close to the lens or starts off-screen
-    const xy = sp.map(v => [(v.x + 1) / 2 * w, (1 - v.y) / 2 * hgt]);
-    let len = 0; for (let k = 1; k < xy.length; k++) len += Math.hypot(xy[k][0] - xy[k - 1][0], xy[k][1] - xy[k - 1][1]);
-    if (len < hgt * .05) continue;
-    const e = xy[xy.length - 1]; let b = xy[xy.length - 2]; for (let k = xy.length - 2; k >= 0; k--) { b = xy[k]; if (Math.hypot(e[0] - b[0], e[1] - b[1]) > lw * 3) break; }
-    const ang = Math.atan2(e[1] - b[1], e[0] - b[0]), hs = lw * 4.2;
-    const line = () => { ctx.beginPath(); ctx.moveTo(xy[0][0], xy[0][1]); for (let k = 1; k < xy.length - 1; k++) ctx.lineTo(xy[k][0], xy[k][1]); ctx.lineTo(e[0] - Math.cos(ang) * hs * .6, e[1] - Math.sin(ang) * hs * .6); };
-    const head = () => { ctx.beginPath(); ctx.moveTo(e[0], e[1]); ctx.lineTo(e[0] - Math.cos(ang - .45) * hs, e[1] - Math.sin(ang - .45) * hs); ctx.lineTo(e[0] - Math.cos(ang + .45) * hs, e[1] - Math.sin(ang + .45) * hs); ctx.closePath(); };
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = lw + 4; line(); ctx.stroke(); head(); ctx.lineWidth = 4; ctx.stroke();
-    ctx.strokeStyle = '#E5484D'; ctx.fillStyle = '#E5484D'; ctx.lineWidth = lw; line(); ctx.stroke(); head(); ctx.fill();
-    ctx.beginPath(); ctx.arc(xy[0][0], xy[0][1], lw * .9, 0, 7); ctx.fill();
-  }
-  dispose(g);
+/* ============ hand-drawn motion arrows (per frame, stored in 0..1 frame coordinates) ============ */
+const ARROW_COLS = ['#E5484D', '#F5B83D', '#2F7FE0', '#FFFFFF'];
+let arrowMode = false, arrowSel = -1, arrowCol = store.get('pose3d.arrowcol', ARROW_COLS[0]), drawing = null;
+function drawArrow(ctx, xy, lw, color, selected) {
+  if (xy.length < 2) return;
+  const e = xy[xy.length - 1]; let b = xy[0];
+  for (let k = xy.length - 2; k >= 0; k--) { b = xy[k]; if (Math.hypot(e[0] - b[0], e[1] - b[1]) > lw * 3) break; }
+  const ang = Math.atan2(e[1] - b[1], e[0] - b[0]), hs = lw * 4.2, tip = [e[0] - Math.cos(ang) * hs * .6, e[1] - Math.sin(ang) * hs * .6];
+  const path = () => { // smooth curve through the drawn points
+    ctx.beginPath(); ctx.moveTo(xy[0][0], xy[0][1]);
+    for (let k = 1; k < xy.length - 1; k++) { const m = [(xy[k][0] + xy[k + 1][0]) / 2, (xy[k][1] + xy[k + 1][1]) / 2]; ctx.quadraticCurveTo(xy[k][0], xy[k][1], k === xy.length - 2 ? tip[0] : m[0], k === xy.length - 2 ? tip[1] : m[1]); }
+    if (xy.length === 2) ctx.lineTo(tip[0], tip[1]);
+  };
+  const head = () => { ctx.beginPath(); ctx.moveTo(e[0], e[1]); ctx.lineTo(e[0] - Math.cos(ang - .45) * hs, e[1] - Math.sin(ang - .45) * hs); ctx.lineTo(e[0] - Math.cos(ang + .45) * hs, e[1] - Math.sin(ang + .45) * hs); ctx.closePath(); };
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const edge = color.toUpperCase() === '#FFFFFF' ? 'rgba(28,31,36,.85)' : 'rgba(255,255,255,.92)';
+  if (selected) { ctx.strokeStyle = 'rgba(28,31,36,.55)'; ctx.setLineDash([lw * 1.2, lw * 1.2]); ctx.lineWidth = lw + 10; path(); ctx.stroke(); ctx.setLineDash([]); }
+  ctx.strokeStyle = edge; ctx.lineWidth = lw + 4; path(); ctx.stroke(); head(); ctx.lineWidth = 4; ctx.stroke();
+  ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = lw; path(); ctx.stroke(); head(); ctx.fill();
+  ctx.beginPath(); ctx.arc(xy[0][0], xy[0][1], lw * .9, 0, 7); ctx.fill();
+  ctx.restore();
+}
+function curArrows() { const fr = doc.frames[cur]; return (fr && fr.arrows) || []; }
+function drawArrowLayer() {
+  const al = $('#arrowLayer'), ctx = al.getContext('2d'), W = al.width, H = al.height; ctx.clearRect(0, 0, W, H);
+  if (topView || play) return;
+  const lw = Math.max(2.5, H * .007);
+  curArrows().forEach((ar, i) => drawArrow(ctx, ar.pts.map(([x, y]) => [x * W, y * H]), lw, ar.c || ARROW_COLS[0], arrowMode && i === arrowSel));
+  if (drawing && drawing.pts.length > 1) drawArrow(ctx, drawing.pts.map(([x, y]) => [x * W, y * H]), lw, arrowCol);
+}
+function syncArrowCols() { const r = $('#arrowCol'); r.innerHTML = ''; for (const c of ARROW_COLS) r.appendChild(h('button', { class: 'sw', style: 'background:' + c, title: '箭头颜色', 'aria-pressed': String(c === arrowCol), onclick: () => { arrowCol = c; store.set('pose3d.arrowcol', c); if (arrowSel >= 0 && curArrows()[arrowSel]) { snap(); curArrows()[arrowSel].c = c; commit(); } syncArrowCols(); drawArrowLayer(); } })); }
+function setArrowMode(on) {
+  if (on && topView) setTop(false);
+  arrowMode = on; arrowSel = -1; document.body.classList.toggle('arrowing', on); $('#arrowBtn').classList.toggle('on', on);
+  orbit.enabled = !on; if (on) { tc.detach(); syncArrowCols(); } else attachGizmo(); drawArrowLayer();
+}
+function delArrow() { const a = curArrows(); if (arrowSel < 0 || !a[arrowSel]) { toast('先点一下要删的箭头'); return; } snap(); a.splice(arrowSel, 1); arrowSel = -1; commit(); drawArrowLayer(); }
+$('#arrowBtn').onclick = () => setArrowMode(!arrowMode);
+$('#arrowDel').onclick = delArrow;
+$('#arrowClear').onclick = () => { if (!curArrows().length) return; snap(); doc.frames[cur].arrows = []; arrowSel = -1; commit(); drawArrowLayer(); toast('本帧箭头已清空，点「撤销」可以找回'); };
+{
+  const al = $('#arrowLayer'), at = e => { const r = al.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
+  const hit = p => { const r = al.getBoundingClientRect(); let best = -1, bd = 12; curArrows().forEach((ar, i) => { for (let k = 1; k < ar.pts.length; k++) { const a = ar.pts[k - 1], b = ar.pts[k], ax = a[0] * r.width, ay = a[1] * r.height, bx = b[0] * r.width, by = b[1] * r.height, px = p[0] * r.width, py = p[1] * r.height, L = (bx - ax) ** 2 + (by - ay) ** 2, t = L ? Math.max(0, Math.min(1, ((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / L)) : 0, d = Math.hypot(px - ax - t * (bx - ax), py - ay - t * (by - ay)); if (d < bd) { bd = d; best = i; } } }); return best; };
+  al.addEventListener('pointerdown', e => { if (!arrowMode) return; e.preventDefault(); al.setPointerCapture(e.pointerId); drawing = { pts: [at(e)], shift: e.shiftKey, start: [e.clientX, e.clientY] }; });
+  al.addEventListener('pointermove', e => {
+    if (!drawing) return; const p = at(e), r = al.getBoundingClientRect(), last = drawing.pts[drawing.pts.length - 1];
+    if (drawing.shift || e.shiftKey) drawing.pts = [drawing.pts[0], p];
+    else if (Math.hypot((p[0] - last[0]) * r.width, (p[1] - last[1]) * r.height) > 7) drawing.pts.push(p);
+    drawArrowLayer();
+  });
+  al.addEventListener('pointerup', e => {
+    if (!drawing) return; const d = drawing; drawing = null; const r = al.getBoundingClientRect();
+    if (Math.hypot(e.clientX - d.start[0], e.clientY - d.start[1]) < 12) { arrowSel = hit(at(e)); drawArrowLayer(); return; } // a click selects
+    if (!(d.shift || e.shiftKey)) { const p = at(e), last = d.pts[d.pts.length - 1]; if (Math.hypot((p[0] - last[0]) * r.width, (p[1] - last[1]) * r.height) > 2) d.pts.push(p); }
+    // thin the points so the curve stays smooth
+    const pts = [d.pts[0]]; for (let k = 1; k < d.pts.length - 1; k++) { const q = pts[pts.length - 1]; if (Math.hypot((d.pts[k][0] - q[0]) * r.width, (d.pts[k][1] - q[1]) * r.height) > 18) pts.push(d.pts[k]); } pts.push(d.pts[d.pts.length - 1]);
+    snap(); const fr = doc.frames[cur]; fr.arrows = fr.arrows || []; fr.arrows.push({ pts: pts.map(([x, y]) => [r5(x), r5(y)]), c: arrowCol }); arrowSel = fr.arrows.length - 1; commit(); drawArrowLayer();
+  });
 }
 
 /* ============ animation: frames are key poses, the in-betweens are filled in ============ */
@@ -1361,13 +1394,13 @@ async function runExport() {
   $('#expImg').hidden = false; $('#expVid').hidden = true;
   const portrait = doc.aspect === '9:16', q = +expQ || 1.5, opt = { grid: $('#expGrid').checked, names: $('#expName').checked, arrows: $('#expArrow').checked, ss: 2 };
   let out;
-  if (expMode === 'one') out = renderFrameCanvas(doc.frames[cur], Math.round((portrait ? 1080 : 1920) * q), Math.round((portrait ? 1920 : 1080) * q), Object.assign({ next: doc.frames[cur + 1] }, opt));
+  if (expMode === 'one') out = renderFrameCanvas(doc.frames[cur], Math.round((portrait ? 1080 : 1920) * q), Math.round((portrait ? 1920 : 1080) * q), opt);
   else {
     const n = doc.frames.length, cols = n === 1 ? 1 : n <= 4 ? 2 : 3, rows = Math.ceil(n / cols), cw = Math.round((portrait ? 540 : 960) * q), ch = Math.round((portrait ? 960 : 540) * q), gap = Math.round(12 * q), k = cw / (portrait ? 540 : 960);
     out = document.createElement('canvas'); out.width = cols * cw + (cols + 1) * gap; out.height = rows * ch + (rows + 1) * gap;
     const ctx = out.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, out.width, out.height);
     doc.frames.forEach((fr, i) => {
-      const x = gap + (i % cols) * (cw + gap), y = gap + Math.floor(i / cols) * (ch + gap); ctx.drawImage(renderFrameCanvas(fr, cw, ch, Object.assign({ next: doc.frames[i + 1] }, opt)), x, y);
+      const x = gap + (i % cols) * (cw + gap), y = gap + Math.floor(i / cols) * (ch + gap); ctx.drawImage(renderFrameCanvas(fr, cw, ch, opt), x, y);
       if ($('#expNum').checked) { ctx.fillStyle = '#1C1F24'; ctx.beginPath(); ctx.arc(x + 34 * k, y + 34 * k, 22 * k, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = `bold ${Math.round(26 * k)}px -apple-system,"Microsoft YaHei",sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(i + 1), x + 34 * k, y + 35 * k); }
     });
   }
@@ -1388,6 +1421,8 @@ document.addEventListener('keydown', e => {
   const t = e.target.tagName; if (t === 'INPUT' && e.target.type === 'text') return;
   const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
   if (play) { if (k === 'escape') stopPlay(); return; }
+  if (arrowMode && !mod) { if (k === 'escape') setArrowMode(false); else if (k === 'delete' || k === 'backspace') { e.preventDefault(); delArrow(); } else if (k === 'a') setArrowMode(false); return; }
+  if (k === 'a' && !mod && !e.shiftKey) { setArrowMode(true); return; }
   if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if (mod && k === 'y') { e.preventDefault(); redo(); return; }
   if (mod) return;
