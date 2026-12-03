@@ -64,6 +64,7 @@ header{grid-area:head;display:flex;align-items:center;gap:8px;min-width:0;flex-w
 .dot{width:10px;height:10px;border-radius:50%;flex:none;box-shadow:0 0 0 1px rgba(0,0,0,.15)}
 .muted{color:var(--muted)}
 .tip{color:var(--muted);font-size:12px;line-height:1.6}
+.swatches{display:flex;flex-wrap:wrap;gap:6px}.sw{width:30px;height:30px;border-radius:50%;border:2px solid rgba(0,0,0,.12);cursor:pointer;padding:0}.sw[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:1px}
 .tip kbd{font:11px var(--ui);background:var(--raise);border:1px solid var(--line);border-radius:4px;padding:0 4px}
 
 #mid{grid-area:mid;display:flex;flex-direction:column;gap:8px;min-width:0;min-height:0}
@@ -202,7 +203,9 @@ body.playing #left,body.playing #right,body.playing #cambar,body.playing .facts,
     <section><h3>搭建（墙上可以开窗，可以盖几层楼；楼房能走进去）</h3><div class="addgrid three" id="addBuild"></div></section>
     <section><h3>生活物件（真实大小）</h3><div class="addgrid three" id="addLife"></div></section>
     <section><h3>古风修仙物件</h3><div class="addgrid three" id="addGu"></div></section>
+    <section><h3>技能特效（先选中人物，就出现在他面前、朝他看的方向）</h3><div class="addgrid three" id="addSkill"></div></section>
     <section><h3>破坏 / 特效（先选中人物，就落在他头上/脚下）</h3><div class="addgrid" id="addFx"></div></section>
+    <section><h3>巨兽（大块头替身，可以调多高）</h3><div class="addgrid" id="addGiant"></div></section>
     <section><h3>导入模型（.glb，也可以直接拖进画面）</h3><div class="row"><button class="btn" id="importBtn">导入模型…</button><input type="file" id="importIn" accept=".glb" multiple hidden></div><div class="list" id="addModels"></div></section>
     <section><h3>本帧里的东西</h3><div class="list" id="outline"></div></section>
   </aside>
@@ -314,7 +317,7 @@ const BASE_Y = .98;
 
 function mat(c, extra) { return new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .55, metalness: .02 }, extra || {})); }
 function buildPerson(d) {
-  const S = SEX[d.sex] || SEX.m, col = new THREE.Color(d.color), M = mat(col), Md = mat(col.clone().multiplyScalar(.6)), Mh = mat('#3A3330');
+  const S0 = SEX[d.sex] || SEX.m, S = d.big > 1 ? Object.assign({}, S0, { s: S0.s * d.big }) : S0, col = new THREE.Color(d.color), M = mat(col), Md = mat(col.clone().multiplyScalar(.6)), Mh = mat('#3A3330');
   const joints = {};
   const J = (name, parent, x, y, z) => { const o = new THREE.Object3D(); o.position.set(x, y, z); o.userData = { joint: name, meshes: [] }; if (parent) parent.add(o); joints[name] = o; return o; };
   const add = (j, geo, m, x, y, z, sx, sy, sz) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); if (sx) me.scale.set(sx, sy, sz); me.castShadow = true; me.receiveShadow = true; j.add(me); j.userData.meshes.push(me); return me; };
@@ -355,7 +358,7 @@ function buildPerson(d) {
 function setFist(P, s, v) { P.d.fist = P.d.fist || {}; P.d.fist[s] = v; P.hands[s].open.visible = !v; P.hands[s].fist.visible = v; }
 function serPerson(P) {
   const j = {}; for (const n of JOINTS) if (n !== 'root') j[n] = P.joints[n].quaternion.toArray().map(r5);
-  return { id: P.d.id, sex: P.d.sex, name: P.d.name, color: P.d.color, fist: Object.assign({}, P.d.fist), root: { p: P.root.position.toArray().map(r5), q: P.root.quaternion.toArray().map(r5) }, joints: j };
+  return { id: P.d.id, sex: P.d.sex, name: P.d.name, color: P.d.color, big: P.d.big > 1 ? P.d.big : undefined, fist: Object.assign({}, P.d.fist), root: { p: P.root.position.toArray().map(r5), q: P.root.quaternion.toArray().map(r5) }, joints: j };
 }
 
 /* two-bone IK: put the hand/foot of a limb at a world position */
@@ -475,6 +478,12 @@ function wallGeo(w, H, holes, t) {
 }
 const cyl = (r, hg, m, seg) => new THREE.Mesh(new THREE.CylinderGeometry(r, r, hg, seg || 14), m);
 function roof(g, len, dep, hg, y, m) { const sh = new THREE.Shape(); sh.moveTo(-dep / 2, 0); sh.lineTo(dep / 2, 0); sh.lineTo(0, hg); sh.lineTo(-dep / 2, 0); const geo = new THREE.ExtrudeGeometry(sh, { depth: len, bevelEnabled: false }); geo.rotateY(Math.PI / 2); geo.translate(-len / 2, y, 0); const o = new THREE.Mesh(geo, m); g.add(o); return o; }
+// glowing see-through stuff for skill effects; colours are what the prompt will say (蓝色剑气)
+const glow = (c, op) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op == null ? .6 : op, depthWrite: false, side: THREE.DoubleSide });
+const lite = (c, k) => '#' + new THREE.Color(c).lerp(new THREE.Color('#ffffff'), k == null ? .6 : k).getHexString();
+// a flat blade outline in the weapon's x–z plane (z = along the weapon, x = edge side), thickness th
+function blade(g, pts, m, th) { const sh = new THREE.Shape(); pts.forEach(([x, z], i) => i ? sh.lineTo(x, z) : sh.moveTo(x, z)); const geo = new THREE.ExtrudeGeometry(sh, { depth: th || .008, bevelEnabled: false }); geo.rotateX(Math.PI / 2); geo.translate(0, (th || .008) / 2, 0); const o = new THREE.Mesh(geo, m); g.add(o); return o; }
+const rod = (g, z0, z1, r, m, r1) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r1 || r, r, z1 - z0, 10), m); c.rotation.x = Math.PI / 2; c.position.z = (z0 + z1) / 2; g.add(c); return c; };
 const glassMat = gu => new THREE.MeshBasicMaterial({ color: gu ? '#EADCB8' : '#A9C8E2', transparent: true, opacity: gu ? .55 : .16, side: THREE.DoubleSide, depthWrite: false });
 function applyParts(g, d) { const ps = g.userData.parts; if (!ps) return; for (const k in ps) ps[k].o.rotation.y = ps[k].sign * ((d.open && d.open[k]) || 0) * D; }
 const PROPS = {
@@ -500,6 +509,29 @@ const PROPS = {
   fan: { name: '扇', cat: 'w', build(g) {
     const f = new THREE.Mesh(new THREE.CircleGeometry(.3, 24, -Math.PI * .3, Math.PI * .6), mat('#EDE6D6', { side: THREE.DoubleSide })); f.rotation.set(0, -Math.PI / 2, Math.PI / 2); g.add(f);
   } },
+  dagger: { name: '匕首', cat: 'w', build(g) { rod(g, -.06, .05, .013, dark()); bx(g, .07, .016, .02, 0, 0, .055, steel()); blade(g, [[-.014, .06], [.014, .06], [.01, .24], [0, .29], [-.01, .24]], steel()); } },
+  glaive: { name: '大刀', cat: 'w', build(g) { rod(g, -.7, 1.3, .018, mat('#6B4A32')); bx(g, .1, .05, .05, 0, 0, 1.3, mat('#C9A227')); blade(g, [[-.03, 1.3], [.05, 1.3], [.16, 1.5], [.16, 1.75], [.02, 1.95], [-.03, 1.8]], steel(), .01); } },
+  axe: { name: '斧', cat: 'w', build(g) { rod(g, -.15, .7, .02, mat('#6B4A32')); blade(g, [[0, .48], [.08, .46], [.24, .38], [.26, .56], [.24, .76], [.08, .68], [0, .66]], steel(), .016); } },
+  hammer: { name: '锤', cat: 'w', build(g) { rod(g, -.12, .62, .02, mat('#6B4A32')); const h = cyl(.1, .26, steel(), 16); h.rotation.z = Math.PI / 2; h.position.z = .68; g.add(h); } },
+  halberd: { name: '戟', cat: 'w', build(g) { rod(g, -.6, 1.6, .018, mat('#6B4A32')); blade(g, [[-.02, 1.6], [.02, 1.6], [.015, 1.85], [0, 1.92], [-.015, 1.85]], steel()); blade(g, [[0, 1.5], [.08, 1.47], [.2, 1.42], [.22, 1.55], [.1, 1.6], [0, 1.62]], steel(), .01); } },
+  bow: { name: '弓', cat: 'w', build(g) {
+    const W = mat('#6B4A32'), c = new THREE.QuadraticBezierCurve3(new V3(0, .22, -.72), new V3(0, -.12, 0), new V3(0, .22, .72)); g.add(new THREE.Mesh(new THREE.TubeGeometry(c, 24, .014, 6), W));
+    beam(g, [0, .22, -.72], [0, .22, .72], .003, mat('#EDE6D6')); rod(g, -.06, .06, .02, mat('#3A2A1E'));
+  } },
+  arrow: { name: '箭', cat: 'w', build(g) { rod(g, -.15, .7, .006, mat('#8C7358')); const t = new THREE.Mesh(new THREE.ConeGeometry(.015, .06, 4), steel()); t.rotation.x = Math.PI / 2; t.position.z = .73; g.add(t); for (const a of [0, 2.1, 4.2]) { const f = bx(g, .002, .03, .08, Math.cos(a) * .015, Math.sin(a) * .015, -.1, mat('#EDE6D6')); f.rotation.z = a; } } },
+  whip: { name: '鞭', cat: 'w', build(g) { rod(g, -.05, .18, .015, dark()); const pts = []; for (let i = 0; i <= 20; i++) { const t = i / 20; pts.push(new V3(Math.sin(t * 5) * .18 * t, -t * t * .9, .18 + t * 1.3)); } g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, .009, 6), mat('#5E4634'))); } },
+  whisk: { name: '拂尘', cat: 'w', build(g) { rod(g, -.08, .3, .012, mat('#C9A227')); const t = new THREE.Mesh(new THREE.ConeGeometry(.07, .55, 12, 1, true), mat('#F4F1EA', { side: THREE.DoubleSide })); t.rotation.x = Math.PI / 2; t.position.z = -.34; g.add(t); } },
+  mstaff: { name: '法杖', cat: 'w', build(g, d) { rod(g, -.6, 1.15, .02, mat('#5E4634')); const o = new THREE.Mesh(new THREE.SphereGeometry(.07, 16, 12), mat('#7FC8FF', { emissive: '#7FC8FF', emissiveIntensity: .8 })); o.position.z = 1.24; g.add(o); const r = new THREE.Mesh(new THREE.TorusGeometry(.1, .012, 8, 20), mat('#C9A227')); r.position.z = 1.24; g.add(r); } },
+  flute: { name: '笛子', cat: 'w', build(g) { rod(g, -.1, .5, .012, mat('#B8A06A')); for (let i = 0; i < 6; i++) bx(g, .006, .004, .01, 0, .012, .12 + i * .05, dark()); } },
+  gourd: { name: '葫芦', cat: 'w', build(g) { const M = mat('#C9A040'); const a = new THREE.Mesh(new THREE.SphereGeometry(.06, 14, 10), M); a.position.z = -.1; g.add(a); const b = new THREE.Mesh(new THREE.SphereGeometry(.095, 14, 10), M); b.position.z = -.24; g.add(b); rod(g, -.05, .03, .02, mat('#B04A3A')); } },
+  umbrella: { name: '伞', cat: 'w', build(g) { rod(g, -.12, .82, .012, mat('#6B4A32')); const c = new THREE.Mesh(new THREE.ConeGeometry(.55, .22, 16, 1, true), mat('#D9C79E', { side: THREE.DoubleSide })); c.rotation.x = Math.PI / 2; c.position.z = .74; g.add(c); } },
+  scythe: { name: '镰刀', cat: 'w', build(g) { rod(g, -.4, 1.3, .018, mat('#3A3330')); blade(g, [[0, 1.26], [.05, 1.3], [.3, 1.22], [.55, 1.02], [.62, .88], [.4, 1.06], [.1, 1.2], [0, 1.2]], steel(), .01); } },
+  token: { name: '令牌', cat: 'w', build(g) { bx(g, .02, .09, .14, 0, 0, .06, mat('#C9A227', { metalness: .4 })); bx(g, .022, .06, .09, 0, 0, .06, mat('#8C3A2E')); } },
+  talisman: { name: '符纸', cat: 'w', build(g) { bx(g, .002, .07, .2, 0, 0, .12, mat('#E8C84A')); for (let i = 0; i < 3; i++) bx(g, .003, .008, .05, 0, -.015 + i * .015, .12, mat('#B0302A')); } },
+  brush: { name: '毛笔', cat: 'w', build(g) { rod(g, -.12, .14, .008, mat('#6B4A32')); const t = new THREE.Mesh(new THREE.ConeGeometry(.012, .05, 8), mat('#2B2B2B')); t.rotation.x = Math.PI / 2; t.position.z = .165; g.add(t); } },
+  pistol: { name: '手枪', cat: 'w', build(g) { const K = mat('#2B2D31'); bx(g, .028, .03, .11, 0, 0, .005, K); bx(g, .03, .19, .036, 0, -.07, .07, K); bx(g, .006, .03, .012, 0, -.03, .035, K); } },
+  bat: { name: '球棒', cat: 'w', build(g) { rod(g, -.1, .75, .018, mat('#C49A64'), .036); } },
+  cleaver: { name: '菜刀', cat: 'w', build(g) { rod(g, -.06, .08, .014, mat('#3A2A1E')); bx(g, .1, .004, .2, .035, 0, .18, steel()); } },
   stool: { name: '凳子', cat: 's', build(g) { const m = new THREE.Mesh(new THREE.CylinderGeometry(.2, .22, .45, 20), mat('#8C7358')); m.position.y = .225; g.add(m); } },
   box: { name: '方块', cat: 's', s: [.6, .6, .6], build(g) { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat('#B8B2A7')); m.position.y = .5; g.add(m); } },
   cyl: { name: '柱子', cat: 's', s: [.35, 2.8, .35], build(g) { const m = new THREE.Mesh(new THREE.CylinderGeometry(.5, .5, 1, 24), mat('#B8B2A7')); m.position.y = .5; g.add(m); } },
@@ -727,6 +759,122 @@ const PROPS = {
   } },
   herbcab: { name: '药柜', cat: 'x', build(g, d) { const w = d.w || 2.4, W = mat('#6B4A32'), K = mat('#C9A227'); bx(g, w, 2.2, .45, 0, 1.1, 0, W); const n = Math.round(w / .4); for (let i = 0; i < n; i++) for (let j = 0; j < 5; j++) { bx(g, w / n - .04, .36, .02, -w / 2 + (i + .5) * w / n, .35 + j * .4, .23, mat('#7E5A3E')); bx(g, .05, .05, .03, -w / 2 + (i + .5) * w / n, .35 + j * .4, .25, K); } } },
   pool: { name: '灵泉', cat: 'x', build(g, d) { const r = d.r || 1.4, e = new THREE.Mesh(new THREE.TorusGeometry(r, .18, 8, 28), mat('#8E877C', { flatShading: true })); e.rotation.x = Math.PI / 2; e.position.y = .1; g.add(e); const w = cyl(r, .02, mat('#7FB8C9', { emissive: '#5FA8C0', emissiveIntensity: .35, transparent: true, opacity: .85 }), 28); w.position.y = .08; g.add(w); } },
+  /* skill effects: glow shapes, colour + size (+ how far it has grown) set in the inspector */
+  jianqi: { name: '剑气', cat: 'k', col: '#7FC8FF', len: ['宽', .5, 12, 3, 'm'], place: [1.2, 1.2], build(g, d) {
+    const W = d.len || 3, a = 1.1, R = W / 2 / Math.sin(a), c = R * .32, sh = new THREE.Shape();
+    for (let i = 0; i <= 24; i++) { const t = -a + 2 * a * i / 24, x = R * Math.sin(t), z = R * Math.cos(t); i ? sh.lineTo(x, z) : sh.moveTo(x, z); }
+    const r2 = Math.hypot(R * Math.sin(a), R * Math.cos(a) + c), b = Math.asin(R * Math.sin(a) / r2);
+    for (let i = 0; i <= 24; i++) { const t = b - 2 * b * i / 24; sh.lineTo(r2 * Math.sin(t), r2 * Math.cos(t) - c); }
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: .05, bevelEnabled: false }); geo.rotateX(Math.PI / 2); geo.translate(0, .025, -R);
+    const col = d.col || '#7FC8FF'; g.add(new THREE.Mesh(geo, glow(lite(col, .45), .85)));
+    for (let i = 1; i <= 3; i++) { const m = new THREE.Mesh(geo, glow(col, .32 / i)); m.position.z = -i * .3 * W / 3; m.scale.set(1 - i * .06, 1, 1); g.add(m); }
+  } },
+  dici: { name: '地刺', cat: 'k', col: '#8E877C', len: ['长', 2, 40, 8, 'm'], grow: true, place: [.3, 0], build(g, d) {
+    const L = d.len || 8, n = Math.max(3, Math.round(L / .75)), t = d.t == null ? 1 : d.t, r = rng(d.seed || 3), col = d.col || '#8E877C', stoneCol = col === '#8E877C';
+    const M = mat(col, Object.assign({ flatShading: true }, stoneCol ? {} : { emissive: col, emissiveIntensity: .35 }));
+    for (let i = 0; i < n; i++) {
+      const k = (i + 1) / n, z = .5 + i * L / n, x = (r() - .5) * .7, hgt = (.7 + 2.4 * Math.pow(k, .7)) * (.8 + r() * .4), grown = Math.max(0, Math.min(1, (t * n - i)));
+      if (grown <= 0) continue; const hh = hgt * grown, cn = new THREE.Mesh(new THREE.ConeGeometry(.16 + hgt * .12, hh, 5), M); cn.position.set(x, hh / 2 - .05, z); cn.rotation.set((r() - .5) * .35, r() * 3, (r() - .5) * .35); g.add(cn);
+      const rk = new THREE.Mesh(new THREE.DodecahedronGeometry(.12 + r() * .15), mat('#8E877C', { flatShading: true })); rk.position.set(x + (r() - .5) * .5, .06, z + (r() - .5) * .4); g.add(rk);
+    }
+  } },
+  guangzhu: { name: '光柱', cat: 'k', col: '#FFD36A', len: ['高', 3, 80, 25, 'm'], place: [0, 0], build(g, d) {
+    const H = d.len || 25, col = d.col || '#FFD36A', a = new THREE.Mesh(new THREE.CylinderGeometry(.35, .35, H, 24, 1, true), glow(lite(col, .5), .8)); a.position.y = H / 2; g.add(a);
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, H, 32, 1, true), glow(col, .22)); b.position.y = H / 2; g.add(b);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(1, 1.6, 40), glow(col, .45)); ring.rotation.x = -Math.PI / 2; ring.position.y = .03; g.add(ring);
+  } },
+  chongjibo: { name: '冲击波', cat: 'k', col: '#7FC8FF', len: ['半径', .5, 30, 4, 'm'], place: [0, 0], build(g, d) {
+    const R = d.len || 4, col = d.col || '#7FC8FF', t = new THREE.Mesh(new THREE.TorusGeometry(R, Math.max(.08, R * .04), 8, 64), glow(lite(col, .4), .8)); t.rotation.x = Math.PI / 2; t.position.y = .1; t.scale.z = .4; g.add(t);
+    const w = new THREE.Mesh(new THREE.CylinderGeometry(R * 1.02, R * .9, R * .22 + .3, 64, 1, true), glow(col, .25)); w.position.y = (R * .22 + .3) / 2; g.add(w);
+    const f = new THREE.Mesh(new THREE.CircleGeometry(R, 48), glow(col, .1)); f.rotation.x = -Math.PI / 2; f.position.y = .02; g.add(f);
+  } },
+  huzhao: { name: '护体光罩', cat: 'k', col: '#FFD36A', len: ['半径', .5, 20, 1.4, 'm'], place: [0, 0], build(g, d) {
+    const R = d.len || 1.4, col = d.col || '#FFD36A', y = R * .72, a = new THREE.Mesh(new THREE.SphereGeometry(R, 32, 20), glow(col, .16)); a.position.y = y; g.add(a);
+    const m = glow(lite(col, .3), .4); m.wireframe = true; const b = new THREE.Mesh(new THREE.IcosahedronGeometry(R * 1.01, 2), m); b.position.y = y; g.add(b);
+  } },
+  fazhen: { name: '法阵', cat: 'k', col: '#FFD36A', len: ['半径', .5, 30, 2.5, 'm'], place: [0, 0], build(g, d) {
+    const R = d.len || 2.5, col = d.col || '#FFD36A', M = glow(lite(col, .3), .85), y = .03, flat = o => { o.rotation.x = -Math.PI / 2; o.position.y = y; g.add(o); return o; };
+    for (const [a, b] of [[.94, 1], [.76, .8], [.3, .33]]) flat(new THREE.Mesh(new THREE.RingGeometry(R * a, R * b, 72), M));
+    flat(new THREE.Mesh(new THREE.CircleGeometry(R, 48), glow(col, .12)));
+    const v = k => [Math.cos(k * Math.PI / 3) * R * .76, Math.sin(k * Math.PI / 3) * R * .76];
+    for (let k = 0; k < 6; k++) { const [x0, z0] = v(k), [x1, z1] = v(k + 2); beam(g, [x0, y, z0], [x1, y, z1], Math.max(.02, R * .012), M); }
+    for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, o = flat(new THREE.Mesh(new THREE.PlaneGeometry(R * .07, R * .1), M)); o.position.x = Math.cos(a) * R * .87; o.position.z = Math.sin(a) * R * .87; o.rotation.z = -a; }
+  } },
+  feijian: { name: '飞剑群', cat: 'k', col: '#7FC8FF', n: ['几把', 3, 40, 9], place: [-.6, 0], build(g, d) {
+    const n = d.n || 9, col = d.col || '#7FC8FF', r = rng(d.seed || 5), gm = glow(col, .35);
+    for (let i = 0; i < n; i++) {
+      const row = Math.floor(i / 7), k = i % 7, cnt = Math.min(7, n - row * 7), x = (k - (cnt - 1) / 2) * .55, s = new THREE.Group(); PROPS.sword.build(s);
+      s.scale.setScalar(1.5); s.position.set(x, 1.9 + row * .5 + (r() - .5) * .3 + Math.abs(x) * .15, -row * .8 - Math.abs(x) * .25); g.add(s);
+      const h = bx(g, .12, .05, 1.2, x, s.position.y, s.position.z + .7, gm);
+    }
+  } },
+  leidian: { name: '雷电', cat: 'k', col: '#B48CFF', len: ['高', 3, 60, 14, 'm'], place: [3, 0], build(g, d) {
+    const H = d.len || 14, col = d.col || '#B48CFF', r = rng(d.seed || 11), core = glow(lite(col, .7), .95), halo = glow(col, .35), pts = [];
+    for (let y = H, x = 0, z = 0; y > 0; y -= .7 + r() * .6) { pts.push([x, y, z]); x += (r() - .5) * 1.1; z += (r() - .5) * 1.1; x *= .85; z *= .85; } pts.push([0, 0, 0]);
+    for (let i = 1; i < pts.length; i++) { beam(g, pts[i - 1], pts[i], .07, core); beam(g, pts[i - 1], pts[i], .22, halo); }
+    for (let b = 0; b < 3; b++) { let [x, y, z] = pts[2 + Math.floor(r() * (pts.length - 4))]; for (let k = 0; k < 4; k++) { const nx = x + (r() - .5) * 2, ny = y - .6 - r() * .8, nz = z + (r() - .5) * 2; beam(g, [x, y, z], [nx, ny, nz], .04, core); [x, y, z] = [nx, ny, nz]; } }
+    const sc = new THREE.Mesh(new THREE.CircleGeometry(1.3, 24), glow(col, .3)); sc.rotation.x = -Math.PI / 2; sc.position.y = .03; g.add(sc);
+  } },
+  zhangyin: { name: '掌印', cat: 'k', col: '#FFD36A', len: ['大小', .5, 30, 2.5, 'm'], place: [1.6, 1.3], build(g, d) {
+    const k = (d.len || 2.5) / 2.2, col = d.col || '#FFD36A', mk = (m, sc) => { const p = new THREE.Group(); p.scale.setScalar(k * sc); g.add(p);
+      bx(p, 1, 1, .14, 0, 0, 0, m); [[-.36, .52], [-.12, .62], [.12, .6], [.36, .5]].forEach(([x, hgt]) => { const f = new THREE.Mesh(new THREE.CapsuleGeometry(.1, hgt, 4, 10), m); f.position.set(x, .5 + hgt / 2, 0); p.add(f); });
+      const th = new THREE.Mesh(new THREE.CapsuleGeometry(.11, .42, 4, 10), m); th.position.set(.62, .05, 0); th.rotation.z = -.8; p.add(th); };
+    mk(glow(lite(col, .4), .75), 1); mk(glow(col, .25), 1.12);
+  } },
+  longqi: { name: '龙形气劲', cat: 'k', col: '#7FE0A8', len: ['长', 2, 60, 9, 'm'], grow: true, place: [.4, 0], build(g, d) {
+    const L = (d.len || 9) * (d.t == null ? 1 : Math.max(.08, d.t)), col = d.col || '#7FE0A8', pts = [];
+    for (let i = 0; i <= 40; i++) { const z = .2 + L * i / 40; pts.push(new V3(Math.sin(z * 1.1) * .7, 1.3 + Math.sin(z * .8 + 1) * .45, z)); }
+    const cv = new THREE.CatmullRomCurve3(pts); g.add(new THREE.Mesh(new THREE.TubeGeometry(cv, 90, .24, 10), glow(lite(col, .45), .8))); g.add(new THREE.Mesh(new THREE.TubeGeometry(cv, 90, .5, 10), glow(col, .2)));
+    const end = cv.getPoint(1), tan = cv.getTangent(1), hd = new THREE.Group(); hd.position.copy(end); hd.quaternion.setFromUnitVectors(new V3(0, 0, 1), tan); g.add(hd);
+    const M = glow(lite(col, .3), .85); bx(hd, .55, .4, .8, 0, 0, .3, M); const jaw = bx(hd, .45, .12, .6, 0, -.25, .35, M); jaw.rotation.x = .35;
+    for (const x of [-.18, .18]) { const h = new THREE.Mesh(new THREE.ConeGeometry(.06, .6, 6), M); h.position.set(x, .35, -.1); h.rotation.x = -.9; hd.add(h); }
+  } },
+  qiu: { name: '能量球', cat: 'k', col: '#7FC8FF', len: ['半径', .05, 10, .35, 'm'], place: [.45, 1.25], build(g, d) {
+    const R = d.len || .35, col = d.col || '#7FC8FF'; g.add(new THREE.Mesh(new THREE.SphereGeometry(R, 24, 16), glow(lite(col, .6), .95))); g.add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.7, 24, 16), glow(col, .28)));
+    const t = new THREE.Mesh(new THREE.TorusGeometry(R * 2.1, R * .06, 8, 40), glow(col, .5)); t.rotation.x = 1.2; g.add(t);
+  } },
+  huoyan: { name: '火焰', cat: 'k', col: '#FF5A45', len: ['范围', .3, 20, 1.5, 'm'], place: [2.5, 0], build(g, d) {
+    const R = d.len || 1.5, col = d.col || '#FF5A45', r = rng(d.seed || 17), n = Math.round(10 + R * 6);
+    for (let i = 0; i < n; i++) { const a = r() * 6.28, rr = Math.sqrt(r()) * R, hgt = (.6 + r() * 1.4) * (1.2 - rr / R * .6) * Math.max(1, R * .4), inner = r() < .4;
+      const c = new THREE.Mesh(new THREE.ConeGeometry(hgt * .22, hgt, 7), glow(inner ? lite(col, .6) : col, inner ? .85 : .55)); c.position.set(Math.cos(a) * rr, hgt / 2, Math.sin(a) * rr); c.rotation.set((r() - .5) * .3, 0, (r() - .5) * .3); g.add(c); }
+  } },
+  /* giants: blocky stand-ins like a previs kaiju; scale them with the gizmo or the size slider */
+  kaiju: { name: '巨兽', cat: 'g', len: ['高', 3, 120, 14, 'm'], build(g, d) {
+    const k = (d.len || 14) / 14, M = mat(d.col || '#6F6A62', { flatShading: true }), D2 = mat('#4E4A44', { flatShading: true }), p = new THREE.Group(); p.scale.setScalar(k); g.add(p);
+    for (const x of [-1.4, 1.4]) { bx(p, 1.6, 3.2, 2.2, x, 1.6, -.3, M); bx(p, 1.5, 3, 1.8, x, 4.6, -.6, M); bx(p, 1.8, .5, 2.6, x, .25, .2, D2); }
+    bx(p, 4.2, 5, 3.6, 0, 7.6, -.4, M); bx(p, 3.6, 3, 3.2, 0, 10.6, .2, M); bx(p, 2.4, 1.8, 2.6, 0, 12, 1.4, M);
+    bx(p, 2.6, 1.6, 3, 0, 12.6, 3, M); const jw = bx(p, 2.2, .7, 2.6, 0, 11.6, 3, D2); jw.rotation.x = .25; bx(p, .5, .25, .1, .7, 13, 4.52, mat('#FF8A3C', { emissive: '#FF6A1E', emissiveIntensity: .9 })); bx(p, .5, .25, .1, -.7, 13, 4.52, mat('#FF8A3C', { emissive: '#FF6A1E', emissiveIntensity: .9 }));
+    for (const s of [-1, 1]) { const a = new THREE.Group(); a.position.set(s * 2.3, 9.4, .8); a.rotation.x = -.8; p.add(a); bx(a, .8, 2.6, .8, 0, -1.2, 0, M); }
+    for (let i = 0; i < 7; i++) bx(p, 2.6 - i * .32, 1.8 - i * .2, 2.2, 0, 4.4 - i * .55, -2.6 - i * 2, M);
+    for (let i = 0; i < 6; i++) { const c = new THREE.Mesh(new THREE.ConeGeometry(.45, 1.4 - i * .1, 4), mat('#BDB6AA', { flatShading: true })); c.position.set(0, 12.2 - i * 1.2, -1.6 - i * .5); p.add(c); }
+  } },
+  beast: { name: '四足巨兽', cat: 'g', len: ['高', 3, 80, 9, 'm'], build(g, d) {
+    const k = (d.len || 9) / 9, M = mat(d.col || '#5E5048', { flatShading: true }), H = mat('#D9CFC0', { flatShading: true }), p = new THREE.Group(); p.scale.setScalar(k); g.add(p);
+    for (const [x, z] of [[-2, 3], [2, 3], [-2, -3.5], [2, -3.5]]) bx(p, 1.6, 4.2, 1.8, x, 2.1, z, M);
+    bx(p, 5.4, 4, 9.5, 0, 5.6, -.2, M); bx(p, 4.6, 3, 3, 0, 6.4, 5.4, M); bx(p, 3.2, 2.4, 2.4, 0, 6, 7.6, M); bx(p, 2.6, .8, 2, 0, 4.6, 7.8, mat('#3E3430'));
+    for (const s of [-1, 1]) { const h = new THREE.Mesh(new THREE.ConeGeometry(.45, 3, 6), H); h.position.set(s * 1.6, 8, 7.4); h.rotation.set(.6, 0, -s * .5); p.add(h); }
+    for (let i = 0; i < 5; i++) bx(p, 1.6 - i * .25, 1.4 - i * .2, 1.6, 0, 5.4 - i * .6, -5.6 - i * 1.4, M);
+    for (let i = 0; i < 6; i++) { const c = new THREE.Mesh(new THREE.ConeGeometry(.5, 1.6, 4), H); c.position.set(0, 8.2, 3 - i * 1.6); p.add(c); }
+  } },
+  dragon: { name: '巨龙', cat: 'g', len: ['身长', 5, 200, 30, 'm'], build(g, d) {
+    const L = d.len || 30, k = L / 30, M = mat(d.col || '#4F7A6A', { flatShading: true }), H = mat('#E8D9A8', { flatShading: true }), pts = [];
+    for (let i = 0; i <= 30; i++) { const z = -L / 2 + L * i / 30; pts.push(new V3(Math.sin(i * .45) * 3 * k, (7 + Math.sin(i * .35 + 1) * 2.5) * k, z)); }
+    const cv = new THREE.CatmullRomCurve3(pts), geo = new THREE.TubeGeometry(cv, 120, 1.1 * k, 10), pos = geo.attributes.position, n = 11;
+    for (let i = 0; i <= 120; i++) { const f = .35 + .65 * Math.min(1, (i / 120) * 3), c = cv.getPoint(i / 120); for (let j = 0; j < n; j++) { const vi = i * n + j, v = new V3().fromBufferAttribute(pos, vi).sub(c).multiplyScalar(f).add(c); pos.setXYZ(vi, v.x, v.y, v.z); } }
+    geo.computeVertexNormals(); g.add(new THREE.Mesh(geo, M));
+    const end = cv.getPoint(1), tan = cv.getTangent(1), hd = new THREE.Group(); hd.position.copy(end); hd.quaternion.setFromUnitVectors(new V3(0, 0, 1), tan); hd.scale.setScalar(k); g.add(hd);
+    bx(hd, 1.8, 1.4, 2.6, 0, .2, 1, M); bx(hd, 1.4, .8, 1.6, 0, -.1, 2.6, M); const jw = bx(hd, 1.3, .35, 2.2, 0, -.7, 2.2, M); jw.rotation.x = .3;
+    for (const s of [-1, 1]) { const h = new THREE.Mesh(new THREE.ConeGeometry(.15, 2, 6), H); h.position.set(s * .5, 1.4, -.1); h.rotation.x = -1; hd.add(h); beam(hd, [s * .6, -.2, 3.2], [s * 2.2, -1.2, 4], .05, H); bx(hd, .25, .18, .05, s * .55, .55, 2.3, mat('#FFD36A', { emissive: '#FFB43A', emissiveIntensity: .9 })); }
+    for (const t of [.3, .6]) { const c = cv.getPoint(t); for (const s of [-1, 1]) { beam(g, [c.x, c.y, c.z], [c.x + s * 1.6 * k, c.y - 1.6 * k, c.z + .6 * k], .3 * k, M); bx(g, .6 * k, .3 * k, .8 * k, c.x + s * 1.6 * k, c.y - 1.7 * k, c.z + .8 * k, H); } }
+    for (let i = 4; i < 30; i += 2) { const c = cv.getPoint(i / 30), sp = new THREE.Mesh(new THREE.ConeGeometry(.25 * k, .9 * k, 4), H); sp.position.set(c.x, c.y + 1.0 * k * Math.min(1, i / 10), c.z); g.add(sp); }
+  } },
+  serpent: { name: '巨蛇', cat: 'g', len: ['身长', 5, 200, 25, 'm'], build(g, d) {
+    const L = d.len || 25, k = L / 25, M = mat(d.col || '#5A6B3E', { flatShading: true }), pts = [];
+    for (let i = 0; i <= 30; i++) { const t = i / 30, z = -L / 2 + L * t; pts.push(new V3(Math.sin(t * 9) * 2.5 * k * (1 - t * .6), t > .75 ? (1 + (t - .75) * 4 * 9) * k : 1 * k, t > .75 ? z - (t - .75) * L * .5 : z)); }
+    const cv = new THREE.CatmullRomCurve3(pts); g.add(new THREE.Mesh(new THREE.TubeGeometry(cv, 140, .9 * k, 10), M));
+    const end = cv.getPoint(1), tan = cv.getTangent(1), hd = new THREE.Group(); hd.position.copy(end); hd.quaternion.setFromUnitVectors(new V3(0, 0, 1), new V3(tan.x, 0, Math.abs(tan.z) + .5).normalize()); hd.scale.setScalar(k); g.add(hd);
+    bx(hd, 2, 1, 2.6, 0, 0, 1, M); const jw = bx(hd, 1.8, .4, 2.2, 0, -.6, 1.1, M); jw.rotation.x = .4; for (const s of [-1, 1]) bx(hd, .3, .2, .05, s * .7, .35, 2.3, mat('#E8C84A', { emissive: '#E8C84A', emissiveIntensity: .8 }));
+  } },
   model: { name: '导入模型', cat: 'm', build(g, d) {
     const m = modelInstance(d.model); if (m) { g.add(m); return; }
     const ph = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: '#8A8F96', wireframe: true })); ph.position.y = .5; g.add(ph); g.userData.placeholder = true;
@@ -927,6 +1075,7 @@ function addProp(type, opts) {
   const def = PROPS[type], d = Object.assign({ id: uid(), type, p: [0, 0, 0], q: [0, 0, 0, 1], s: (def.s || [1, 1, 1]).slice(), attach: null }, opts && opts.extra);
   if (def.seeded) d.seed = Math.floor(Math.random() * 1e9);
   if (def.trail) d.trail = true;
+  if (def.col && !d.col) d.col = def.col;
   const Pr = buildProp(d), t = orbit.target; props.push(Pr);
   const P = sel && sel.type === 'joint' ? sel.P : null;
   if ((def.cat === 'w' || def.hold) && P && !(opts && opts.ground)) {
@@ -934,6 +1083,7 @@ function addProp(type, opts) {
     attachTo(Pr, P, busy('r') && !busy('l') ? 'l' : 'r'); return Pr;
   }
   stage.scene.add(Pr.obj);
+  if (def.cat === 'k' || def.cat === 'g') { placeFx(Pr, P); return Pr; }
   if (type === 'mount') { const v = new V3().subVectors(t, persp.position).setY(0).normalize(); Pr.obj.position.set(t.x + v.x * 150, -20, t.z + v.z * 150); return Pr; }
   else if (type === 'cliff') { Pr.obj.position.set(t.x, 0, t.z - 3); return Pr; }
   else if (def.cat === 'o' || def.cat === 'm' || def.cat === 'x') {
@@ -952,6 +1102,24 @@ function addProp(type, opts) {
   if (type === 'wall') Pr.obj.position.z = t.z - 1.5;
   return Pr;
 }
+// skill effects go in front of the selected person, facing where they face (and as big as they are); giants a few body lengths ahead
+function placeFx(Pr, P) {
+  const def = PROPS[Pr.d.type], t = orbit.target; let base, yaw, s = 1;
+  if (P) { P.root.updateMatrixWorld(true); base = P.root.position.clone(); Pr.obj.visible = false; base.y = groundUnder(P.root.position); Pr.obj.visible = true; yaw = new THREE.Euler().setFromQuaternion(P.root.quaternion, 'YXZ').y; s = P.S.s; }
+  else { base = new V3(t.x, 0, t.z); const f = new V3().subVectors(t, persp.position); yaw = Math.atan2(f.x, f.z); }
+  const [fw, up] = def.cat === 'g' ? [P ? 12 : 0, 0] : def.place || [0, 0];
+  Pr.obj.position.set(base.x + Math.sin(yaw) * fw * s, base.y + up * s, base.z + Math.cos(yaw) * fw * s);
+  Pr.obj.rotation.set(0, def.cat === 'g' && P ? yaw + Math.PI : yaw, 0);
+  if (def.cat === 'k' && s !== 1) { Pr.obj.scale.setScalar(s); Pr.d.s = [s, s, s]; }
+}
+// make someone a giant (法相 / 巨人) in every frame of this scene, feet stay where they stood
+function setBig(P, k) {
+  if (play) return; const id = P.d.id, old = P.d.big || 1; if (k === old) return;
+  snap(); doc.frames[cur] = serFrame();
+  for (const fr of doc.frames) { const pd = fr.people.find(x => x.id === id); if (!pd) continue; const s0 = (SEX[pd.sex] || SEX.m).s * (pd.big || 1), y = pd.root.p[1], gnd = Math.max(0, y - BASE_Y * s0); pd.root.p[1] = r5(gnd + (y - gnd) * k / (pd.big || 1)); if (k > 1) pd.big = k; else delete pd.big; }
+  loadFrame(); doc.frames.forEach((_, i) => thumbSoon(i)); const N = people.find(x => x.d.id === id); select({ type: 'joint', P: N, joint: 'root' }); commit();
+  toast(k > 1 ? N.d.name + ' 现在约 ' + Math.round(1.75 * N.S.s) + ' 米高（这个场景每一帧都是）。镜头可能要拉远' : N.d.name + ' 变回正常大小');
+}
 function attachTo(Pr, P, hand) {
   const wr = P.joints[hand + 'Wr']; if (Pr.obj.parent) Pr.obj.parent.remove(Pr.obj);
   const def = PROPS[Pr.d.type], gp = def.grip || [0, -.055, .005];
@@ -959,6 +1127,22 @@ function attachTo(Pr, P, hand) {
   Pr.d.attach = { person: P.d.id, hand }; setFist(P, hand, !def.hold);
 }
 function detach(Pr) { stage.scene.attach(Pr.obj); Pr.d.attach = null; }
+const fxColWord = c => (FXCOL.find(x => x[1] === c) || [colorWord(c)])[0];
+const FXCOL = [['蓝', '#7FC8FF'], ['金', '#FFD36A'], ['红', '#FF5A45'], ['紫', '#B48CFF'], ['绿', '#7FE0A8'], ['青', '#5FE0E0'], ['白', '#F2F6FA'], ['黑', '#3A3550'], ['石头', '#8E877C']];
+function fxInspector(el, Pr, def) {
+  const box = h('div', { class: 'sliders' }), re = () => rebuildProp(Pr);
+  if (def.len) { const [lab, mn, mx, dv, u] = def.len; box.appendChild(slider(lab, mn, mx, mx > 20 ? .5 : .05, () => Pr.d.len || dv, v => { Pr.d.len = v; re(); }, v => (+v).toFixed(v < 10 ? 2 : 1) + u)); }
+  if (def.n) { const [lab, mn, mx, dv] = def.n; box.appendChild(slider(lab, mn, mx, 1, () => Pr.d.n || dv, v => { Pr.d.n = v; re(); }, v => v + '把')); }
+  if (def.grow) box.appendChild(slider('长出来多少', 5, 100, 5, () => Math.round((Pr.d.t == null ? 1 : Pr.d.t) * 100), v => { Pr.d.t = v / 100; re(); }, v => v + '%'));
+  el.appendChild(h('section', {}, [h('h3', { text: '大小' }), box]));
+  if (def.cat === 'k') {
+    const row = h('div', { class: 'swatches' });
+    FXCOL.forEach(([n, c]) => row.appendChild(h('button', { class: 'sw', title: n, 'aria-pressed': String((Pr.d.col || def.col) === c), style: 'background:' + c, onclick: () => { Pr.d.col = c; re(); renderInspector(); commit(); } })));
+    el.appendChild(h('section', {}, [h('h3', { text: '颜色（描述里会写成「' + fxColWord(Pr.d.col || def.col) + '色' + propName(Pr.d) + '」）' }), row,
+      h('div', { class: 'tip', text: def.grow ? '「长出来多少」可以每帧不一样：第一帧 30%、下一帧 70%、再下一帧 100%，就是一路冒出来。' : '每一帧可以挪远一点、放大一点，播放时就是飞过去、越来越大。' })]));
+  }
+  if (def.cat === 'g') el.appendChild(h('div', { class: 'tip', text: '它只是个大块头替身，告诉画面它有多大、在哪、朝哪。真正长什么样靠你的参考图，记得「改名」成参考图的名字。' }));
+}
 function rebuildProp(Pr) {
   const parent = Pr.obj.parent, d = serProp(Pr), nw = buildProp(d); dispose(Pr.obj);
   if (parent) { parent.remove(Pr.obj); parent.add(nw.obj); }
@@ -1008,7 +1192,7 @@ function fillAdd(el, cat) {
   el.innerHTML = '';
   for (const k in PROPS) if (PROPS[k].cat === cat) { const b = document.createElement('button'); b.textContent = PROPS[k].name; b.onclick = () => { const Pr = addProp(k); select({ type: 'prop', Pr }); commit(); }; el.appendChild(b); }
 }
-fillAdd($('#addWeapons'), 'w'); fillAdd($('#addScene'), 's'); fillAdd($('#addFx'), 'f'); fillAdd($('#addLife'), 'o'); fillAdd($('#addBuild'), 'b'); fillAdd($('#addGu'), 'x');
+fillAdd($('#addWeapons'), 'w'); fillAdd($('#addScene'), 's'); fillAdd($('#addFx'), 'f'); fillAdd($('#addLife'), 'o'); fillAdd($('#addBuild'), 'b'); fillAdd($('#addGu'), 'x'); fillAdd($('#addSkill'), 'k'); fillAdd($('#addGiant'), 'g');
 $('#addM').onclick = () => { const P = addPerson('m'); select({ type: 'joint', P, joint: 'root' }); commit(); };
 $('#addF').onclick = () => { const P = addPerson('f'); select({ type: 'joint', P, joint: 'root' }); commit(); };
 const propName = d => d.label || PROPS[d.type].name;
@@ -1067,13 +1251,14 @@ function renderInspector() {
   }
   if (sel.type === 'prop') {
     const Pr = sel.Pr, def = PROPS[Pr.d.type];
-    el.appendChild(h('div', { class: 'jt' }, [h('b', { text: propName(Pr.d) }), h('span', { class: 'muted', text: def.cat === 'f' ? '破坏 / 特效' : def.cat === 'w' ? '兵器' : def.cat === 'b' ? '搭建' : '场景' })]));
+    el.appendChild(h('div', { class: 'jt' }, [h('b', { text: propName(Pr.d) }), h('span', { class: 'muted', text: def.cat === 'f' ? '破坏 / 特效' : def.cat === 'k' ? '技能特效' : def.cat === 'g' ? '巨兽' : def.cat === 'w' ? '兵器' : def.cat === 'b' ? '搭建' : '场景' })]));
     el.appendChild(h('div', { class: 'row' }, [btn('改名', () => ask('它在戏里叫什么？（和提示词、参考图的名字一字不差，比如「山门」「石柱」）', propName(Pr.d)).then(v => { if (v == null) return; if (v && v !== def.name) Pr.d.label = v; else delete Pr.d.label; renderOutline(); renderInspector(); commit(); }))]));
     el.appendChild(h('section', {}, [h('h3', { text: '拖动方式' }), modeRow([['move', '移动'], ['rotate', '转动'], ['scale', '缩放']])]));
     if (Pr.d.set) el.appendChild(h('section', {}, [h('h3', { text: '属于布景「' + Pr.d.set + '」（每一帧都一样）' }), h('div', { class: 'row' }, [
       btn('拿出来单独用', () => { delete Pr.d.set; renderOutline(); renderInspector(); commit(); toast('它现在是单独的东西了，只在这一帧'); }),
       btn('拆掉整套布景', () => { if (confirm('拆掉「' + Pr.d.set + '」整套布景（所有帧）？可以撤销')) removeSet(Pr.d.set); }, 'danger')])]));
     if (Pr.d.type === 'bwall') wallInspector(el, Pr);
+    if (def.cat === 'k' || def.cat === 'g') fxInspector(el, Pr, def);
     if (Pr.d.type === 'slab' || Pr.d.type === 'bldg') {
       const box = h('div', { class: 'sliders' }), re = () => rebuildProp(Pr);
       box.appendChild(slider('宽', 1, 40, .1, () => Pr.d.w || (Pr.d.type === 'slab' ? 6 : 10), v => { Pr.d.w = v; re(); }, v => (+v).toFixed(1) + 'm'));
@@ -1141,6 +1326,9 @@ function renderInspector() {
     tchips.appendChild(h('span', { class: 'chip' }, [h('button', { text: tp.name + '（' + tp.steps.length + '帧）', onclick: () => applyTemplate(P, tp) }), x]));
   });
   tchips.appendChild(btn('＋ 把几帧存成连续动作', () => saveTemplate(P)));
+  const sg = h('div', { class: 'presets' }); SKILLS.forEach(tp => sg.appendChild(h('button', { text: tp.name, title: tp.tip || '', onclick: () => applyTemplate(P, tp) })));
+  el.appendChild(h('section', {}, [h('h3', { text: '技能招式（起手→发招→命中，特效一帧帧跟着出来）' }), sg,
+    h('div', { class: 'tip', text: '会转身对准离他最近的人打过去。特效的颜色、大小加完以后可以点选再改。' })]));
   el.appendChild(h('section', {}, [h('h3', { text: '连续动作（从这一帧往后自动加几帧）' }), tg, tchips,
     h('div', { class: 'tip', text: '只动这个人；新加的帧里其他人原地不动，可以再去调。「下车」要先让他坐进车里，「拔剑」「打电话」会自动给他兵器或手机。' })]));
 
@@ -1174,6 +1362,10 @@ function renderInspector() {
     const fr = h('div', { class: 'row' }), lvl = () => Math.round((P.root.position.y - BASE_Y * P.S.s) / FLOOR_H);
     for (let n = 1; n <= 4; n++) fr.appendChild(btn(n === 1 ? '地面' : n + '楼', () => { P.root.position.y += (n - 1 - lvl()) * FLOOR_H; updSliders(); req(); commit(); }, lvl() === n - 1 ? 'on' : ''));
     el.appendChild(h('section', {}, [h('h3', { text: '站到几楼（每层 3 米）' }), fr]));
+    const bg = h('div', { class: 'row' }), cb = P.d.big || 1;
+    for (const [k, n] of [[1, '正常'], [2, '2倍'], [5, '5倍'], [10, '10倍'], [20, '20倍'], [40, '40倍']]) bg.appendChild(btn(n, () => setBig(P, k), cb === k ? 'on' : ''));
+    el.appendChild(h('section', {}, [h('h3', { text: '体型（巨人 / 法相，现在约 ' + Math.round(1.75 * P.S.s) + ' 米）' }), bg,
+      h('div', { class: 'tip', text: '整个场景每一帧都跟着变。手里的兵器一起变大；放技能特效时先选中他，特效也按他的大小放。' })]));
   }
   const seatRow = h('div', { class: 'row' });
   for (const Pr of props) { const df = PROPS[Pr.d.type]; if (!df.seats || Pr.d.attach) continue; for (const st of df.seats) seatRow.appendChild(btn(propName(Pr.d) + (st[0] ? '·' + st[0] : ''), () => { seatPerson(P, Pr, st); updSliders(); req(); commit(); })); }
@@ -1404,6 +1596,64 @@ const TEMPLATES = [
     { y: -.1, yaw: 90, l: 1.0, j: withJ(STAND, { spine: [25, 0, 0], head: [-20, 0, 0], lHip: [-30, 0, 4], lKn: [40, 0, 0], rHip: [-35, 0, -4], rKn: [45, 0, 0] }), dur: .5 },
     { yaw: 90, l: 1.15, j: STAND, dur: .5 }] },
 ];
+/* skills: like templates, plus fx: the effects present in that frame. Each fx has a key k (same key = same object across frames,
+   so playback flies it); f/l/y are metres in the caster's own space (times their size), fd = fraction of the distance to the target
+   (the nearest other person, the caster turns to face them; 6 m ahead if nobody), lenD = size as a fraction of that distance. */
+const CHARGE = { spine: [10, 0, 0], lSh: [-40, 0, 30], rSh: [-40, 0, -30], lEl: [-105, 0, 0], rEl: [-105, 0, 0], lHip: [-35, 0, 8], lKn: [50, 0, 0], rHip: [-35, 0, -8], rKn: [50, 0, 0], rAn: [-12, 0, 0], lAn: [-12, 0, 0] };
+const LUNGE = { spine: [8, 0, 0], lHip: [-45, 0, 4], lKn: [45, 0, 0], rHip: [20, 0, -4], rKn: [12, 0, 0], rAn: [10, 0, 0] };
+const PUSH2 = withJ(LUNGE, { lSh: [-85, 0, 8], rSh: [-85, 0, -8], lEl: [-12, 0, 0], rEl: [-12, 0, 0] });
+const PALM = withJ(LUNGE, { chest: [0, 18, 0], rSh: [-88, 0, -2], rEl: [-4, 0, 0], lSh: [-35, 0, 12], lEl: [-95, 0, 0] });
+const UP = withJ(STAND, { head: [-25, 0, 0], spine: [-5, 0, 0], rSh: [-172, 0, -8], rEl: [-5, 0, 0], lSh: [-10, 0, 14], lEl: [-20, 0, 0] });
+const FINGER = withJ(STAND, { rSh: [-55, 0, -25], rEl: [-125, 0, 0], lSh: [0, 0, 12], lEl: [-15, 0, 0] });
+const POINT = withJ(LUNGE, { rSh: [-90, 0, -2], rEl: [-2, 0, 0], lSh: [-10, 0, 20], lEl: [-20, 0, 0] });
+const RAISE = withJ(LUNGE, { chest: [0, -20, 0], rSh: [-165, 0, -25], rEl: [-55, 0, 0], lSh: [-40, 0, 15], lEl: [-80, 0, 0] });
+const CUT = withJ(LUNGE, { spine: [18, 0, 0], chest: [0, 25, 0], rSh: [-55, 0, -12], rEl: [-8, 0, 0], lSh: [-20, 0, 25], lEl: [-30, 0, 0] });
+const OPEN = withJ(STAND, { lSh: [-20, 0, 70], rSh: [-20, 0, -70], lEl: [-10, 0, 0], rEl: [-10, 0, 0], head: [-8, 0, 0] });
+const LOTUS = PRESETS.find(x => x.name === '打坐');
+const SKILLS = [
+  { name: '剑气斩', tip: '会自动把剑放到右手', steps: [
+    { hold: { r: 'sword' }, y: -.04, j: RAISE, dur: .4 },
+    { hold: { r: 'sword' }, y: -.06, j: CUT, fx: [{ k: 'q', type: 'jianqi', f: 1.3, y: 1.1, len: 2 }], dur: .25 },
+    { hold: { r: 'sword' }, y: -.06, j: CUT, fx: [{ k: 'q', type: 'jianqi', fd: .55, y: 1.15, len: 3 }], dur: .3 },
+    { hold: { r: 'sword' }, y: -.06, j: CUT, fx: [{ k: 'q', type: 'jianqi', fd: 1, f: .3, y: 1.15, len: 3.4 }, { k: 'd', type: 'dust', fd: 1, s: .9 }, { k: 'r', type: 'debris', fd: 1 }], dur: .5 }] },
+  { name: '地刺突袭', steps: [
+    { y: -.08, j: CHARGE, dur: .4 },
+    { y: -.57, j: withJ(PRESETS[4].j, { rSh: [-60, 0, -8], rEl: [-5, 0, 0] }), ik: { rWr: [-.15, 'g', .5] }, fx: [{ k: 'c', type: 'dici', f: .2, lenD: 1, t: .3 }], dur: .3 },
+    { y: -.57, j: withJ(PRESETS[4].j, { rSh: [-60, 0, -8], rEl: [-5, 0, 0] }), ik: { rWr: [-.15, 'g', .5] }, fx: [{ k: 'c', type: 'dici', f: .2, lenD: 1, t: .7 }], dur: .3 },
+    { y: -.57, j: withJ(PRESETS[4].j, { rSh: [-60, 0, -8], rEl: [-5, 0, 0] }), ik: { rWr: [-.15, 'g', .5] }, fx: [{ k: 'c', type: 'dici', f: .2, lenD: 1, t: 1 }, { k: 'd', type: 'dust', fd: 1, s: .8 }], dur: .5 }] },
+  { name: '神掌', steps: [
+    { y: -.08, j: CHARGE, dur: .4 },
+    { y: -.07, j: PALM, fx: [{ k: 'p', type: 'zhangyin', f: 1.4, y: 1.2, len: 1.2 }], dur: .25 },
+    { y: -.07, j: PALM, fx: [{ k: 'p', type: 'zhangyin', fd: .5, y: 1.1, len: 2.6 }], dur: .3 },
+    { y: -.07, j: PALM, fx: [{ k: 'p', type: 'zhangyin', fd: 1, f: -.4, y: 1, len: 3.2 }, { k: 'w', type: 'chongjibo', fd: 1, len: 2.6 }, { k: 'd', type: 'dust', fd: 1, s: .9 }], dur: .5 }] },
+  { name: '天降雷霆', steps: [
+    { j: FINGER, fx: [{ k: 'z', type: 'fazhen', fd: 1, len: 2.2, col: '#B48CFF' }], dur: .45 },
+    { j: UP, fx: [{ k: 'z', type: 'fazhen', fd: 1, len: 2.2, col: '#B48CFF' }, { k: 'l', type: 'leidian', fd: 1, len: 14 }], dur: .25 },
+    { j: UP, fx: [{ k: 'l', type: 'leidian', fd: 1, len: 14 }, { k: 'c', type: 'crater', fd: 1 }, { k: 'd', type: 'dust', fd: 1 }], dur: .3 },
+    { j: POINT, y: -.06, fx: [{ k: 'c', type: 'crater', fd: 1 }, { k: 'd', type: 'dust', fd: 1, s: 1.1 }], dur: .5 }] },
+  { name: '万剑齐发', steps: [
+    { j: FINGER, fx: [{ k: 's', type: 'feijian', f: -.6, n: 9 }], dur: .5 },
+    { y: -.06, j: POINT, fx: [{ k: 's', type: 'feijian', fd: .5, f: -.6, n: 9 }], dur: .3 },
+    { y: -.06, j: POINT, fx: [{ k: 's', type: 'feijian', fd: 1, f: -1.8, n: 9 }, { k: 'r', type: 'debris', fd: 1 }, { k: 'd', type: 'dust', fd: 1, s: .9 }], dur: .5 }] },
+  { name: '护体光罩', steps: [
+    { y: -.08, j: CHARGE, fx: [{ k: 'h', type: 'huzhao', s: .35 }], dur: .35 },
+    { j: OPEN, fx: [{ k: 'h', type: 'huzhao', s: .75 }], dur: .3 },
+    { j: OPEN, fx: [{ k: 'h', type: 'huzhao', s: 1 }], dur: .5 }] },
+  { name: '打坐运功', tip: '原地坐下，脚下出法阵，再冲起光柱', steps: [
+    { y: LOTUS.y, j: LOTUS.j, fx: [{ k: 'z', type: 'fazhen', len: 1.6 }], dur: .5 },
+    { y: LOTUS.y, j: LOTUS.j, fx: [{ k: 'z', type: 'fazhen', len: 2.4 }, { k: 'g', type: 'guangzhu', len: 6, s: .5 }], dur: .4 },
+    { y: LOTUS.y, j: LOTUS.j, fx: [{ k: 'z', type: 'fazhen', len: 3 }, { k: 'g', type: 'guangzhu', len: 30 }], dur: .6 }] },
+  { name: '龙形气劲', steps: [
+    { y: -.08, j: CHARGE, dur: .4 },
+    { y: -.07, j: PUSH2, fx: [{ k: 'n', type: 'longqi', lenD: 1, t: .35 }], dur: .3 },
+    { y: -.07, j: PUSH2, fx: [{ k: 'n', type: 'longqi', lenD: 1, t: .7 }], dur: .3 },
+    { y: -.07, j: PUSH2, fx: [{ k: 'n', type: 'longqi', lenD: 1, t: 1 }, { k: 'w', type: 'chongjibo', fd: 1, len: 2.4 }], dur: .5 }] },
+  { name: '能量球', steps: [
+    { y: -.08, j: CHARGE, fx: [{ k: 'b', type: 'qiu', f: .42, y: 1.15, len: .1 }], dur: .4 },
+    { y: -.08, j: CHARGE, fx: [{ k: 'b', type: 'qiu', f: .42, y: 1.15, len: .28 }], dur: .4 },
+    { y: -.07, j: PUSH2, fx: [{ k: 'b', type: 'qiu', fd: .5, y: 1.25, len: .35 }], dur: .3 },
+    { y: -.07, j: PUSH2, fx: [{ k: 'b', type: 'qiu', fd: 1, f: -.3, y: 1.1, len: .6 }, { k: 'w', type: 'chongjibo', fd: 1, len: 2.8 }, { k: 'r', type: 'debris', fd: 1 }], dur: .5 }] },
+];
 let myTpl = store.get('pose3d.tpl', []); if (!Array.isArray(myTpl)) myTpl = [];
 function ensureHold(P, hand, type) {
   let Pr = props.find(x => x.d.type === type && x.d.attach && x.d.attach.person === P.d.id);
@@ -1414,7 +1664,23 @@ function ensureHold(P, hand, type) {
 function applyTemplate(P0, tp) {
   if (play) return;
   snap(); P0.root.updateMatrixWorld(true);
-  const id = P0.d.id, s = P0.S.s, base = P0.root.position.clone(), yaw0 = new THREE.Euler().setFromQuaternion(P0.root.quaternion, 'YXZ').y, start = cur;
+  const id = P0.d.id, s = P0.S.s, base = P0.root.position.clone(), start = cur, floor0 = Math.max(0, base.y - BASE_Y * s);
+  let yaw0 = new THREE.Euler().setFromQuaternion(P0.root.quaternion, 'YXZ').y, dist = 6 * s, foe = null;
+  const usesFx = tp.steps.some(st => st.fx);
+  if (usesFx) { // aim at the nearest other person
+    for (const Q of people) { if (Q === P0) continue; const dd = Q.root.position.distanceTo(base); if (!foe || dd < foe[1]) foe = [Q, dd]; }
+    if (foe) { const v = new V3().subVectors(foe[0].root.position, base); yaw0 = Math.atan2(v.x, v.z); dist = Math.max(1.5, Math.hypot(v.x, v.z)); }
+  }
+  const fxIds = {}, fxSeed = {}, fxFloor = groundUnder(base);
+  if (usesFx) { // both ends of the move must be in shot: if not, pull the camera back to a side view
+    const tgt = base.clone().add(new V3(Math.sin(yaw0), 0, Math.cos(yaw0)).multiplyScalar(dist)); persp.updateMatrixWorld();
+    const inView = v => { v = v.clone().project(persp); return v.z < 1 && Math.abs(v.x) < .92 && Math.abs(v.y) < .92; };
+    if (!inView(base) || !inView(tgt)) {
+      const mid = base.clone().add(tgt).multiplyScalar(.5); let side = new V3(Math.cos(yaw0), 0, -Math.sin(yaw0)); if (new V3().subVectors(persp.position, mid).dot(side) < 0) side.negate();
+      const hf = 2 * Math.atan(Math.tan(persp.getEffectiveFOV() * D / 2) * persp.aspect), dc = (dist + 3 * s) / 2 / Math.tan(hf / 2) * 1.08;
+      if (topView) setTop(false); persp.position.copy(mid).addScaledVector(side, dc); persp.position.y = fxFloor + 1.6 * s + dc * .08; orbit.target.set(mid.x, fxFloor + 1.2 * s, mid.z); orbit.update(); syncCamUI(); req(); doc.frames[cur] = serFrame();
+    }
+  }
   for (const st of tp.steps) {
     doc.frames[cur].dur = st.dur || 1;
     const c = clone(doc.frames[cur]); delete c.arrows; delete c.dur; doc.frames.splice(cur + 1, 0, c); cur++; loadFrame();
@@ -1422,7 +1688,8 @@ function applyTemplate(P0, tp) {
     applyPose(P, st);
     const t = st.tilt || [0, 0], off = new V3(st.l || 0, 0, st.f || 0).multiplyScalar(s).applyAxisAngle(new V3(0, 1, 0), yaw0);
     P.root.rotation.set(t[0] * D, yaw0 + (st.yaw || 0) * D, t[1] * D, 'YXZ');
-    P.root.position.set(base.x + off.x, st.keepY ? base.y : st.dy != null ? base.y + st.dy * s : (BASE_Y + (st.y || 0)) * s, base.z + off.z);
+    P.root.position.set(base.x + off.x, st.keepY ? base.y : st.dy != null ? base.y + st.dy * s : floor0 + (BASE_Y + (st.y || 0)) * s, base.z + off.z);
+    if (usesFx) placeSkillFx(st.fx || [], fxIds, fxSeed, base, yaw0, s, dist, fxFloor);
     if (st.fist) { setFist(P, 'l', !!st.fist[0]); setFist(P, 'r', !!st.fist[1]); }
     if (st.hold) for (const hd in st.hold) ensureHold(P, hd, st.hold[hd]);
     if (st.hold && st.hold.r === 'phone' && !st.fist) setFist(P, 'r', false);
@@ -1430,7 +1697,23 @@ function applyTemplate(P0, tp) {
     doc.frames[cur] = serFrame();
   }
   loadFrame(); buildStrip(); commit(); select({ type: 'joint', P: people.find(x => x.d.id === id), joint: 'root' });
-  toast('加了 ' + (cur - start) + ' 帧（第 ' + (start + 2) + '–' + (cur + 1) + ' 帧）。点「播放动作」看看，哪帧不对就点进去改');
+  toast('加了 ' + (cur - start) + ' 帧（第 ' + (start + 2) + '–' + (cur + 1) + ' 帧）' + (usesFx ? (foe ? '，朝' + foe[0].d.name + '打过去' : '，往前方 6 米打（场上有别人就会对准他）') : '') + '。点「播放动作」看看，哪帧不对就点进去改');
+}
+function placeSkillFx(list, ids, seeds, base, yaw0, s, dist, floor) {
+  const keep = new Set();
+  for (const sp of list) {
+    const id = ids[sp.k] || (ids[sp.k] = uid()); keep.add(id);
+    let Pr = props.find(x => x.d.id === id), def = PROPS[sp.type];
+    const fwd = (sp.f || 0) * s + (sp.fd || 0) * dist, off = new V3((sp.l || 0) * s, 0, fwd).applyAxisAngle(new V3(0, 1, 0), yaw0), sc = (sp.s || 1) * s, ds = def.s || [1, 1, 1];
+    const d = { id, type: sp.type, p: [base.x + off.x, floor + (sp.y || 0) * s, base.z + off.z], q: new Q().setFromAxisAngle(new V3(0, 1, 0), yaw0 + (sp.yaw || 0) * D).toArray(), s: ds.map(v => v * sc), attach: null };
+    if (def.col) d.col = sp.col || (Pr && Pr.d.col) || def.col;
+    if (sp.len != null) d.len = sp.len * (def.cat === 'k' ? 1 : s); if (sp.lenD != null) d.len = sp.lenD * dist / sc; if (sp.t != null) d.t = sp.t; if (sp.n != null) d.n = sp.n;
+    if (def.seeded) d.seed = seeds[sp.k] || (seeds[sp.k] = Math.floor(Math.random() * 1e9));
+    if (def.trail) d.trail = false;
+    if (Pr) deleteProp(Pr);
+    Pr = buildProp(d); stage.scene.add(Pr.obj); props.push(Pr);
+  }
+  for (const k in ids) if (!keep.has(ids[k])) { const Pr = props.find(x => x.d.id === ids[k]); if (Pr) deleteProp(Pr); }
 }
 async function saveTemplate(P) {
   const v = await ask('把第几帧到第几帧存起来？（第一帧是起点，比如 2-5）', Math.max(1, cur) + '-' + (cur + 1)); if (!v) return;
@@ -1981,7 +2264,7 @@ function describeShot(ppl, cam, f, prs) {
     const pos = a.x < -.28 ? '画面左侧' : a.x > .28 ? '画面右侧' : '画面中间';
     const t = a.toward, face = t > .6 ? '面向镜头' : t < -.6 ? '背对镜头' : (t > .2 ? '斜对镜头' : t < -.2 ? '斜背对镜头' : '侧身') + (a.side > 0 ? '朝右' : '朝左');
     const lv = Math.round((a.P.root.position.y - BASE_Y * a.s) / FLOOR_H);
-    return whoIs(a.P) + (lv >= 1 && lv <= 5 && !a.air ? '在' + (lv + 1) + '楼，' : '') + '在' + pos + (a === F ? '前景' : '') + '，' + face + (a.air ? '，人在空中' : '') + (a.held.length ? '，' + a.held.join('、') : '');
+    return whoIs(a.P) + (lv >= 1 && lv <= 5 && !a.air ? '在' + (lv + 1) + '楼，' : '') + '在' + pos + (a === F ? '前景' : '') + '，' + face + (a.s > 1.8 ? '，身形巨大（约' + Math.round(1.75 * a.s) + '米高）' : '') + (a.air ? '，人在空中' : '') + (a.held.length ? '，' + a.held.join('、') : '');
   });
   // everything else in shot (scene pieces, destruction, effects): name, where, and how it sits against the people
   const things = [], near = info.length ? Math.min(...info.map(a => a.dist)) : 0, far = info.length ? Math.max(...info.map(a => a.dist)) : 0;
@@ -1996,7 +2279,7 @@ function describeShot(ppl, cam, f, prs) {
     const fr = cs.filter(v => v.z < 1); if (!fr.length) continue;
     const x0 = Math.max(-1, Math.min(...fr.map(v => v.x))), x1 = Math.min(1, Math.max(...fr.map(v => v.x))), y0 = Math.max(-1, Math.min(...fr.map(v => v.y))), y1 = Math.min(1, Math.max(...fr.map(v => v.y)));
     if (x0 >= x1 || y0 >= y1) continue; // off screen
-    const mx = (x0 + x1) / 2, ctr = box.getCenter(new V3()), dist = ctr.distanceTo(C), name = propName(Pr.d), bits = [];
+    const mx = (x0 + x1) / 2, ctr = box.getCenter(new V3()), dist = ctr.distanceTo(C), name = (PROPS[Pr.d.type].cat === 'k' && !Pr.d.label && Pr.d.col && Pr.d.col !== '#8E877C' ? fxColWord(Pr.d.col) + '色' : '') + propName(Pr.d), bits = [];
     const wide = x1 - x0 > 1.4;
     bits.push(wide ? '横贯画面' : mx < -.28 ? '在画面左侧' : mx > .28 ? '在画面右侧' : '在画面中间');
     if (info.length && dist < near - .4 && box.distanceToPoint(C) < near - .3) bits.push('挡在人物前面（前景）');
