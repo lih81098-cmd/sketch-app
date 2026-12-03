@@ -188,14 +188,15 @@ header{grid-area:head;display:flex;align-items:center;gap:8px;min-width:0;flex-w
     <h2>导出图片</h2>
     <div class="opts">
       <div class="seg" id="expMode"><button data-m="one" aria-pressed="true">本帧</button><button data-m="grid" aria-pressed="false">所有帧拼宫格</button></div>
+      <div class="seg" id="expQ" title="每一格的像素大小"><button data-q="1" aria-pressed="false">标准</button><button data-q="1.5" aria-pressed="false">高清</button><button data-q="2" aria-pressed="false">超清</button></div>
       <label class="chk"><input type="checkbox" id="expNum" checked> 格子标序号</label>
       <label class="chk"><input type="checkbox" id="expGrid"> 带地面网格</label>
       <label class="chk"><input type="checkbox" id="expName"> 带名字</label>
       <button class="btn primary" id="expGo">生成</button>
     </div>
-    <p class="tip" id="expHint">宫格按帧的顺序排：1–4 帧拼 2×2，5–9 帧拼 3×3，更多帧每行 3 张。</p>
+    <p class="tip" id="expHint">宫格按帧的顺序排：1–4 帧拼 2×2，5–9 帧拼 3×3，更多帧每行 3 张。清晰度：标准每格 960×540，高清每格 1440×810，超清每格 1920×1080（单帧对应 1920 / 2880 / 3840 宽）。</p>
     <div class="shot" id="expShot" hidden><img id="expImg" alt="导出的参考图"></div>
-    <div class="end"><a class="btn primary" id="expDl" download="参考图.png" hidden>下载图片</a><button class="btn" id="expClose">关闭</button></div>
+    <div class="end"><span class="tip" id="expInfo" style="margin-right:auto;align-self:center"></span><a class="btn primary" id="expDl" download="参考图.png" hidden>下载图片</a><button class="btn" id="expClose">关闭</button></div>
   </div>
 </div>
 <div id="toast" hidden></div>
@@ -908,8 +909,10 @@ function offRenderer() { if (!xr) { xr = new THREE.WebGLRenderer({ antialias: tr
 function renderFrameCanvas(fr, w, hgt, opt) {
   const st = makeStage(opt.grid), o = populate(st.scene, fr), cam = new THREE.PerspectiveCamera(40, w / hgt, .05, 400);
   applyCam(cam, fr.cam, w / hgt);
-  const r = offRenderer(); r.setPixelRatio(1); r.setSize(w, hgt, false); r.render(st.scene, cam);
-  const c = document.createElement('canvas'); c.width = w; c.height = hgt; const ctx = c.getContext('2d'); ctx.drawImage(r.domElement, 0, 0);
+  // render bigger and shrink (supersampling) so edges come out smooth; keep the buffer within what GPUs allow
+  const r = offRenderer(), mt = r.capabilities.maxTextureSize || 4096, ss = opt.ss ? Math.max(1, Math.min(opt.ss, mt / Math.max(w, hgt), 8192 / Math.max(w, hgt))) : 1;
+  r.setPixelRatio(ss); r.setSize(w, hgt, false); r.render(st.scene, cam);
+  const c = document.createElement('canvas'); c.width = w; c.height = hgt; const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(r.domElement, 0, 0, w, hgt);
   if (opt.names) {
     ctx.font = `${Math.round(hgt / 26)}px "ZCOOL KuaiLe","PingFang SC","Microsoft YaHei",sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
     for (const P of o.people) { if (!P.d.name) continue; P.joints.head.getWorldPosition(_p); _p.y += .32 * P.S.s; _p.project(cam); if (_p.z > 1) continue;
@@ -947,26 +950,38 @@ function moveFrame(dir) { const n = cur + dir; if (n < 0 || n >= doc.frames.leng
 $('#leftFrame').onclick = () => moveFrame(-1); $('#rightFrame').onclick = () => moveFrame(1);
 
 /* ============ export ============ */
-let expMode = 'one';
+let expMode = 'one', expQ = String(store.get('pose3d.expq', '1.5'));
+function syncExpQ() { document.querySelectorAll('#expQ button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.q === expQ))); }
+syncExpQ(); document.querySelectorAll('#expQ button').forEach(b => b.onclick = () => { expQ = b.dataset.q; store.set('pose3d.expq', expQ); syncExpQ(); });
 $('#exportBtn').onclick = () => { snap(); $('#exp').hidden = false; $('#expShot').hidden = true; $('#expDl').hidden = true; };
 $('#expClose').onclick = () => { $('#exp').hidden = true; };
 document.querySelectorAll('#expMode button').forEach(b => b.onclick = () => { expMode = b.dataset.m; document.querySelectorAll('#expMode button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
 $('#expGo').onclick = () => {
-  const portrait = doc.aspect === '9:16', opt = { grid: $('#expGrid').checked, names: $('#expName').checked };
+  const go = $('#expGo'); if (go.disabled) return; go.disabled = true; go.textContent = '生成中…';
+  setTimeout(async () => { try { await runExport(); } catch (err) { toast('生成失败：图太大了，换「标准」或「高清」再试'); } finally { go.disabled = false; go.textContent = '生成'; } }, 30);
+};
+function runExport() {
+  const portrait = doc.aspect === '9:16', q = +expQ || 1.5, opt = { grid: $('#expGrid').checked, names: $('#expName').checked, ss: 2 };
   let out;
-  if (expMode === 'one') out = renderFrameCanvas(doc.frames[cur], portrait ? 1080 : 1920, portrait ? 1920 : 1080, opt);
+  if (expMode === 'one') out = renderFrameCanvas(doc.frames[cur], Math.round((portrait ? 1080 : 1920) * q), Math.round((portrait ? 1920 : 1080) * q), opt);
   else {
-    const n = doc.frames.length, cols = n === 1 ? 1 : n <= 4 ? 2 : 3, rows = Math.ceil(n / cols), cw = portrait ? 540 : 960, ch = portrait ? 960 : 540, gap = 12;
+    const n = doc.frames.length, cols = n === 1 ? 1 : n <= 4 ? 2 : 3, rows = Math.ceil(n / cols), cw = Math.round((portrait ? 540 : 960) * q), ch = Math.round((portrait ? 960 : 540) * q), gap = Math.round(12 * q), k = cw / (portrait ? 540 : 960);
     out = document.createElement('canvas'); out.width = cols * cw + (cols + 1) * gap; out.height = rows * ch + (rows + 1) * gap;
     const ctx = out.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, out.width, out.height);
     doc.frames.forEach((fr, i) => {
       const x = gap + (i % cols) * (cw + gap), y = gap + Math.floor(i / cols) * (ch + gap); ctx.drawImage(renderFrameCanvas(fr, cw, ch, opt), x, y);
-      if ($('#expNum').checked) { ctx.fillStyle = '#1C1F24'; ctx.beginPath(); ctx.arc(x + 34, y + 34, 22, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = 'bold 26px -apple-system,"Microsoft YaHei",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(i + 1), x + 34, y + 35); }
+      if ($('#expNum').checked) { ctx.fillStyle = '#1C1F24'; ctx.beginPath(); ctx.arc(x + 34 * k, y + 34 * k, 22 * k, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = `bold ${Math.round(26 * k)}px -apple-system,"Microsoft YaHei",sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(i + 1), x + 34 * k, y + 35 * k); }
     });
   }
-  const url = out.toDataURL('image/png'); $('#expImg').src = url; $('#expShot').hidden = false;
-  const dl = $('#expDl'); dl.href = url; dl.download = (expMode === 'one' ? '第' + (cur + 1) + '帧' : '宫格故事板') + '.png'; dl.hidden = false;
-};
+  const name = (expMode === 'one' ? '第' + (cur + 1) + '帧' : '宫格故事板') + '.png';
+  return new Promise(res => out.toBlob(bl => {
+    if (expUrl) URL.revokeObjectURL(expUrl); expUrl = URL.createObjectURL(bl);
+    $('#expImg').src = expUrl; $('#expShot').hidden = false;
+    const dl = $('#expDl'); dl.href = expUrl; dl.download = name; dl.hidden = false;
+    $('#expInfo').textContent = `图片 ${out.width}×${out.height}，${(bl.size / 1048576).toFixed(1)} MB`; res();
+  }, 'image/png'));
+}
+let expUrl = null;
 document.querySelectorAll('.modal').forEach(m => m.addEventListener('pointerdown', e => { if (e.target === m && m.id === 'exp') m.hidden = true; }));
 
 /* ============ keyboard ============ */
