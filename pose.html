@@ -103,6 +103,11 @@ header{grid-area:head;display:flex;align-items:center;gap:8px;min-width:0;flex-w
 #frames{grid-area:frames;display:flex;gap:10px;align-items:stretch;min-width:0}
 .facts{display:grid;grid-template-columns:auto auto;gap:4px;flex:none}
 .facts .btn{padding:5px 9px;font-size:12px}
+.anim{display:flex;flex-direction:column;gap:4px;flex:none;justify-content:center}
+.anim .btn{padding:5px 10px;font-size:12px}
+.anim label{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:4px;white-space:nowrap}
+.anim input[type=number]{width:52px;padding:2px 4px;border:1px solid var(--line);border-radius:6px;background:var(--raise);color:var(--ink);font:inherit}
+body.playing #left,body.playing #right,body.playing #cambar,body.playing .facts,body.playing #strip,body.playing header .btn,body.playing header .seg{pointer-events:none;opacity:.45}
 .facts .btn.armed{background:var(--accent);border-color:var(--accent);color:#fff}
 #strip{display:flex;gap:8px;overflow-x:auto;min-width:0;flex:1;padding:2px}
 .fr{position:relative;flex:none;border-radius:5px;padding:0;display:block}
@@ -119,6 +124,8 @@ header{grid-area:head;display:flex;align-items:center;gap:8px;min-width:0;flex-w
 .end{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 .end .btn{padding:8px 16px}
 .shot{overflow:auto;min-height:0;border-radius:10px;background:var(--desk);padding:8px;display:grid;place-items:center}
+.shot [hidden]{display:none!important}
+.shot video{max-width:100%;max-height:60vh;display:block;border-radius:4px;background:#000}
 .shot img{max-width:100%;max-height:60vh;height:auto;display:block;border-radius:4px;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
 .opts{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
 #toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--desk);padding:9px 16px;border-radius:12px;z-index:60;max-width:calc(100% - 32px);text-align:center}
@@ -141,7 +148,7 @@ header{grid-area:head;display:flex;align-items:center;gap:8px;min-width:0;flex-w
     <button class="btn" id="undoBtn" title="撤销 Ctrl+Z">撤销</button>
     <button class="btn" id="redoBtn" title="重做 Ctrl+Shift+Z">重做</button>
     <button class="btn" id="topBtn" title="从正上方看站位（T）">俯视站位</button>
-    <button class="btn primary" id="exportBtn">导出图片</button>
+    <button class="btn primary" id="exportBtn">导出</button>
   </header>
 
   <aside class="panel" id="left">
@@ -173,6 +180,11 @@ header{grid-area:head;display:flex;align-items:center;gap:8px;min-width:0;flex-w
       <button class="btn" id="leftFrame" title="往前挪">← 前移</button>
       <button class="btn" id="rightFrame" title="往后挪">后移 →</button>
     </div>
+    <div class="anim">
+      <button class="btn primary" id="playBtn" title="把每一帧当成关键动作，中间自动补出动作来播放">▶ 播放动作</button>
+      <label title="从这一帧动到下一帧用几秒">本帧到下一帧 <input type="number" id="durIn" min="0.1" max="10" step="0.1" value="1"> 秒</label>
+      <label><input type="checkbox" id="loopChk" checked> 循环播放</label>
+    </div>
     <div id="strip"></div>
   </footer>
 </div>
@@ -185,17 +197,17 @@ header{grid-area:head;display:flex;align-items:center;gap:8px;min-width:0;flex-w
 </div>
 <div class="modal" id="exp" hidden>
   <div class="card wide" role="dialog" aria-modal="true">
-    <h2>导出图片</h2>
+    <h2>导出</h2>
     <div class="opts">
-      <div class="seg" id="expMode"><button data-m="one" aria-pressed="true">本帧</button><button data-m="grid" aria-pressed="false">所有帧拼宫格</button></div>
+      <div class="seg" id="expMode"><button data-m="one" aria-pressed="true">本帧</button><button data-m="grid" aria-pressed="false">所有帧拼宫格</button><button data-m="video" aria-pressed="false">动作视频 MP4</button></div>
       <div class="seg" id="expQ" title="每一格的像素大小"><button data-q="1" aria-pressed="false">标准</button><button data-q="1.5" aria-pressed="false">高清</button><button data-q="2" aria-pressed="false">超清</button></div>
       <label class="chk"><input type="checkbox" id="expNum" checked> 格子标序号</label>
       <label class="chk"><input type="checkbox" id="expGrid"> 带地面网格</label>
       <label class="chk"><input type="checkbox" id="expName"> 带名字</label>
       <button class="btn primary" id="expGo">生成</button>
     </div>
-    <p class="tip" id="expHint">宫格按帧的顺序排：1–4 帧拼 2×2，5–9 帧拼 3×3，更多帧每行 3 张。清晰度：标准每格 960×540，高清每格 1440×810，超清每格 1920×1080（单帧对应 1920 / 2880 / 3840 宽）。</p>
-    <div class="shot" id="expShot" hidden><img id="expImg" alt="导出的参考图"></div>
+    <p class="tip" id="expHint">宫格按帧的顺序排：1–4 帧拼 2×2，5–9 帧拼 3×3，更多帧每行 3 张。清晰度：标准每格 960×540，高清每格 1440×810，超清每格 1920×1080（单帧对应 1920 / 2880 / 3840 宽）。动作视频：每帧之间自动补动作，30 帧/秒，标准 720p，高清/超清 1080p。</p>
+    <div class="shot" id="expShot" hidden><img id="expImg" alt="导出的参考图"><video id="expVid" controls loop muted playsinline hidden></video></div>
     <div class="end"><span class="tip" id="expInfo" style="margin-right:auto;align-self:center"></span><a class="btn primary" id="expDl" download="参考图.png" hidden>下载图片</a><button class="btn" id="expClose">关闭</button></div>
   </div>
 </div>
@@ -511,7 +523,7 @@ function updLabels(cam) {
   }
 }
 function loop() {
-  requestAnimationFrame(loop); if (!needs) return; needs = false;
+  requestAnimationFrame(loop); if (play) { tickPlay(); return; } if (!needs) return; needs = false;
   if (!topView) { persp.up.set(0, 1, 0); persp.lookAt(orbit.target); persp.rotateZ(camRoll * D); persp.updateMatrixWorld(); }
   renderer.render(stage.scene, activeCam()); updLabels(activeCam());
 }
@@ -550,7 +562,8 @@ function select(s) {
 /* ============ history & persistence ============ */
 let undoS = [], redoS = [], lastSnap = null, saveT = 0;
 function serFrame() {
-  return { people: people.map(serPerson), props: props.map(serProp), cam: { p: persp.position.toArray().map(r5), t: orbit.target.toArray().map(r5), f: camF, roll: camRoll, mode: camMode } };
+  const fr = { people: people.map(serPerson), props: props.map(serProp), cam: { p: persp.position.toArray().map(r5), t: orbit.target.toArray().map(r5), f: camF, roll: camRoll, mode: camMode } };
+  const old = doc.frames[cur]; if (old && old.dur) fr.dur = old.dur; return fr;
 }
 function snap() { doc.frames[cur] = serFrame(); return JSON.stringify(doc); }
 function persist() { clearTimeout(saveT); saveT = setTimeout(() => { store.set('pose3d.doc', doc); store.set('pose3d.cur', cur); }, 250); }
@@ -575,7 +588,7 @@ function loadFrame() {
   const fr = doc.frames[cur], o = populate(stage.scene, fr); people = o.people; props = o.props;
   camF = fr.cam.f || 35; camRoll = fr.cam.roll || 0; persp.position.fromArray(fr.cam.p); orbit.target.fromArray(fr.cam.t);
   camMode = fr.cam.mode === 'look' ? 'look' : 'orbit'; orbit.enableZoom = camMode !== 'look'; orbit.rotateSpeed = camMode === 'look' ? -.5 : 1; orbit.update(); syncCamMode();
-  syncCamUI(); fit(); select(null);
+  syncCamUI(); fit(); select(null); $('#durIn').value = frameDur(cur);
 }
 
 /* ============ adding things ============ */
@@ -949,6 +962,123 @@ $('#delFrame').onclick = e => {
 function moveFrame(dir) { const n = cur + dir; if (n < 0 || n >= doc.frames.length) return; snap(); const f = doc.frames.splice(cur, 1)[0]; doc.frames.splice(n, 0, f); cur = n; buildStrip(); commit(); }
 $('#leftFrame').onclick = () => moveFrame(-1); $('#rightFrame').onclick = () => moveFrame(1);
 
+/* ============ animation: frames are key poses, the in-betweens are filled in ============ */
+const easeIO = t => t * t * (3 - 2 * t);
+function frameDur(i) { const d = doc.frames[i] && +doc.frames[i].dur; return d > 0 ? d : 1; }
+function totalDur() { let s = 0; for (let i = 0; i < doc.frames.length - 1; i++) s += frameDur(i); return s; }
+function segAt(time) { let acc = 0; for (let i = 0; i < doc.frames.length - 1; i++) { const d = frameDur(i); if (time < acc + d) return [i, (time - acc) / d]; acc += d; } return [Math.max(0, doc.frames.length - 2), 1]; }
+const sameAttach = (a, b) => (!a && !b) || (a && b && a.person === b.person && a.hand === b.hand);
+// Build frame A in a group, plus whatever only exists in frame B (hidden until halfway). set(t) poses everything for 0..1.
+function buildSeg(A, B) {
+  const g = new THREE.Group(), o = populate(g, A), ppl = {}; for (const P of o.people) ppl[P.d.id] = P;
+  const bP = {}, bPr = {}; B = B || A; for (const p of B.people) bP[p.id] = p; for (const d of B.props) bPr[d.id] = d;
+  const aP = {}, aPr = {}; for (const p of A.people) aP[p.id] = p; for (const d of A.props) aPr[d.id] = d;
+  const lateP = [], lateProps = [], early = [];
+  for (const pd of B.people) if (!aP[pd.id]) { const P = buildPerson(clone(pd)); P.root.visible = false; g.add(P.root); ppl[pd.id] = ppl[pd.id] || P; lateP.push(P); }
+  for (const d of B.props) {
+    const a = aPr[d.id]; if (a && sameAttach(a.attach, d.attach)) continue;
+    const Pr = buildProp(clone(d)), host = d.attach && ppl[d.attach.person];
+    if (host) host.joints[d.attach.hand + 'Wr'].add(Pr.obj); else g.add(Pr.obj);
+    Pr.obj.visible = false; lateProps.push(Pr);
+  }
+  for (const P of o.people) if (!bP[P.d.id]) early.push(P.root);
+  for (const Pr of o.props) { const b = bPr[Pr.d.id]; if (!b || !sameAttach(aPr[Pr.d.id].attach, b.attach)) early.push(Pr.obj); }
+  const qa = new Q(), qb = new Q(), va = new V3(), vb = new V3();
+  const cA = A.cam, cB = B.cam, pA = new V3().fromArray(cA.p), pB = new V3().fromArray(cB.p);
+  const dA = new V3().fromArray(cA.t).sub(pA).normalize(), dB = new V3().fromArray(cB.t).sub(pB).normalize(), qd = new Q().setFromUnitVectors(dA, dB);
+  return {
+    group: g,
+    set(t) {
+      const e = easeIO(Math.max(0, Math.min(1, t))), late = t >= .5;
+      for (const P of o.people) {
+        const b = bP[P.d.id], a = aP[P.d.id]; if (!b) continue;
+        P.root.position.copy(va.fromArray(a.root.p).lerp(vb.fromArray(b.root.p), e));
+        P.root.quaternion.slerpQuaternions(qa.fromArray(a.root.q), qb.fromArray(b.root.q), e);
+        for (const n in a.joints) if (b.joints[n] && P.joints[n]) P.joints[n].quaternion.slerpQuaternions(qa.fromArray(a.joints[n]), qb.fromArray(b.joints[n]), e);
+        const f = late ? b.fist || {} : a.fist || {}; P.hands.l.open.visible = !f.l; P.hands.l.fist.visible = !!f.l; P.hands.r.open.visible = !f.r; P.hands.r.fist.visible = !!f.r;
+      }
+      for (const Pr of o.props) {
+        const b = bPr[Pr.d.id], a = aPr[Pr.d.id]; if (!b || !sameAttach(a.attach, b.attach)) continue;
+        Pr.obj.position.copy(va.fromArray(a.p).lerp(vb.fromArray(b.p), e));
+        Pr.obj.quaternion.slerpQuaternions(qa.fromArray(a.q), qb.fromArray(b.q), e);
+        Pr.obj.scale.copy(va.fromArray(a.s || [1, 1, 1]).lerp(vb.fromArray(b.s || [1, 1, 1]), e));
+      }
+      for (const o2 of early) o2.visible = !late;
+      for (const P of lateP) P.root.visible = late;
+      for (const Pr of lateProps) Pr.obj.visible = late;
+      const pos = pA.clone().lerp(pB, e), dir = dA.clone().applyQuaternion(new Q().slerp(qd, e));
+      return { p: pos.toArray(), t: pos.clone().add(dir).toArray(), f: (cA.f || 35) + ((cB.f || 35) - (cA.f || 35)) * e, roll: (cA.roll || 0) + ((cB.roll || 0) - (cA.roll || 0)) * e };
+    }
+  };
+}
+// a reusable player: give it a scene, it shows time T (seconds) of the whole sequence
+function makePlayer(scene) {
+  let seg = null, segI = -1;
+  return {
+    show(T) {
+      const [i, t] = segAt(T);
+      if (i !== segI) { if (seg) { scene.remove(seg.group); dispose(seg.group); } seg = buildSeg(doc.frames[i], doc.frames[i + 1]); scene.add(seg.group); segI = i; }
+      return { cam: seg.set(t), i, t };
+    },
+    done() { if (seg) { scene.remove(seg.group); dispose(seg.group); } seg = null; segI = -1; }
+  };
+}
+let play = null;
+function startPlay() {
+  if (doc.frames.length < 2) { toast('至少要两帧才能动起来：点「＋ 下一帧」复制一帧，再把人摆成下一个动作'); return; }
+  snap(); if (topView) setTop(false); clearScene(); tc.detach();
+  const st = makeStage(doc.grid !== false);
+  play = { st, player: makePlayer(st.scene), t0: performance.now(), total: totalDur(), lastI: -1 };
+  orbit.enabled = false; labelsEl.innerHTML = ''; document.body.classList.add('playing'); $('#playBtn').textContent = '■ 停止';
+}
+function stopPlay() {
+  if (!play) return; play.player.done(); dispose(play.st.scene); play = null;
+  orbit.enabled = true; document.body.classList.remove('playing'); $('#playBtn').textContent = '▶ 播放动作';
+  document.querySelectorAll('.fr').forEach(b => b.setAttribute('aria-current', String(+b.dataset.i === cur)));
+  loadFrame();
+}
+function tickPlay() {
+  let T = (performance.now() - play.t0) / 1000;
+  if (T > play.total + .7) { if ($('#loopChk').checked) { play.t0 = performance.now(); T = 0; } else { stopPlay(); return; } }
+  const r = play.player.show(Math.min(T, play.total)), shown = r.t >= .5 && T < play.total ? r.i + 1 : (T >= play.total ? doc.frames.length - 1 : r.i);
+  if (shown !== play.lastI) { play.lastI = shown; document.querySelectorAll('.fr').forEach(b => b.setAttribute('aria-current', String(+b.dataset.i === shown))); }
+  applyCam(persp, r.cam, persp.aspect); renderer.render(play.st.scene, persp);
+}
+$('#playBtn').onclick = () => play ? stopPlay() : startPlay();
+$('#durIn').onchange = e => { const v = Math.max(.1, Math.min(10, +e.target.value || 1)); e.target.value = v; snap(); doc.frames[cur].dur = v; commit(); };
+
+/* MP4: render every video frame offscreen and encode it (WebCodecs + mp4-muxer), so it never drops frames */
+async function exportVideo(q, opt, onProg) {
+  if (typeof VideoEncoder === 'undefined') throw new Error('nocodec');
+  const { Muxer, ArrayBufferTarget } = await import('./vendor/mp4-muxer.mjs');
+  const portrait = doc.aspect === '9:16', base = q >= 1.5 ? 1 : 2 / 3, W = Math.round((portrait ? 1080 : 1920) * base / 2) * 2, H = Math.round((portrait ? 1920 : 1080) * base / 2) * 2, fps = 30;
+  let codec = null;
+  for (const c of ['avc1.640028', 'avc1.4d0028', 'avc1.42e028', 'avc1.640032']) { try { if ((await VideoEncoder.isConfigSupported({ codec: c, width: W, height: H, bitrate: 1e7, framerate: fps })).supported) { codec = c; break; } } catch (e) {} }
+  if (!codec) throw new Error('nocodec');
+  const target = new ArrayBufferTarget(), muxer = new Muxer({ target, video: { codec: 'avc', width: W, height: H, frameRate: fps }, fastStart: 'in-memory' });
+  let err = null;
+  const enc = new VideoEncoder({ output: (ch, meta) => muxer.addVideoChunk(ch, meta), error: e => { err = e; } });
+  enc.configure({ codec, width: W, height: H, bitrate: 12e6, framerate: fps, avc: { format: 'avc' } });
+  const st = makeStage(opt.grid), player = makePlayer(st.scene), cam = new THREE.PerspectiveCamera(40, W / H, .05, 400);
+  const r = offRenderer();
+  const c2 = document.createElement('canvas'); c2.width = W; c2.height = H; const ctx = c2.getContext('2d'); ctx.imageSmoothingQuality = 'high';
+  const total = totalDur() + .5, n = Math.ceil(total * fps);
+  try {
+    for (let k = 0; k < n; k++) {
+      if (err) throw err;
+      const T = Math.min(k / fps, totalDur()), s = player.show(T);
+      r.setPixelRatio(1.5); r.setSize(W, H, false); // thumbnails share this renderer between awaits
+      applyCam(cam, s.cam, W / H); r.render(st.scene, cam); ctx.drawImage(r.domElement, 0, 0, W, H);
+      const vf = new VideoFrame(c2, { timestamp: Math.round(k * 1e6 / fps), duration: Math.round(1e6 / fps) });
+      enc.encode(vf, { keyFrame: k % (fps * 2) === 0 }); vf.close();
+      if (enc.encodeQueueSize > 6) await new Promise(res => setTimeout(res, 0));
+      if (k % 6 === 0) { onProg(k / n); await new Promise(res => setTimeout(res, 0)); }
+    }
+    await enc.flush(); muxer.finalize();
+  } finally { player.done(); dispose(st.scene); if (enc.state !== 'closed') enc.close(); }
+  return { blob: new Blob([target.buffer], { type: 'video/mp4' }), W, H, secs: total };
+}
+
 /* ============ export ============ */
 let expMode = 'one', expQ = String(store.get('pose3d.expq', '1.5'));
 function syncExpQ() { document.querySelectorAll('#expQ button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.q === expQ))); }
@@ -960,7 +1090,22 @@ $('#expGo').onclick = () => {
   const go = $('#expGo'); if (go.disabled) return; go.disabled = true; go.textContent = '生成中…';
   setTimeout(async () => { try { await runExport(); } catch (err) { toast('生成失败：图太大了，换「标准」或「高清」再试'); } finally { go.disabled = false; go.textContent = '生成'; } }, 30);
 };
-function runExport() {
+async function runExport() {
+  if (expMode === 'video') {
+    if (doc.frames.length < 2) { toast('至少要两帧才能做成动作视频'); return; }
+    const go = $('#expGo');
+    try {
+      const v = await exportVideo(+expQ || 1.5, { grid: $('#expGrid').checked }, f => { go.textContent = '生成中 ' + Math.round(f * 100) + '%'; });
+      if (expUrl) URL.revokeObjectURL(expUrl); expUrl = URL.createObjectURL(v.blob);
+      $('#expImg').hidden = true; const vid = $('#expVid'); vid.hidden = false; vid.src = expUrl; $('#expShot').hidden = false;
+      const dl = $('#expDl'); dl.href = expUrl; dl.download = '动作视频.mp4'; dl.hidden = false;
+      $('#expInfo').textContent = `视频 ${v.W}×${v.H}，${v.secs.toFixed(1)} 秒，${(v.blob.size / 1048576).toFixed(1)} MB`;
+    } catch (e) {
+      toast(e.message === 'nocodec' ? '这个浏览器做不了 MP4，请用最新版 Chrome 或 Edge 打开' : '生成视频失败：' + e.message);
+    }
+    return;
+  }
+  $('#expImg').hidden = false; $('#expVid').hidden = true;
   const portrait = doc.aspect === '9:16', q = +expQ || 1.5, opt = { grid: $('#expGrid').checked, names: $('#expName').checked, ss: 2 };
   let out;
   if (expMode === 'one') out = renderFrameCanvas(doc.frames[cur], Math.round((portrait ? 1080 : 1920) * q), Math.round((portrait ? 1920 : 1080) * q), opt);
@@ -988,6 +1133,7 @@ document.querySelectorAll('.modal').forEach(m => m.addEventListener('pointerdown
 document.addEventListener('keydown', e => {
   const t = e.target.tagName; if (t === 'INPUT' && e.target.type === 'text') return;
   const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
+  if (play) { if (k === 'escape') stopPlay(); return; }
   if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if (mod && k === 'y') { e.preventDefault(); redo(); return; }
   if (mod) return;
