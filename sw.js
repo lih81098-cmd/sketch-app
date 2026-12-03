@@ -1,6 +1,6 @@
 // Offline cache: after the app has been opened once with network, it opens without network too.
-const V = 'sbk-v3';
-const CORE = ['./', './index.html', './pose.html', './vendor/three.module.min.js', './vendor/mp4-muxer.mjs', './vendor/OrbitControls.js', './vendor/TransformControls.js', './manifest.webmanifest', './icon-180.png', './icon-512.png'];
+const V = 'sbk-v4';
+const CORE = ['./', './index.html', './pose.html', './vendor/three.module.min.js', './vendor/mp4-muxer.mjs', './vendor/loaders/GLTFLoader.js', './vendor/utils/BufferGeometryUtils.js', './vendor/OrbitControls.js', './vendor/TransformControls.js', './manifest.webmanifest', './icon-180.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim()));

@@ -74,6 +74,10 @@ header{grid-area:head;display:flex;align-items:center;gap:8px;min-width:0;flex-w
 #view #arrowLayer{pointer-events:none;touch-action:none;box-shadow:none;border-radius:0}
 body.arrowing #view #arrowLayer{pointer-events:auto;cursor:crosshair}
 body.playing #view #arrowLayer,body.topview #view #arrowLayer{display:none}
+.mlib{display:flex;gap:4px;align-items:stretch}
+.mlib .btn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;padding:5px 8px;font-size:12px}
+.mlib .x{flex:none;width:26px;border-radius:8px;color:var(--muted)}
+#view.drop{outline:3px dashed var(--accent);outline-offset:-6px}
 #arrowBtn.on{background:#E5484D;border-color:#E5484D;color:#fff}
 #arrowBar{display:none;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
 body.arrowing #arrowBar{display:flex}
@@ -172,7 +176,9 @@ body.playing #left,body.playing #right,body.playing #cambar,body.playing .facts,
     <section><h3>添加人物</h3><div class="addgrid"><button id="addM">＋ 男</button><button id="addF">＋ 女</button></div></section>
     <section><h3>兵器（先选中人物，会直接握在右手）</h3><div class="addgrid three" id="addWeapons"></div></section>
     <section><h3>场景</h3><div class="addgrid three" id="addScene"></div></section>
+    <section><h3>生活物件（真实大小）</h3><div class="addgrid three" id="addLife"></div></section>
     <section><h3>破坏 / 特效（先选中人物，就落在他头上/脚下）</h3><div class="addgrid" id="addFx"></div></section>
+    <section><h3>导入模型（.glb，也可以直接拖进画面）</h3><div class="row"><button class="btn" id="importBtn">导入模型…</button><input type="file" id="importIn" accept=".glb" multiple hidden></div><div class="list" id="addModels"></div></section>
     <section><h3>本帧里的东西</h3><div class="list" id="outline"></div></section>
   </aside>
 
@@ -404,6 +410,9 @@ function crackGeo(seed, radius) {
   for (let i = 0; i < n; i++) walk(0, 0, i / n * 6.283 + R() * .5, radius * (.55 + R() * .45), .07, 0);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g;
 }
+function bx(g, w, h, d, x, y, z, m) { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); g.add(o); return o; }
+function beam(g, a, b, t, m) { const A = new V3(...a), B = new V3(...b), L = A.distanceTo(B), o = new THREE.Mesh(new THREE.BoxGeometry(t, L, t), m); o.position.copy(A).add(B).multiplyScalar(.5); o.quaternion.setFromUnitVectors(new V3(0, 1, 0), B.clone().sub(A).normalize()); g.add(o); return o; }
+function applyParts(g, d) { const ps = g.userData.parts; if (!ps) return; for (const k in ps) ps[k].o.rotation.y = ps[k].sign * ((d.open && d.open[k]) || 0) * D; }
 const PROPS = {
   sword: { name: '剑', cat: 'w', build(g) {
     const gr = new THREE.Mesh(new THREE.CylinderGeometry(.014, .014, .2, 10), dark()); gr.rotation.x = Math.PI / 2; g.add(gr);
@@ -435,6 +444,71 @@ const PROPS = {
   door: { name: '门框', cat: 's', build(g) {
     const M = mat('#8C7358'); for (const x of [-.55, .55]) { const p = new THREE.Mesh(new THREE.BoxGeometry(.12, 2.3, .14), M); p.position.set(x, 1.15, 0); g.add(p); }
     const t = new THREE.Mesh(new THREE.BoxGeometry(1.34, .14, .14), M); t.position.y = 2.3; g.add(t);
+  } },
+  /* everyday things at real size (metres). Local forward is +z, the thing's own left is +x */
+  car: { name: '轿车', cat: 'o', parts: [['fl', '左前门', 70], ['fr', '右前门', 70], ['rl', '左后门', 70], ['rr', '右后门', 70]],
+    seats: [['驾驶座', [.37, .46, .15], 0, 0, .36], ['副驾驶', [-.37, .46, .15], 0, 0, .36], ['后排左', [.4, .46, -.85], 0, 0, .36], ['后排右', [-.4, .46, -.85], 0, 0, .36]],
+    build(g) {
+      const B = mat('#8E9DB0'), I = mat('#4A4D52'), T = mat('#26272A'), Hl = mat('#F2F4F7', { emissive: '#F2F4F7', emissiveIntensity: .5 }), Tl = mat('#C0392B', { emissive: '#C0392B', emissiveIntensity: .5 });
+      bx(g, 1.7, .08, 4.3, 0, .32, 0, I); bx(g, 1.8, .55, 1.05, 0, .6, 1.78, B); bx(g, 1.8, .5, .95, 0, .62, -1.83, B);
+      bx(g, 1.82, .2, .12, 0, .42, 2.34, T); bx(g, 1.82, .2, .12, 0, .42, -2.34, T);
+      for (const sx of [1, -1]) {
+        bx(g, .34, .12, .04, sx * .62, .74, 2.31, Hl); bx(g, .3, .12, .04, sx * .64, .76, -2.31, Tl); bx(g, .1, .14, 2.6, sx * .86, .33, -.05, B);
+        beam(g, [sx * .86, .86, 1.25], [sx * .74, 1.45, .8], .07, B); beam(g, [sx * .86, .86, 0], [sx * .78, 1.45, 0], .08, B); beam(g, [sx * .86, .86, -1.35], [sx * .74, 1.45, -1.15], .09, B);
+      }
+      bx(g, 1.52, .06, 2.1, 0, 1.47, -.15, B); bx(g, 1.62, .22, .42, 0, .86, 1.05, I);
+      const sw = new THREE.Mesh(new THREE.TorusGeometry(.18, .022, 8, 24), T); sw.position.set(.37, .98, .76); sw.rotation.x = .45; g.add(sw);
+      beam(g, [.37, .98, .76], [.37, .9, 1.0], .04, T);
+      for (const x of [.37, -.37]) { bx(g, .5, .12, .5, x, .4, .2, I); const b = bx(g, .5, .62, .12, x, .76, -.1, I); b.rotation.x = -.15; bx(g, .28, .18, .1, x, 1.17, -.16, I); }
+      bx(g, 1.45, .12, .5, 0, .4, -.8, I); const rb = bx(g, 1.45, .6, .12, 0, .74, -1.1, I); rb.rotation.x = -.15;
+      for (const x of [.82, -.82]) for (const z of [1.45, -1.45]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(.33, .33, .22, 20), T); w.rotation.z = Math.PI / 2; w.position.set(x, .33, z); g.add(w); }
+      g.userData.parts = {};
+      for (const [k, sx, z0, L] of [['fl', 1, 1.25, 1.22], ['rl', 1, 0, 1.3], ['fr', -1, 1.25, 1.22], ['rr', -1, 0, 1.3]]) {
+        const pv = new THREE.Group(); pv.position.set(sx * .88, 0, z0); g.add(pv);
+        bx(pv, .07, .55, L, 0, .62, -L / 2, B); bx(pv, .05, .05, L - .05, 0, 1.42, -L / 2, B); bx(pv, .05, .52, .05, 0, 1.15, -L + .03, B);
+        bx(pv, .03, .03, .14, sx * .045, .8, -L + .2, T);
+        g.userData.parts[k] = { o: pv, sign: -sx };
+      }
+    } },
+  phone: { name: '手机', cat: 'o', hold: true, grip: [.024, -.1, .012], build(g) {
+    bx(g, .009, .152, .072, 0, 0, 0, mat('#222428')); bx(g, .002, .138, .064, -.0052, 0, 0, mat('#4A78B0', { emissive: '#4A78B0', emissiveIntensity: .55 }));
+  } },
+  train: { name: '火车', cat: 'o', build(g) {
+    const W = mat('#D5D9DE'), S = mat('#B23A3A'), K = mat('#2E3238'), Gw = mat('#3A4654', { roughness: .2 }), Hl = mat('#FFF6D8', { emissive: '#FFF6D8', emissiveIntensity: .9 }), L = 20;
+    bx(g, 3, 2.9, L, 0, 2.35, 0, W); bx(g, 3.02, .25, L - .02, 0, 1.6, 0, S); bx(g, 2.6, .3, L - 1, 0, .95, 0, K);
+    bx(g, 2.6, 1.0, .08, 0, 2.95, L / 2 + .02, Gw); bx(g, 3.02, .3, .06, 0, 1.6, L / 2 + .02, S);
+    for (const x of [.95, -.95]) { const hl = new THREE.Mesh(new THREE.CylinderGeometry(.16, .16, .06, 16), Hl); hl.rotation.x = Math.PI / 2; hl.position.set(x, 1.95, L / 2 + .04); g.add(hl); }
+    for (const sx of [1, -1]) { for (let z = -8; z <= 8; z += 2) if (Math.abs(Math.abs(z) - 5) > .5) bx(g, .04, .9, 1.3, sx * 1.51, 2.7, z, Gw); for (const z of [5, -5]) bx(g, .04, 2.2, 1.2, sx * 1.51, 2.05, z, K); }
+    for (const z of [-6.5, 6.5]) { bx(g, 2.2, .5, 3.2, 0, .62, z, K); for (const dz of [-1, 1]) for (const x of [.72, -.72]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(.42, .42, .14, 18), K); w.rotation.z = Math.PI / 2; w.position.set(x, .42, z + dz); g.add(w); } }
+  } },
+  rails: { name: '铁轨', cat: 'o', build(g) {
+    const L = 80, n = Math.floor(L / .65), im = new THREE.InstancedMesh(new THREE.BoxGeometry(2.5, .1, .24), mat('#6E6259'), n), m4 = new THREE.Matrix4();
+    bx(g, 3.4, .06, L, 0, .03, 0, mat('#A39C92'));
+    for (let i = 0; i < n; i++) { m4.makeTranslation(0, .1, -L / 2 + .3 + i * .65); im.setMatrixAt(i, m4); } g.add(im);
+    for (const sx of [1, -1]) bx(g, .08, .14, L, sx * .72, .22, 0, mat('#8A8F96', { metalness: .6, roughness: .35 }));
+  } },
+  table: { name: '桌子', cat: 'o', build(g) { const W = mat('#9A7B5B'); bx(g, 1.2, .04, .7, 0, .73, 0, W); for (const [x, z] of [[.55, .3], [-.55, .3], [.55, -.3], [-.55, -.3]]) bx(g, .05, .71, .05, x, .355, z, W); } },
+  chair: { name: '椅子', cat: 'o', seats: [['', [0, .46, .04], 0]], build(g) {
+    const W = mat('#8C7358'); bx(g, .46, .04, .44, 0, .44, 0, W); for (const [x, z] of [[.2, .19], [-.2, .19], [.2, -.19], [-.2, -.19]]) bx(g, .035, .44, .035, x, .22, z, W); bx(g, .46, .42, .035, 0, .67, -.2, W);
+  } },
+  sofa: { name: '沙发', cat: 'o', seats: [['左边', [.64, .54, .1], 0], ['中间', [0, .54, .1], 0], ['右边', [-.64, .54, .1], 0]], build(g) {
+    const C = mat('#7D8A96'), D2 = mat('#6A7682'); bx(g, 2, .36, .85, 0, .24, 0, D2);
+    for (const x of [.64, 0, -.64]) bx(g, .62, .12, .62, x, .48, .08, C);
+    bx(g, 1.8, .5, .22, 0, .67, -.32, C); for (const x of [.95, -.95]) bx(g, .2, .6, .85, x, .36, 0, D2);
+  } },
+  bed: { name: '床', cat: 'o', seats: [['躺下', [0, .52, .05], 0, 'lie'], ['床边', [.45, .52, .15], 90]], build(g) {
+    bx(g, 1.6, .3, 2.1, 0, .15, 0, mat('#8C7358')); bx(g, 1.5, .22, 2, 0, .41, 0, mat('#E8E4DC')); bx(g, .65, .1, .36, 0, .57, -.78, mat('#F4F2EE'));
+    bx(g, 1.4, .06, 1.2, 0, .55, .35, mat('#AFC3D6')); bx(g, 1.6, .95, .08, 0, .48, -1.07, mat('#8C7358'));
+  } },
+  door2: { name: '门', cat: 'o', parts: [['a', '开门', 100]], build(g) {
+    const M = mat('#8C7358'); for (const x of [-.5, .5]) bx(g, .1, 2.15, .14, x, 1.075, 0, M); bx(g, 1.1, .12, .14, 0, 2.2, 0, M);
+    const pv = new THREE.Group(); pv.position.set(-.45, 0, 0); g.add(pv);
+    bx(pv, .9, 2.08, .045, .45, 1.05, 0, mat('#A88A68')); bx(pv, .03, .03, .12, .8, 1.0, .05, mat('#C9A227')); bx(pv, .03, .03, .12, .8, 1.0, -.05, mat('#C9A227'));
+    g.userData.parts = { a: { o: pv, sign: 1 } };
+  } },
+  model: { name: '导入模型', cat: 'm', build(g, d) {
+    const m = modelInstance(d.model); if (m) { g.add(m); return; }
+    const ph = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: '#8A8F96', wireframe: true })); ph.position.y = .5; g.add(ph); g.userData.placeholder = true;
   } },
   boulder: { name: '巨石', cat: 'f', seeded: true, trail: true, s: [1, 1, 1], build(g, d) { const m = new THREE.Mesh(rockGeo(d.seed), stone('#8E877C')); g.add(m); if (d.trail) trail(g, '#F4F1EA', 3.2, 9); } },
   fireball: { name: '火球', cat: 'f', seeded: true, trail: true, s: [.8, .8, .8], build(g, d) {
@@ -475,7 +549,8 @@ const PROPS = {
 };
 function buildProp(d) {
   const g = new THREE.Group(), def = PROPS[d.type]; def.build(g, d);
-  g.traverse(m => { if (m.isMesh) { const tr = m.material && m.material.transparent; m.castShadow = !tr && d.type !== 'crack'; m.receiveShadow = !tr; m.userData = { pick: 'prop', prop: d.id }; } });
+  g.traverse(m => { if (m.isMesh) { const tr = m.material && m.material.transparent; m.castShadow = !tr && d.type !== 'crack'; m.receiveShadow = !tr; m.userData = { pick: 'prop', prop: d.id, shared: !!(m.userData && m.userData.shared) }; } });
+  applyParts(g, d);
   g.userData.propId = d.id; g.position.fromArray(d.p); g.quaternion.fromArray(d.q); g.scale.fromArray(d.s || [1, 1, 1]);
   return { d, obj: g };
 }
@@ -491,7 +566,7 @@ function makeStage(grid) {
   const gridH = new THREE.GridHelper(40, 40, '#A7A296', '#C5C0B6'); gridH.position.y = .002; gridH.visible = !!grid; scene.add(gridH);
   return { scene, gridH };
 }
-function dispose(o) { o.traverse(m => { if (m.geometry) m.geometry.dispose(); if (m.material) (Array.isArray(m.material) ? m.material : [m.material]).forEach(x => x.dispose()); }); }
+function dispose(o) { o.traverse(m => { if (m.userData && m.userData.shared) return; if (m.geometry) m.geometry.dispose(); if (m.material) (Array.isArray(m.material) ? m.material : [m.material]).forEach(x => x.dispose()); }); }
 function populate(scene, fr) {
   const ppl = {}, out = { people: [], props: [] };
   for (const pd of fr.people) { const P = buildPerson(clone(pd)); scene.add(P.root); ppl[pd.id] = P; out.people.push(P); }
@@ -627,13 +702,22 @@ function addPerson(sex) {
   applyPose(P, PRESETS[0]); people.push(P); return P;
 }
 function addProp(type, opts) {
-  const def = PROPS[type], d = { id: uid(), type, p: [0, 0, 0], q: [0, 0, 0, 1], s: (def.s || [1, 1, 1]).slice(), attach: null };
+  const def = PROPS[type], d = Object.assign({ id: uid(), type, p: [0, 0, 0], q: [0, 0, 0, 1], s: (def.s || [1, 1, 1]).slice(), attach: null }, opts && opts.extra);
   if (def.seeded) d.seed = Math.floor(Math.random() * 1e9);
   if (def.trail) d.trail = true;
   const Pr = buildProp(d), t = orbit.target; props.push(Pr);
   const P = sel && sel.type === 'joint' ? sel.P : null;
-  if (def.cat === 'w' && P && !(opts && opts.ground)) { attachTo(Pr, P, 'r'); return Pr; }
+  if ((def.cat === 'w' || def.hold) && P && !(opts && opts.ground)) { attachTo(Pr, P, 'r'); return Pr; }
   stage.scene.add(Pr.obj);
+  if (def.cat === 'o' || def.cat === 'm') {
+    Pr.obj.position.set(t.x, 0, t.z);
+    const rails = props.find(x => x !== Pr && x.d.type === 'rails');
+    if (type === 'train' && rails) { Pr.obj.position.copy(rails.obj.position); Pr.obj.position.y += .29; Pr.obj.quaternion.copy(rails.obj.quaternion); }
+    else if (type === 'train' || type === 'rails') Pr.obj.position.x = t.x + 4;
+    if (type === 'phone') { Pr.obj.position.y = .005; Pr.obj.rotation.z = Math.PI / 2; }
+    if (type === 'car' || type === 'bed' || type === 'sofa') Pr.obj.position.x = t.x + (P ? 1.6 : 0);
+    return Pr;
+  }
   const at = P ? P.root.position : t; Pr.obj.position.set(at.x, 0, at.z);
   if (def.cat === 'w') Pr.obj.position.y = .03;
   if (['boulder', 'fireball', 'bigsword'].includes(type)) Pr.obj.position.y = type === 'bigsword' ? 2.2 : 2.9;
@@ -643,8 +727,9 @@ function addProp(type, opts) {
 }
 function attachTo(Pr, P, hand) {
   const wr = P.joints[hand + 'Wr']; if (Pr.obj.parent) Pr.obj.parent.remove(Pr.obj);
-  wr.add(Pr.obj); Pr.obj.position.set(0, -.055, .005); Pr.obj.quaternion.identity(); Pr.obj.scale.set(1, 1, 1);
-  Pr.d.attach = { person: P.d.id, hand }; setFist(P, hand, true);
+  const def = PROPS[Pr.d.type], gp = def.grip || [0, -.055, .005];
+  wr.add(Pr.obj); Pr.obj.position.set(hand === 'l' ? -gp[0] : gp[0], gp[1], gp[2]); Pr.obj.quaternion.identity(); Pr.obj.scale.set(1, 1, 1);
+  Pr.d.attach = { person: P.d.id, hand }; setFist(P, hand, !def.hold);
 }
 function detach(Pr) { stage.scene.attach(Pr.obj); Pr.d.attach = null; }
 function rebuildProp(Pr) {
@@ -691,7 +776,7 @@ function fillAdd(el, cat) {
   el.innerHTML = '';
   for (const k in PROPS) if (PROPS[k].cat === cat) { const b = document.createElement('button'); b.textContent = PROPS[k].name; b.onclick = () => { const Pr = addProp(k); select({ type: 'prop', Pr }); commit(); }; el.appendChild(b); }
 }
-fillAdd($('#addWeapons'), 'w'); fillAdd($('#addScene'), 's'); fillAdd($('#addFx'), 'f');
+fillAdd($('#addWeapons'), 'w'); fillAdd($('#addScene'), 's'); fillAdd($('#addFx'), 'f'); fillAdd($('#addLife'), 'o');
 $('#addM').onclick = () => { const P = addPerson('m'); select({ type: 'joint', P, joint: 'root' }); commit(); };
 $('#addF').onclick = () => { const P = addPerson('f'); select({ type: 'joint', P, joint: 'root' }); commit(); };
 const propName = d => d.label || PROPS[d.type].name;
@@ -746,7 +831,13 @@ function renderInspector() {
     el.appendChild(h('div', { class: 'jt' }, [h('b', { text: propName(Pr.d) }), h('span', { class: 'muted', text: def.cat === 'f' ? '破坏 / 特效' : def.cat === 'w' ? '兵器' : '场景' })]));
     el.appendChild(h('div', { class: 'row' }, [btn('改名', () => ask('它在戏里叫什么？（和提示词、参考图的名字一字不差，比如「山门」「石柱」）', propName(Pr.d)).then(v => { if (v == null) return; if (v && v !== def.name) Pr.d.label = v; else delete Pr.d.label; renderOutline(); renderInspector(); commit(); }))]));
     el.appendChild(h('section', {}, [h('h3', { text: '拖动方式' }), modeRow([['move', '移动'], ['rotate', '转动'], ['scale', '缩放']])]));
-    if (def.cat === 'w') {
+    if (def.parts) {
+      const box = h('div', { class: 'sliders' });
+      for (const [k, n, mx] of def.parts) box.appendChild(slider(n, 0, mx, 1, () => (Pr.d.open && Pr.d.open[k]) || 0, v => { Pr.d.open = Object.assign({}, Pr.d.open, { [k]: v }); applyParts(Pr.obj, Pr.d); }));
+      el.appendChild(h('section', {}, [h('h3', { text: '开合（每一帧可以不一样，播放时会慢慢打开）' }), box]));
+    }
+    if (def.seats) el.appendChild(h('div', { class: 'tip', text: '让人坐上去：先选中人物，在右边「坐上去 / 躺上去」里点座位。' }));
+    if (def.cat === 'w' || def.hold) {
       const row = h('div', { class: 'row' });
       const P = Pr.d.attach ? people.find(x => x.d.id === Pr.d.attach.person) : null;
       const target = P || (people[0] || null);
@@ -812,6 +903,13 @@ function renderInspector() {
   shot.appendChild(btn('过左肩看', () => shotFrom(P, 'l')));
   shot.appendChild(btn('从他眼睛看', () => shotFrom(P, 'eye')));
   shot.appendChild(btn('让他抬头看过去', () => { if (aimHead(P)) { updSliders(); req(); commit(); } }));
+  const seatRow = h('div', { class: 'row' });
+  for (const Pr of props) { const df = PROPS[Pr.d.type]; if (!df.seats || Pr.d.attach) continue; for (const st of df.seats) seatRow.appendChild(btn(propName(Pr.d) + (st[0] ? '·' + st[0] : ''), () => { seatPerson(P, Pr, st); updSliders(); req(); commit(); })); }
+  if (seatRow.children.length) el.appendChild(h('section', {}, [h('h3', { text: '坐上去 / 躺上去' }), seatRow]));
+  const cu = h('div', { class: 'row' }), jn = sel.joint;
+  if (jn === 'root') for (const [j, n, low] of [['lAn', '左脚（贴地）', 1], ['rAn', '右脚（贴地）', 1], ['rWr', '右手', 0], ['lWr', '左手', 0], ['head', '脸', 0]]) cu.appendChild(btn('特写' + n, () => closeUp(P, j, !!low)));
+  else { cu.appendChild(btn('特写' + JN[jn] + '（贴地低机位）', () => closeUp(P, jn, true))); cu.appendChild(btn('特写' + JN[jn] + '（平视）', () => closeUp(P, jn, false))); }
+  el.appendChild(h('section', {}, [h('h3', { text: '特写镜头（镜头贴过去，之后可以拖动绕着转）' }), cu]));
   const opp = h('div', { class: 'row' });
   opp.appendChild(btn('过他肩膀拍对手', () => shootOpponent(P, autoSide(P))));
   opp.appendChild(btn('换另一边肩', () => { const sd = lastShot && lastShot.kind === 'opp' && lastShot.P === P ? -lastShot.side : -autoSide(P); shootOpponent(P, sd); }));
@@ -998,6 +1096,96 @@ $('#delFrame').onclick = e => {
 function moveFrame(dir) { const n = cur + dir; if (n < 0 || n >= doc.frames.length) return; snap(); const f = doc.frames.splice(cur, 1)[0]; doc.frames.splice(n, 0, f); cur = n; buildStrip(); commit(); }
 $('#leftFrame').onclick = () => moveFrame(-1); $('#rightFrame').onclick = () => moveFrame(1);
 
+/* ============ sit / lie on things, close-ups ============ */
+function seatPerson(P, Pr, seat) {
+  const [, p, yaw, kind, floor] = seat, s = P.S.s;
+  applyPose(P, PRESETS.find(x => x.name === (kind === 'lie' ? '躺' : '坐')));
+  Pr.obj.updateMatrixWorld(true);
+  const w = Pr.obj.localToWorld(new V3(p[0], p[1], p[2])), py = new THREE.Euler().setFromQuaternion(Pr.obj.getWorldQuaternion(new Q()), 'YXZ').y;
+  P.root.rotation.set((kind === 'lie' ? -90 : 0) * D, py + yaw * D, 0, 'YXZ');
+  P.root.position.set(w.x, w.y + (kind === 'lie' ? .13 : .09) * s, w.z);
+  if (floor) { P.root.updateMatrixWorld(true); for (const [e, dx] of [['lAn', .12], ['rAn', -.12]]) solveIK(P, e, Pr.obj.localToWorld(new V3(p[0] + dx, floor + .08, p[2] + .55))); } // feet on the car floor, legs reaching forward
+  toast(kind === 'lie' ? '躺上去了' : '坐上去了。腿、手可以接着调，比如把一条腿伸出车门');
+}
+function closeUp(P, j, low) {
+  P.root.updateMatrixWorld(true); if (topView) setTop(false);
+  const s = P.S.s, J = P.joints[j];
+  const tgt = j === 'head' || j === 'neck' ? headCenter(P) : /An$/.test(j) ? J.localToWorld(new V3(0, -.04, .05)) : /Wr$/.test(j) ? J.localToWorld(new V3(0, -.085, 0)) : J.getWorldPosition(new V3());
+  let dir = new V3().subVectors(tgt, persp.position).setY(0); if (dir.lengthSq() < .01) dir = bodyFwd(P).negate(); dir.normalize();
+  const C = tgt.clone().addScaledVector(dir, -(/An$|Wr$/.test(j) ? .55 : .75) * s);
+  C.y = low ? Math.max(.07, tgt.y - .25 * s) : tgt.y;
+  camF = 35; camRoll = 0; persp.setFocalLength(camF); persp.updateProjectionMatrix();
+  if (camMode !== 'orbit') { camMode = 'orbit'; orbit.enableZoom = true; orbit.rotateSpeed = 1; syncCamMode(); }
+  persp.position.copy(C); orbit.target.copy(tgt); orbit.update(); syncCamUI(); req(); commit();
+  toast('镜头贴过去了。拖动绕着它转，滚轮推近拉远');
+}
+
+/* ============ imported GLB models: the file lives in IndexedDB, the frame only keeps its key ============ */
+const idb = (() => {
+  let op = null;
+  const open = () => op || (op = new Promise((res, rej) => { const r = indexedDB.open('pose3d', 1); r.onupgradeneeded = () => r.result.createObjectStore('models'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
+  const tx = (m, fn) => open().then(db => new Promise((res, rej) => { const t = db.transaction('models', m), q = fn(t.objectStore('models')); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }));
+  return { get: k => tx('readonly', st => st.get(k)), put: (k, v) => tx('readwrite', st => st.put(v, k)), del: k => tx('readwrite', st => st.delete(k)) };
+})();
+const modelCache = new Map(); let gltfLoader = null, modelReadyT = 0;
+let modelLib = store.get('pose3d.models', []); if (!Array.isArray(modelLib)) modelLib = [];
+function loadModel(key) {
+  let c = modelCache.get(key); if (c) return c.p;
+  c = { scene: null }; modelCache.set(key, c);
+  c.p = (async () => {
+    const rec = await idb.get(key); if (!rec) throw new Error('这台电脑上找不到这个模型文件，请重新导入');
+    if (!gltfLoader) { const { GLTFLoader } = await import('./vendor/loaders/GLTFLoader.js'); gltfLoader = new GLTFLoader(); }
+    const src = (await gltfLoader.parseAsync(rec.buf, './')).scene; src.updateMatrixWorld(true);
+    const sz = new THREE.Box3().setFromObject(src).getSize(new V3()); if (sz.y > 30 || Math.max(sz.x, sz.z) > 80) src.scale.multiplyScalar(.01); // made in centimetres
+    src.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(src), ctr = b.getCenter(new V3());
+    src.position.x -= ctr.x; src.position.z -= ctr.z; src.position.y -= b.min.y;
+    const wrap = new THREE.Group(); wrap.add(src); wrap.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+    c.scene = wrap; return wrap;
+  })();
+  c.p.catch(() => {});
+  return c.p;
+}
+function modelInstance(key) {
+  const c = key && modelCache.get(key);
+  if (!c || !c.scene) { if (key) loadModel(key).then(modelReady, e => modelFail(key, e)); return null; }
+  const o = c.scene.clone(true); o.traverse(m => { if (m.isMesh) m.userData.shared = true; }); return o;
+}
+function modelReady() {
+  clearTimeout(modelReadyT);
+  modelReadyT = setTimeout(() => { for (const Pr of props) if (Pr.d.type === 'model' && Pr.obj.userData.placeholder && modelCache.get(Pr.d.model) && modelCache.get(Pr.d.model).scene) rebuildProp(Pr); doc.frames.forEach((_, i) => thumbSoon(i)); req(); }, 60);
+}
+const failed = new Set();
+function modelFail(key, e) { if (failed.has(key)) return; failed.add(key); const it = modelLib.find(x => x.key === key); toast('模型「' + (it ? it.name : '') + '」读不出来：' + ((e && e.message) || e)); }
+function modelKeys(frames) { const k = new Set(); for (const fr of frames) for (const d of fr.props) if (d.type === 'model' && d.model) k.add(d.model); return [...k]; }
+const ensureModels = frames => Promise.all(modelKeys(frames).map(k => loadModel(k).catch(() => null)));
+function renderLib() {
+  const el = $('#addModels'); el.innerHTML = '';
+  if (!modelLib.length) { el.appendChild(h('div', { class: 'tip', text: '还没有导入过。导入后会留在这台电脑的浏览器里，以后点一下就能再放进来。' })); return; }
+  for (const it of modelLib) el.appendChild(h('div', { class: 'mlib' }, [
+    btn(it.name, () => { const Pr = addProp('model', { extra: { model: it.key, label: it.name } }); select({ type: 'prop', Pr }); commit(); }),
+    h('button', { class: 'x', text: '×', title: '从模型库删掉（已经摆进画面的会变成线框）', onclick: async () => { if (!confirm('从模型库删掉「' + it.name + '」？')) return; await idb.del(it.key).catch(() => {}); modelLib = modelLib.filter(x => x !== it); store.set('pose3d.models', modelLib); renderLib(); } })]));
+}
+async function importModelFile(file) {
+  if (!/\.glb$/i.test(file.name)) { toast(/\.gltf$/i.test(file.name) ? '.gltf 通常还连着别的贴图文件，请下载 .glb 格式' : '只能导入 .glb 格式的 3D 模型'); return; }
+  if (file.size > 80 * 1048576) { toast('模型太大（超过 80MB），换个小一点的'); return; }
+  toast('正在读取模型…');
+  const key = 'm' + uid() + uid(), name = file.name.replace(/\.glb$/i, '').slice(0, 30) || '模型';
+  try { await idb.put(key, { buf: await file.arrayBuffer(), name }); await loadModel(key); }
+  catch (e) {
+    modelCache.delete(key); idb.del(key).catch(() => {});
+    const m = String((e && e.message) || e); toast(/draco|meshopt|ktx/i.test(m) ? '这个模型用了压缩格式，暂时读不了。换一个，或在 Blender 里另存为普通 GLB' : '模型读不出来：' + m); return;
+  }
+  modelLib.push({ key, name, size: file.size }); store.set('pose3d.models', modelLib); renderLib();
+  const Pr = addProp('model', { extra: { model: key, label: name } }); select({ type: 'prop', Pr }); commit();
+  toast('导入好了：' + name + '。大小不对就切到「缩放」调');
+}
+$('#importBtn').onclick = () => $('#importIn').click();
+$('#importIn').onchange = e => { for (const f of e.target.files) importModelFile(f); e.target.value = ''; };
+view.addEventListener('dragover', e => { if (e.dataTransfer && [...e.dataTransfer.items].some(i => i.kind === 'file')) { e.preventDefault(); view.classList.add('drop'); } });
+view.addEventListener('dragleave', () => view.classList.remove('drop'));
+view.addEventListener('drop', e => { e.preventDefault(); view.classList.remove('drop'); for (const f of e.dataTransfer.files) importModelFile(f); });
+renderLib();
+
 /* ============ shot description, axis check, over-the-shoulder at the opponent ============ */
 function colorWord(hex) {
   const hsl = {}; new THREE.Color(hex).getHSL(hsl);
@@ -1095,6 +1283,12 @@ function describeShot(ppl, cam, f, prs) {
         // only a thing standing up between them, not something they stand around or on
         const tall = box.max.y - box.min.y > .4, around = info.some(a => inXZ(a.P.root.position, 0));
         if (t > .25 && t < .75 && off < .4 && tall && !around && !on.length) bits.push('隔在' + info[0].P.d.name + '和' + info[1].P.d.name + '之间'); }
+    }
+    const pdef = PROPS[Pr.d.type];
+    if (pdef.parts) { const op = pdef.parts.filter(([k]) => ((Pr.d.open && Pr.d.open[k]) || 0) > 15).map(([, n]) => n === '开门' ? '门' : n); if (op.length) bits.push(op.join('、') + '开着'); }
+    if (pdef.seats) for (const st of pdef.seats) {
+      const w = Pr.obj.localToWorld(new V3(...st[1]));
+      for (const a of info) { const r = a.P.root.position; if (Math.hypot(r.x - w.x, r.z - w.z) < .3 * a.s && Math.abs(r.y - w.y - (st[3] === 'lie' ? .13 : .09) * a.s) < .2) bits.push(a.P.d.name + (st[3] === 'lie' ? '躺在上面' : st[0] ? '坐在' + st[0] : '坐在上面')); }
     }
     if (box.min.y > .6) {
       const over = info.filter(a => { const hp = a.P.joints.head.getWorldPosition(new V3()); return ctr.y > hp.y + .2 && Math.hypot(ctr.x - hp.x, ctr.z - hp.z) < 1.2; });
@@ -1281,6 +1475,7 @@ function buildSeg(A, B) {
         Pr.obj.position.copy(va.fromArray(a.p).lerp(vb.fromArray(b.p), e));
         Pr.obj.quaternion.slerpQuaternions(qa.fromArray(a.q), qb.fromArray(b.q), e);
         Pr.obj.scale.copy(va.fromArray(a.s || [1, 1, 1]).lerp(vb.fromArray(b.s || [1, 1, 1]), e));
+        if (Pr.obj.userData.parts) { const mix = {}; for (const k in Pr.obj.userData.parts) { const x = (a.open && a.open[k]) || 0, y = (b.open && b.open[k]) || 0; mix[k] = x + (y - x) * e; } applyParts(Pr.obj, { open: mix }); }
       }
       for (const o2 of early) o2.visible = !late;
       for (const P of lateP) P.root.visible = late;
@@ -1375,7 +1570,7 @@ function showExpText(withTime, onlyCur) {
 }
 $('#copyExpText').onclick = () => copyText($('#expText').value);
 async function runExport() {
-  snap(); doc.frames.forEach((fr, i) => { frameInfos[i] = frameInfo(fr); });
+  snap(); await ensureModels(doc.frames); doc.frames.forEach((fr, i) => { frameInfos[i] = frameInfo(fr); });
   if (expMode === 'video') {
     if (doc.frames.length < 2) { toast('至少要两帧才能做成动作视频'); return; }
     const go = $('#expGo');
@@ -1462,8 +1657,9 @@ function demoDoc() {
 if (!doc || !Array.isArray(doc.frames) || !doc.frames.length) demoDoc();
 else { cur = Math.max(0, Math.min(store.get('pose3d.cur', 0) | 0, doc.frames.length - 1)); loadFrame(); }
 syncAspect(); fit(); lastSnap = snap(); updUndo(); buildStrip(); renderOutline(); renderInspector(); persist();
+ensureModels(doc.frames).then(modelReady);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { snap(); store.set('pose3d.doc', doc); store.set('pose3d.cur', cur); } });
-window.__pose = { get people() { return people; }, solveIK, select, PRESETS, applyPose, addProp, addPerson, commit, get doc() { return doc; } };
+window.__pose = { get people() { return people; }, solveIK, select, PRESETS, applyPose, addProp, addPerson, commit, get doc() { return doc; }, get props() { return props; }, persp, orbit, req, seatPerson, closeUp, PROPS };
 loop();
 </script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}))</script>
