@@ -581,18 +581,40 @@ const PROPS = {
     }
   } },
   slab: { name: '楼板', cat: 'b', build(g, d) { bx(g, d.w || 6, .2, d.dp || 5, 0, -.1, 0, mat(d.col || '#CFC8BC')); } },
+  /* hollow building: real window holes, a floor slab per storey with a stair opening, stairs, a front door. Front is +z */
   bldg: { name: '楼房', cat: 'b', build(g, d) {
-    const w = d.w || 10, dp = d.dp || 10, fl = d.fl || 4, hh = FLOOR_H, H = fl * hh, col = d.col || '#C9B79C';
-    bx(g, w, H, dp, 0, H / 2, 0, mat(col));
-    const ph = d.parapet || .3; for (const [x, z, a, b] of [[0, dp / 2 - .1, w, .2], [0, -dp / 2 + .1, w, .2], [w / 2 - .1, 0, .2, dp], [-w / 2 + .1, 0, .2, dp]]) bx(g, a, ph, b, x, H + ph / 2, z, mat(col));
-    const n = Math.max(1, Math.floor((w - .8) / 2.4)), m2 = Math.max(1, Math.floor((dp - .8) / 2.4)), cnt = 2 * fl * n + 2 * fl * m2;
-    const win = new THREE.InstancedMesh(new THREE.BoxGeometry(1.2, 1.5, .08), mat('#3E4A57', { roughness: .3 }), cnt), M4 = new THREE.Matrix4(), q = new Q(); let i = 0;
-    for (let f = 0; f < fl; f++) {
-      const y = f * hh + 1.65;
-      for (let k = 0; k < n; k++) { const x = -w / 2 + w / (n + 1) * (k + 1); if (f === 0 && Math.abs(x) < 1.3 && k === Math.floor(n / 2)) { M4.makeScale(0, 0, 0); win.setMatrixAt(i++, M4); win.setMatrixAt(i++, M4); continue; } for (const z of [dp / 2, -dp / 2]) { M4.compose(new V3(x, y, z), q, new V3(1, 1, 1)); win.setMatrixAt(i++, M4); } }
-      for (let k = 0; k < m2; k++) { const z = -dp / 2 + dp / (m2 + 1) * (k + 1); q.setFromAxisAngle(new V3(0, 1, 0), Math.PI / 2); for (const x of [w / 2, -w / 2]) { M4.compose(new V3(x, y, z), q, new V3(1, 1, 1)); win.setMatrixAt(i++, M4); } q.identity(); }
+    const w = d.w || 10, dp = d.dp || 10, fl = d.fl || 4, hh = FLOOR_H, H = fl * hh, t = .25, col = d.col || '#C9B79C', M = mat(col);
+    const glass = [], frames = [], stair = w >= 5 && dp >= 6.5 ? { x: w / 2 - t - .75, z0: -dp / 2 + t + .3 } : null, put = new THREE.Object3D();
+    const row = (len, k0) => { const n = Math.max(1, Math.floor((len - .8) / 2.4)), out = []; for (let f = 0; f < fl; f++) for (let k = 0; k < n; k++) { const x = -len / 2 + len / (n + 1) * (k + 1); if (k0 && f === 0 && Math.abs(x) < 1.6) continue; out.push(HL(x, f * hh + .9, 1.2, 1.5)); } return out; };
+    const wall = (len, holes, x, z, ry) => {
+      const m = new THREE.Mesh(wallGeo(len, H, holes, t), M); m.position.set(x, 0, z); m.rotation.y = ry; g.add(m); m.updateMatrix();
+      for (const o of holes) {
+        const L = (px, py, sx, sy, sz) => { put.position.set(px, py, 0); put.scale.set(sx, sy, sz); put.updateMatrix(); return m.matrix.clone().multiply(put.matrix); };
+        const x0 = o.x - o.w / 2, x1 = o.x + o.w / 2;
+        frames.push(L(x0 + .03, o.y + o.h / 2, .06, o.h, t + .04), L(x1 - .03, o.y + o.h / 2, .06, o.h, t + .04), L(o.x, o.y + o.h - .03, o.w, .06, t + .04));
+        if (o.k !== 'd') { frames.push(L(o.x, o.y + .03, o.w, .06, t + .08)); glass.push(L(o.x, o.y + o.h / 2, o.w - .08, o.h - .08, 1)); }
+      }
+    };
+    wall(w, [HL(0, 0, 1.4, 2.4, 'd'), ...row(w, true)], 0, dp / 2 - t / 2, 0);
+    wall(w, row(w), 0, -dp / 2 + t / 2, Math.PI);
+    wall(dp - 2 * t, row(dp - 2 * t), w / 2 - t / 2, 0, Math.PI / 2);
+    wall(dp - 2 * t, row(dp - 2 * t), -w / 2 + t / 2, 0, -Math.PI / 2);
+    const inner = mat('#D9D2C6');
+    for (let f = 0; f <= fl; f++) {
+      const iw = w - 2 * t, id = dp - 2 * t, sh = new THREE.Shape(); sh.moveTo(-iw / 2, -id / 2); sh.lineTo(iw / 2, -id / 2); sh.lineTo(iw / 2, id / 2); sh.lineTo(-iw / 2, id / 2); sh.lineTo(-iw / 2, -id / 2);
+      if (stair && f > 0 && f < fl) { const p = new THREE.Path(), x0 = stair.x - .65, x1 = stair.x + .65, z0 = stair.z0 - .1, z1 = stair.z0 + 4.7; p.moveTo(x0, -z1); p.lineTo(x1, -z1); p.lineTo(x1, -z0); p.lineTo(x0, -z0); p.lineTo(x0, -z1); sh.holes.push(p); }
+      const geo = new THREE.ExtrudeGeometry(sh, { depth: .2, bevelEnabled: false }); geo.rotateX(-Math.PI / 2); geo.translate(0, -.2, 0);
+      const sl = new THREE.Mesh(geo, f === fl ? M : inner); sl.position.y = f === 0 ? .02 : f * hh; g.add(sl);
     }
-    g.add(win); bx(g, 1.4, 2.3, .1, 0, 1.15, dp / 2, mat('#5A4636'));
+    if (stair && fl > 1) {
+      const n = 15, steps = new THREE.InstancedMesh(new THREE.BoxGeometry(1.1, 1, .3), mat('#B5ADA0'), n * (fl - 1)), M4 = new THREE.Matrix4(); let i = 0;
+      for (let f = 0; f < fl - 1; f++) for (let k = 0; k < n; k++) { const top = f * hh + (k + 1) * (hh / n); M4.compose(new V3(stair.x, top - .1, stair.z0 + k * .3 + .15), new Q(), new V3(1, .2, 1)); steps.setMatrixAt(i++, M4); }
+      g.add(steps);
+    }
+    const ph = d.parapet || .3; for (const [x, z, a, b] of [[0, dp / 2 - t / 2, w, t], [0, -dp / 2 + t / 2, w, t], [w / 2 - t / 2, 0, t, dp], [-w / 2 + t / 2, 0, t, dp]]) bx(g, a, ph, b, x, H + ph / 2, z, M);
+    const inst = (geo, m, list) => { if (!list.length) return; const im = new THREE.InstancedMesh(geo, m, list.length); list.forEach((x, i) => im.setMatrixAt(i, x)); g.add(im); };
+    inst(new THREE.BoxGeometry(1, 1, 1), mat('#F2F0EC'), frames);
+    inst(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#A9C8E2', transparent: true, opacity: .16, side: THREE.DoubleSide, depthWrite: false }), glass);
   } },
   road: { name: '马路', cat: 'b', build(g, d) {
     const L = d.len || 60, rw = 7, sw = 3;
@@ -964,9 +986,15 @@ function renderInspector() {
       const box = h('div', { class: 'sliders' }), re = () => rebuildProp(Pr);
       box.appendChild(slider('宽', 1, 40, .1, () => Pr.d.w || (Pr.d.type === 'slab' ? 6 : 10), v => { Pr.d.w = v; re(); }, v => (+v).toFixed(1) + 'm'));
       box.appendChild(slider('深', 1, 40, .1, () => Pr.d.dp || (Pr.d.type === 'slab' ? 5 : 10), v => { Pr.d.dp = v; re(); }, v => (+v).toFixed(1) + 'm'));
-      if (Pr.d.type === 'bldg') box.appendChild(slider('楼层', 1, 30, 1, () => Pr.d.fl || 4, v => { Pr.d.fl = v; re(); }, v => v + '层'));
+      if (Pr.d.type === 'bldg') box.appendChild(slider('楼层', 1, 30, 1, () => Pr.d.fl || 4, v => { Pr.d.fl = v; re(); renderInspector(); }, v => v + '层'));
       else box.appendChild(slider('在几楼', 1, 10, 1, () => Math.round(Pr.obj.position.y / FLOOR_H) + 1, v => { Pr.obj.position.y = (v - 1) * FLOOR_H + (v === 1 ? .02 : 0); }, v => v + '楼'));
       el.appendChild(h('section', {}, [h('h3', { text: '大小' }), box]));
+      if (Pr.d.type === 'bldg') {
+        const cr = h('div', { class: 'row' }), pr = h('div', { class: 'row' }), n = Math.min(Pr.d.fl || 4, 8);
+        for (let f = 1; f <= n; f++) { cr.appendChild(btn(f + '楼', () => enterBldg(Pr, f, false))); pr.appendChild(btn(f + '楼', () => enterBldg(Pr, f, true))); }
+        el.appendChild(h('section', {}, [h('h3', { text: '镜头进到楼里' }), cr, h('h3', { text: '把人物都搬进楼里（镜头也跟进去）' }), pr,
+          h('div', { class: 'tip', text: '楼里每层都有楼板，后角有楼梯，一楼正门可以进出。进去后可以接着用「一键布景」以外的家具自己摆。' })]));
+      }
     }
     if (def.parts) {
       const box = h('div', { class: 'sliders' });
@@ -1466,6 +1494,15 @@ $('#sceneDel').onclick = () => {
   for (const k in thumbs) delete thumbs[k]; frameInfos.length = 0; loadFrame(); buildStrip(); commit();
 };
 
+function enterBldg(Pr, f, withPeople) {
+  const d = Pr.d, w = d.w || 10, dp = d.dp || 10, y = (f - 1) * FLOOR_H; Pr.obj.updateMatrixWorld(true);
+  const W = (x, yy, z) => Pr.obj.localToWorld(new V3(x, yy, z)), yaw = new THREE.Euler().setFromQuaternion(Pr.obj.getWorldQuaternion(new Q()), 'YXZ').y;
+  if (withPeople) people.forEach((P, i) => { const p = W(-1.2 + i * 1.3, y + (f === 1 ? .02 : 0), .6 - (i % 2) * .4); P.root.position.set(p.x, p.y + BASE_Y * P.S.s, p.z); P.root.rotation.set(0, yaw + (i % 2 ? Math.PI : 0) + (i % 2 ? -.6 : .6), 0, 'YXZ'); });
+  if (topView) setTop(false); camMode = 'orbit'; orbit.enableZoom = true; orbit.rotateSpeed = 1; syncCamMode();
+  camF = 22; camRoll = 0; persp.setFocalLength(22); persp.updateProjectionMatrix();
+  persp.position.copy(W(-w / 2 + 1.1, y + 1.6, -dp / 2 + 1.4)); orbit.target.copy(W(.6, y + 1.2, dp / 2 - .8)); orbit.update(); syncCamUI();
+  select(null); req(); commit(); toast('镜头进到' + f + '楼了' + (withPeople ? '，人物也搬进来了（只改这一帧）' : '') + '。拖动转方向，滚轮前后推');
+}
 /* walls: open windows / doors anywhere; floors */
 let holeSel = -1, holeMode = null;
 function setHoleMode(m) { holeMode = m; document.body.classList.toggle('holing', !!m); if (m) toast(m.k === 'd' ? '在墙上点一下，门洞就开在那里（自动落到那一层的地面）' : '在墙上点一下，窗户就开在那里'); }
