@@ -210,16 +210,18 @@ body.playing #left,body.playing #right,body.playing #cambar,body.playing .facts,
     <section><h3>兵器（先选中人物，会直接握在右手）</h3><div class="addgrid three" id="addWeapons"></div></section>
     <section><h3>细节动作（拔剑、按键、扣扳机、握杯、插钥匙：先选中人物再点；手会自己去握、去按）</h3><div class="addgrid three" id="addDetail"></div></section>
     <section><h3>场景</h3><div class="addgrid three" id="addScene"></div></section>
-    <section><h3>一键布景·现代（整个场景的每一帧都换上）</h3><div class="addgrid" id="addSets"></div></section>
+    <section><h3>一键布景·现代（客厅、卧室、办公室、餐厅、教室、街道、厨房、浴室、电梯厅、会议室、审讯室、酒吧、公园、走廊…；整个场景的每一帧都换上）</h3><div class="addgrid" id="addSets"></div></section>
     <section><h3>参考图描摹（把想要的姿势图叠在画面上，照着摆）</h3><div class="row"><button class="btn" id="refBtn">导入参考图…</button><button class="btn" id="refTog" hidden>隐藏</button><button class="btn" id="refDel" hidden>删掉</button><button class="btn" id="kpBtn" title="在画面上依次点头、臀、手、脚，人物自动摆过去">点关键点摆姿势</button><input type="file" id="refIn" accept="image/*" hidden></div><div class="sliders" id="refSl"></div></section>
+    <section><h3>一键布景·古代宫廷（朝堂、寝宫、御书房、后花园、宫道、天牢）</h3><div class="addgrid" id="addSetsP"></div></section>
     <section><h3>一键布景·古风修仙</h3><div class="addgrid" id="addSetsX"></div></section>
     <section><h3>照片变场景（全景图能转一圈；普通照片能小角度转）</h3><div class="row"><button class="btn" id="panoBtn">导入全景图（360°）</button><button class="btn" id="photoBtn">导入普通照片</button><input type="file" id="photoIn" accept="image/*" hidden></div><div class="list" id="addPhotos"></div></section>
-    <section><h3>搭建（墙上可以开窗，可以盖几层楼；楼房能走进去）</h3><div class="addgrid three" id="addBuild"></div></section>
-    <section><h3>生活物件（真实大小）</h3><div class="addgrid three" id="addLife"></div></section>
+    <section><h3>搭建（墙上可以开窗，可以盖几层楼；楼房能走进去；楼梯、栏杆、红绿灯、公交站台、长椅、围栏、警戒线、路锥、会议桌…）</h3><div class="addgrid three" id="addBuild"></div></section>
+    <section><h3>生活物件（真实大小；冰箱、厨房台、马桶、浴缸、书架、各种灯、电梯、售货机、穿衣镜、手提包、文件夹、钞票、红酒杯、麦克风、餐具…）</h3><div class="addgrid three" id="addLife"></div></section>
     <section><h3>交通工具（摩托、敞篷车、三轮车、自行车、客机、直升机、高铁、公交、小船、马、马车；选中人物后在右边点「坐上去」，手会自己去握车把、方向盘）</h3><div class="addgrid three" id="addVehicle"></div></section>
     <section><h3>地形·自然（山坡、水、石头、草地、篝火、帐篷、倒木；雨雪在「天空·氛围」里）</h3><div class="addgrid three" id="addNature"></div></section>
     <section><h3>绳子（画一笔就行；划过人身体的地方，绳子会贴在身上，人动它跟着动。绑手腕、脚踝等：选中人物，在右边「绑绳子」里点）</h3><div class="row"><button class="btn" id="ropeDraw">✎ 画一根绳子</button><button class="btn" id="ropeLine">＋ 一根直绳</button></div></section>
     <section><h3>动物（鸟、仙鹤、鱼、锦鲤、鱼群；翅膀开合、摆尾每一帧可以不一样，连起来就是飞和游）</h3><div class="addgrid three" id="addAnimal"></div></section>
+    <section><h3>古代宫廷（宫门、宫墙、栏杆、御案、拔步床、梳妆台、宫灯、珠帘、纱帐、圣旨、轿子、太师椅、月洞门、牢房…）</h3><div class="addgrid three" id="addPalace"></div></section>
     <section><h3>古风修仙物件（木牌、匾额、悬空灯、孔明灯、古琴…）</h3><div class="addgrid three" id="addGu"></div></section>
     <section><h3>技能特效（先选中人物，就出现在他面前、朝他看的方向）</h3><div class="addgrid three" id="addSkill"></div></section>
     <section><h3>天空·氛围（月亮、星球、飘带、花瓣、云海；飘带选中人物会握在手里）</h3><div class="addgrid three" id="addSky"></div></section>
@@ -706,7 +708,7 @@ const PROPS = {
       g.add(steps);
     }
     if (gu) {
-      const R = mat('#3E4248'), red = mat('#9E2B25'); roof(g, w + 1.4, dp + 1.6, Math.min(3, dp * .3), H, R);
+      const R = mat(d.roof || '#3E4248'), red = mat('#9E2B25'); roof(g, w + 1.4, dp + 1.6, Math.min(3, dp * .3), H, R);
       for (const x of [-w / 2 + .15, w / 2 - .15, -dw / 2 - .35, dw / 2 + .35]) { const c = cyl(.18, H, red); c.position.set(x, H / 2, dp / 2 + .25); g.add(c); }
       bx(g, w + .6, .25, .35, 0, H - .12, dp / 2 + .25, red);
     } else { const ph = d.parapet || .3; for (const [x, z, a, b] of [[0, dp / 2 - t / 2, w, t], [0, -dp / 2 + t / 2, w, t], [w / 2 - t / 2, 0, t, dp], [-w / 2 + t / 2, 0, t, dp]]) bx(g, a, ph, b, x, H + ph / 2, z, M); }
@@ -1636,7 +1638,7 @@ Object.assign(PROPS, {
       for (const [px, py, sw, sh] of [[0, h / 2, w + .05, .035], [0, -h / 2, w + .05, .035], [w / 2, 0, .035, h], [-w / 2, 0, .035, h]]) bx(g, sw, sh, .08, px, py, 0, gold);
       for (const sx of [1, -1]) { const p = cyl(.008, 1.1, mat('#8A2A22'), 6); p.position.set(sx * w * .38, h / 2 + .55, -.02); p.rotation.z = sx * -.12; g.add(p); }
     } },
-  lantern: { name: '悬空灯笼', cat: 'x', pal: LAMPPAL, col: '#D8442F', rest: { lift: 1.8 }, tip: '它自己飘在空中，没有绳。想要灯火更亮，在「天空·氛围」里再放个光晕。',
+  flantern: { name: '悬空灯笼', cat: 'x', pal: LAMPPAL, col: '#D8442F', rest: { lift: 1.8 }, tip: '它自己飘在空中，没有绳。想要灯火更亮，在「天空·氛围」里再放个光晕。',
     build(g, d) {
       const c = d.col || '#D8442F', G = mat('#D4A94A', { metalness: .5, roughness: .35 }), E = mat(c, { emissive: c, emissiveIntensity: .75, roughness: .6 });
       ell(g, .2, .17, .2, 0, 0, 0, E, 20); for (const y of [-.07, 0, .07]) { const r = new THREE.Mesh(new THREE.TorusGeometry(.19 * Math.sqrt(1 - (y / .17) ** 2), .004, 6, 28), G); r.rotation.x = Math.PI / 2; r.position.y = y; g.add(r); }
@@ -1742,6 +1744,468 @@ Object.assign(PROPS, {
       }
       bi.castShadow = ti.castShadow = false; bi.name = ti.name = 'noShadow'; g.add(bi); g.add(ti);
     } },
+});
+/* ============ 古代场景补全：宫廷 (cat 'y') + 修仙/古风建筑景物 (cat 'x') ============ */
+const RED = '#A32E26', GOLD = '#C9A227', YTILE = '#D9A93A', MARB = '#E8E4DA', DKW = '#4A3022';
+const ROOFPAL = [['青瓦', '#3E4248'], ['黄琉璃瓦', '#D9A93A'], ['绿琉璃瓦', '#3F6B58'], ['红瓦', '#9E3B2E']];
+const SILKPAL = [['明黄', '#E8B83A'], ['素白', '#EFEAE0'], ['朱红', '#B8322A'], ['靛蓝', '#3F5E8C'], ['墨绿', '#3E6B55'], ['淡紫', '#B9A4D6']];
+const BLOSPAL = [['桃粉', '#F4B6C8'], ['雪白', '#F6F1EC'], ['红', '#E5576B'], ['淡紫', '#C9A8E8']];
+const GLOWPAL = LAMPPAL;
+// many copies of one geometry: list items [x, y, z, sx, sy, sz, ry]
+function instAt(g, geo, M, list) {
+  const im = new THREE.InstancedMesh(geo, M, list.length), m = new THREE.Matrix4(), q = new Q(), e = new THREE.Euler();
+  list.forEach((o, i) => { e.set(0, o[6] || 0, 0); q.setFromEuler(e); m.compose(new V3(o[0], o[1], o[2]), q, new V3(o[3] == null ? 1 : o[3], o[4] == null ? 1 : o[4], o[5] == null ? 1 : o[5])); im.setMatrixAt(i, m); });
+  g.add(im); return im;
+}
+const darken = (c, k) => new THREE.Color(c).multiplyScalar(k).getStyle();
+// a hip roof with upturned look: flat pyramid on a square of side w, rotated 45°
+const pyramid = (g, w, h, y, M, sides) => { const c = new THREE.Mesh(new THREE.ConeGeometry(w * (sides === 4 || !sides ? .7071 : .5), h, sides || 4, 1), M); c.rotation.y = (sides || 4) === 4 ? Math.PI / 4 : 0; c.position.y = y + h / 2; g.add(c); return c; };
+const studs = (g, M, x0, y0, nx, ny, dx, dy, z) => { const l = []; for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) l.push([x0 + i * dx, y0 + j * dy, z]); return instAt(g, new THREE.SphereGeometry(.032, 8, 6), M, l); };
+Object.assign(PROPS, {
+  /* ---------- 宫廷 ---------- */
+  palacegate: { name: '宫门', cat: 'y', dims: [['w', '门洞宽', 2.4, 8, 4.2, 'm']], initOpen: { a: 0 }, parts: [['a', '开门（0 关着，100 全开）', 100, '°']], partsTitle: '开门（每一帧可以不一样，两扇门一起开）', tip: '门朝 +z 这一面是外面；门向里（朝 −z）推开。',
+    grabText(d, k, hw) { const a = (d.open && d.open.a) || 0; return hw + '推着宫门的门环' + (a >= 70 ? '，大门已经敞开' : a >= 15 ? '，大门推开一道缝' : ''); },
+    build(g, d) {
+      const w = d.w || 4.2, H = 4.2, R = mat(RED), G = mat(GOLD, { metalness: .6, roughness: .35 }), Y = mat(YTILE, { roughness: .6 });
+      for (const sx of [1, -1]) { bx(g, .9, H + .4, 1.6, sx * (w / 2 + .45), (H + .4) / 2, 0, R); bx(g, 3.2, 3.2, 1.6, sx * (w / 2 + 2.5), 1.6, 0, R); bx(g, 3.5, .3, 1.9, sx * (w / 2 + 2.5), 3.3, 0, mat(MARB)); roof(g, 3.7, 1.2, .4, 3.45, Y); }
+      bx(g, w + 1.8, .6, 1.8, 0, H + .1, 0, R); bx(g, w + 2.4, .2, 2.1, 0, H + .5, 0, G); roof(g, w + 5, 3.2, 1.3, H + .6, Y); bx(g, w + 5.2, .16, .16, 0, H + 1.95, 0, G);
+      bx(g, w + 1.6, .25, 1.7, 0, .12, 0, mat(MARB));
+      const leaves = []; for (const s of [1, -1]) {
+        const pv = new THREE.Group(); pv.position.set(s * (-w / 2), .25, 0); g.add(pv); leaves.push(pv);
+        bx(pv, w / 2 - .04, H - .3, .12, s * (w / 4 - .02), (H - .3) / 2, 0, mat('#8E2A22'));
+        studs(pv, G, s * 0.2, .45, 6, 7, s * (w / 2 - .4) / 5, .5, .075);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(.12, .02, 8, 16), G); ring.position.set(s * (w / 2 - .22), 1.5, .09); pv.add(ring); bx(pv, .16, .16, .04, s * (w / 2 - .22), 1.5, .08, G);
+      }
+      g.userData.parts = { a: { fn: v => { leaves[0].rotation.y = v * D; leaves[1].rotation.y = -v * D; } } };
+      g.userData.grab = { ringL: { o: leaves[0], p: new V3(w / 2 - .22, 1.5, .12), dir: new V3(0, 0, 1), kind: 'hold', label: '门环（左）', palm: .03 }, ringR: { o: leaves[1], p: new V3(-(w / 2 - .22), 1.5, .12), dir: new V3(0, 0, 1), kind: 'hold', label: '门环（右）', palm: .03 } };
+    } },
+  palwall: { name: '宫墙（红墙黄瓦）', cat: 'y', dims: [['w', '长', 2, 40, 10, 'm']], build(g, d) {
+    const w = d.w || 10; bx(g, w, 3, .6, 0, 1.5, 0, mat(RED)); bx(g, w, .4, .7, 0, .2, 0, mat(MARB)); bx(g, w + .1, .18, .8, 0, 3.05, 0, mat('#8E2A22')); roof(g, w + .2, 1.1, .4, 3.14, mat(YTILE, { roughness: .6 }));
+  } },
+  balustrade: { name: '汉白玉栏杆', cat: 'y', dims: [['len', '长', 1, 30, 4, 'm']], build(g, d) {
+    const L = d.len || 4, M = mat(MARB, { roughness: .5 }), n = Math.max(1, Math.round(L / 1.1));
+    bx(g, L, .12, .22, 0, .9, 0, M); bx(g, L, .14, .26, 0, .1, 0, M);
+    instAt(g, new THREE.BoxGeometry(.07, .76, .07), M, Array.from({ length: Math.floor(L / .2) }, (_, i) => [-L / 2 + .1 + i * .2, .5, 0]));
+    for (let i = 0; i <= n; i++) { const x = -L / 2 + i * L / n; bx(g, .16, 1.05, .16, x, .52, 0, M); const k = new THREE.Mesh(new THREE.SphereGeometry(.1, 10, 8), M); k.position.set(x, 1.12, 0); g.add(k); }
+  } },
+  deskgu: { name: '御案·书案', cat: 'y', build(g) {
+    const W = mat('#5A2E22', { roughness: .45 }), G = mat(GOLD, { metalness: .5, roughness: .4 });
+    bx(g, 1.9, .07, .75, 0, .78, 0, W); bx(g, 1.96, .035, .8, 0, .83, 0, mat('#6E3A2C')); for (const sx of [1, -1]) { bx(g, .09, .78, .6, sx * .85, .39, 0, W); bx(g, .12, .08, .66, sx * .85, .04, 0, W); }
+    bx(g, 1.7, .08, .05, 0, .66, -.3, W);
+    bx(g, .22, .035, .15, -.65, .875, .1, mat('#26262A')); const ph = cyl(.025, .13, mat('#7A5A3A'), 8); ph.position.set(.6, .93, -.2); g.add(ph); for (const a of [-.2, .2]) { const b = cyl(.007, .22, mat('#6B4A32'), 6); b.position.set(.6 + a * .12, 1.0, -.2); b.rotation.z = a; g.add(b); }
+    for (let i = 0; i < 4; i++) bx(g, .24, .022, .34, -.1, .87 + i * .022, -.12, mat(i % 2 ? '#EFEAE0' : '#E8B83A'));
+    bx(g, .1, .08, .1, .25, .9, .1, mat('#4F8A6A')); bx(g, .04, .05, .04, .25, .96, .1, mat('#4F8A6A'));
+    const r = cyl(.025, .5, mat('#E8B83A'), 10); r.rotation.z = Math.PI / 2; r.position.set(-.5, .9, .22); g.add(r);
+  } },
+  canopybed: { name: '拔步床（带帐子）', cat: 'y', initOpen: { curtain: 85 }, parts: [['curtain', '帐子（0 全放下，100 全拉开）', 100, '%']], partsTitle: '帐子（每一帧可以不一样）', seats: [['躺下', [0, .66, 0], 0, 'lie'], ['床沿', [.65, .5, .85], 90]], tip: '床头在 −z，帐子在 +z 这一面（正面）。',
+    build(g, d) {
+      const W = mat('#5A2E22', { roughness: .5 }), G = mat(GOLD, { metalness: .5 }), cl = mat('#F1E6CE'), cu = new THREE.MeshStandardMaterial({ color: '#B8322A', side: THREE.DoubleSide, roughness: .8 });
+      bx(g, 1.7, .4, 2.3, 0, .3, 0, W); bx(g, 1.62, .16, 2.2, 0, .55, 0, mat('#C9A24A')); bx(g, 1.6, .1, 2.1, 0, .66, 0, mat('#A83A32', { roughness: .85 })); const pi = bx(g, .5, .16, .3, 0, .78, -.9, mat('#F4EBD6')); pi.rotation.x = -.15;
+      for (const [x, z] of [[-.85, -1.15], [.85, -1.15], [-.85, 1.15], [.85, 1.15]]) bx(g, .1, 2.2, .1, x, 1.1, z, W);
+      bx(g, 1.84, .16, 2.5, 0, 2.28, 0, W); bx(g, 1.9, .06, 2.56, 0, 2.38, 0, G); bx(g, 1.7, .9, .06, 0, 1.7, -1.15, W); bx(g, 1.7, .08, .08, 0, 2.05, 1.15, W);
+      bx(g, 1.8, .02, 2.4, 0, 2.2, 0, cl);
+      const L = new THREE.Group(), R = new THREE.Group(); L.position.set(-.85, 0, 1.15); R.position.set(.85, 0, 1.15); g.add(L); g.add(R);
+      const pn = (G2, s) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(.85, 1.95, 6, 1), cu); m.position.set(s * .425, 1.1, 0); const pos = m.geometry.attributes.position; for (let i = 0; i < pos.count; i++) pos.setZ(i, Math.sin(pos.getX(i) * 14) * .03); G2.add(m); };
+      pn(L, 1); pn(R, -1);
+      const sideL = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.95), cu); sideL.rotation.y = Math.PI / 2; sideL.position.set(-.85, 1.1, 0); g.add(sideL); const sideR = sideL.clone(); sideR.position.x = .85; g.add(sideR);
+      g.userData.parts = { curtain: { fn: v => { const k = 1 - v / 100 * .86; L.scale.x = R.scale.x = Math.max(.12, k); } } };
+    } },
+  vanity: { name: '梳妆台', cat: 'y', build(g) {
+    const W = mat('#5A2E22', { roughness: .45 }), B = mat('#B89B5A', { metalness: .85, roughness: .25 });
+    bx(g, .9, .06, .5, 0, .74, 0, W); for (const [x, z] of [[-.4, -.2], [.4, -.2], [-.4, .2], [.4, .2]]) bx(g, .05, .72, .05, x, .36, z, W); bx(g, .5, .2, .4, .15, .6, 0, W); bx(g, .46, .03, .02, .15, .6, .21, mat(GOLD));
+    const m = cyl(.2, .02, B, 28); m.rotation.x = Math.PI / 2 - .12; m.position.set(0, 1.12, -.12); g.add(m); const rim = new THREE.Mesh(new THREE.TorusGeometry(.2, .018, 8, 28), mat(GOLD, { metalness: .6 })); rim.rotation.x = -.12; rim.position.copy(m.position); g.add(rim);
+    bx(g, .05, .4, .05, 0, .95, -.14, W); bx(g, .3, .04, .2, 0, .8, -.1, W); bx(g, .12, .08, .1, -.3, .81, .08, mat('#C9A24A')); const c = cyl(.03, .1, mat('#B8322A'), 8); c.position.set(-.1, .82, .12); g.add(c);
+  } },
+  palacelantern: { name: '宫灯', cat: 'y', pal: LAMPPAL, col: '#D8442F', rest: { lift: 2.6 }, tip: '六角宫灯，上面有一小段链子，挂在梁上用。',
+    build(g, d) {
+      const c = d.col || '#D8442F', E = new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: .8, roughness: .6 }), Gd = mat(GOLD, { metalness: .6, roughness: .35 });
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(.28, .24, .5, 6), E); g.add(body); const top = new THREE.Mesh(new THREE.CylinderGeometry(.2, .3, .08, 6), Gd); top.position.y = .29; g.add(top); const bot = new THREE.Mesh(new THREE.CylinderGeometry(.22, .17, .08, 6), Gd); bot.position.y = -.29; g.add(bot);
+      for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3, r = .26 * Math.cos(Math.PI / 6); const rb = bx(g, .025, .5, .025, Math.cos(a) * .27, 0, Math.sin(a) * .27, Gd); }
+      const ch = cyl(.008, .4, Gd, 6); ch.position.y = .53; g.add(ch);
+      const tm = mat('#C03A2A'); for (let i = 0; i < 5; i++) { const t = cyl(.006, .4, tm, 5); t.position.set((i - 2) * .02, -.5, 0); g.add(t); } const kn = new THREE.Mesh(new THREE.SphereGeometry(.03, 8, 6), Gd); kn.position.y = -.34; g.add(kn);
+      const h = new THREE.Mesh(new THREE.SphereGeometry(.5, 14, 10), glow(c, .06)); h.name = 'noShadow'; g.add(h);
+    } },
+  censer: { name: '铜香炉', cat: 'x', initOpen: { smoke: 70 }, parts: [['smoke', '青烟（0 没有，100 很浓）', 100, '%']], partsTitle: '青烟（每一帧可以不一样）',
+    build(g, d) {
+      const B = mat('#8A6A32', { metalness: .7, roughness: .4 }), body = new THREE.Mesh(new THREE.SphereGeometry(.3, 18, 12, 0, Math.PI * 2, 0, Math.PI * .75), B); body.scale.y = .85; body.position.y = .62; body.rotation.x = Math.PI; g.add(body);
+      for (let i = 0; i < 3; i++) { const a = i * Math.PI * 2 / 3 + .5, l = cyl(.035, .42, B, 8); l.position.set(Math.cos(a) * .2, .21, Math.sin(a) * .2); l.rotation.set(Math.sin(a) * .15, 0, -Math.cos(a) * .15); g.add(l); }
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(.3, .03, 8, 22), B); rim.rotation.x = Math.PI / 2; rim.position.y = .62; g.add(rim); for (const sx of [1, -1]) { const e = new THREE.Mesh(new THREE.TorusGeometry(.07, .018, 6, 12), B); e.position.set(sx * .34, .74, 0); g.add(e); }
+      const sm = new THREE.Group(); g.add(sm); for (let i = 0; i < 6; i++) { const s = new THREE.Mesh(new THREE.SphereGeometry(.07 + i * .02, 8, 6), glow('#EDEDED', .22 - i * .02)); s.position.set(Math.sin(i * 1.3) * .06 * i * .5, .72 + i * .2, Math.cos(i * 1.3) * .05 * i * .4); s.name = 'noShadow'; sm.add(s); }
+      g.userData.parts = { smoke: { fn: v => { sm.scale.set(1, Math.max(.01, v / 100), 1); sm.visible = v > 3; } } };
+    } },
+  beadcurtain: { name: '珠帘', cat: 'y', dims: [['w', '宽', .8, 8, 2.4, 'm'], ['h', '高', 1, 4, 2.4, 'm']], pal: SILKPAL, col: '#E8D8A8', initOpen: { draw: 0 }, parts: [['draw', '向两边拉开（0 垂着，100 拉到两边）', 100, '%']], partsTitle: '珠帘（每一帧可以不一样）',
+    build(g, d) {
+      const w = d.w || 2.4, h = d.h || 2.4, c = d.col || '#E8D8A8', M = new THREE.MeshStandardMaterial({ color: c, roughness: .25, metalness: .1, transparent: true, opacity: .9 }), T = mat('#8A6A32');
+      bx(g, w + .1, .06, .06, 0, h + .03, 0, T); const halves = [];
+      for (const s of [-1, 1]) {
+        const G = new THREE.Group(); G.position.x = s * w / 2; g.add(G); halves.push([G, s]);
+        const n = Math.round(w / 2 / .06), bn = Math.round(h / .075);
+        instAt(G, new THREE.SphereGeometry(.022, 8, 6), M, Array.from({ length: n * bn }, (_, i) => [-s * (Math.floor(i / bn) + .5) * (w / 2 / n), h - (i % bn) * (h / bn) - .02, 0]));
+        instAt(G, new THREE.CylinderGeometry(.002, .002, h, 3), mat('#B8A870'), Array.from({ length: n }, (_, i) => [-s * (i + .5) * (w / 2 / n), h / 2, 0]));
+      }
+      g.userData.parts = { draw: { fn: v => { for (const [G] of halves) G.scale.x = Math.max(.1, 1 - v / 100 * .88); } } };
+    } },
+  gauze: { name: '纱帐', cat: 'y', dims: [['w', '宽', .8, 8, 2.4, 'm'], ['h', '高', 1, 4, 2.4, 'm']], pal: SILKPAL, col: '#EFEAE0', initOpen: { draw: 0 }, parts: [['draw', '向两边拉开（0 垂着，100 拉到两边）', 100, '%']], partsTitle: '纱帐（每一帧可以不一样）',
+    build(g, d) {
+      const w = d.w || 2.4, h = d.h || 2.4, c = d.col || '#EFEAE0', M = new THREE.MeshStandardMaterial({ color: c, roughness: .9, transparent: true, opacity: .55, side: THREE.DoubleSide, depthWrite: false });
+      bx(g, w + .1, .05, .05, 0, h + .03, 0, mat('#6B4A32')); const halves = [];
+      for (const s of [-1, 1]) { const G = new THREE.Group(); G.position.x = s * w / 2; g.add(G); const m = new THREE.Mesh(new THREE.PlaneGeometry(w / 2, h, 14, 1), M), p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) * 18) * .04); m.position.set(-s * w / 4, h / 2, 0); m.name = 'noShadow'; G.add(m); halves.push(G); }
+      g.userData.parts = { draw: { fn: v => { for (const G of halves) G.scale.x = Math.max(.1, 1 - v / 100 * .88); } } };
+    } },
+  scroll: { name: '卷轴·圣旨', cat: 'y', carry: 'hand', grip: [.03, -.105, 0], pose: '握柄', rest: { lift: 1.35 }, text: true, pal: SILKPAL, col: '#E8B83A', initOpen: { open: 100 }, parts: [['open', '展开（0 卷起，100 展开）', 100, '%']], partsTitle: '展开（每一帧可以不一样；双手分别握两头的轴）',
+    tip: '改字写圣旨内容；双手选「左边的轴」「右边的轴」就是双手展开宣读。',
+    init(d) { if (d.txt == null) d.txt = '奉天承运/皇帝诏曰'; },
+    grabText(d, k, hw) { const o = (d.open && d.open.open) == null ? 100 : d.open.open; return hw + '握着' + (o >= 60 ? '展开的' : '卷起的') + propName(d) + '的轴'; },
+    build(g, d) {
+      const c = d.col || '#E8B83A', Wd = mat('#6B3A22'), tex = signTex(d.txt, true, c, lum(c) > .42 ? '#3A1A10' : '#F4E6C2');
+      const top = cyl(.014, .38, Wd, 10); top.rotation.x = Math.PI / 2; g.add(top); for (const z of [-.19, .19]) { const k = cyl(.022, .02, mat(GOLD, { metalness: .5 }), 10); k.rotation.x = Math.PI / 2; k.position.z = z; g.add(k); }
+      const sheetG = new THREE.Group(); g.add(sheetG); const sh = new THREE.Mesh(new THREE.PlaneGeometry(.34, .58), new THREE.MeshStandardMaterial({ map: tex, roughness: .8, side: THREE.DoubleSide })); sh.rotation.y = Math.PI / 2; sheetG.add(sh);
+      const bt = cyl(.014, .38, Wd, 10); bt.rotation.x = Math.PI / 2; sheetG.add(bt); for (const z of [-.19, .19]) { const k = cyl(.022, .02, mat(GOLD, { metalness: .5 }), 10); k.rotation.x = Math.PI / 2; k.position.set(0, 0, z); sheetG.add(k); }
+      const roll = cyl(.026, .34, mat(darken(c, .9)), 14); roll.rotation.x = Math.PI / 2; g.add(roll);
+      g.userData.parts = { open: { fn: v => { const t = Math.max(.02, v / 100), L = .58 * t; sheetG.visible = v > 4; sh.scale.y = t; sh.position.y = -L / 2; bt.position.y = -L; sheetG.children.forEach(o => { if (o !== sh && o !== bt) o.position.y = -L; }); roll.visible = v < 95; roll.scale.set(1 + (1 - t) * .8, 1, 1 + (1 - t) * .8); } } };
+      g.userData.grab = { l: { p: new V3(0, 0, -.14), dir: new V3(0, 0, 1), kind: 'hold', label: '左边的轴', palm: .03, pose: '握柄' }, r: { p: new V3(0, 0, .14), dir: new V3(0, 0, 1), kind: 'hold', label: '右边的轴', palm: .03, pose: '握柄' } };
+    } },
+  sedan: { name: '轿子', cat: 'y', initOpen: { curtain: 0 }, parts: [['curtain', '轿帘（0 放下，100 掀开）', 100, '%']], partsTitle: '轿帘（每一帧可以不一样）', seats: [['轿中坐', [0, .62, -.05], 0, 0]], rest: { lift: .0 }, tip: '先「坐上去」，再把轿子抬高一点放在地面上；轿帘在 +z 这一面。',
+    build(g, d) {
+      const W = mat('#7A2A22', { roughness: .55 }), G = mat(GOLD, { metalness: .5, roughness: .4 }), D = mat(DKW), cu = new THREE.MeshStandardMaterial({ color: '#B8322A', side: THREE.DoubleSide, roughness: .8 });
+      for (const sx of [-.55, .55]) { cylAt(g, [sx, .5, -1.6], [sx, .5, 1.6], .035, D, 8); } bx(g, 1.1, .08, 1.0, 0, .54, 0, W);
+      for (const [x, z] of [[-.5, -.46], [.5, -.46], [-.5, .46], [.5, .46]]) bx(g, .06, 1.3, .06, x, 1.2, z, W);
+      bx(g, 1.0, .06, .06, 0, .78, .46, G); bx(g, 1.0, 1.1, .04, 0, 1.25, -.48, W); for (const sx of [-.5, .5]) bx(g, .04, 1.1, .92, sx, 1.25, 0, W);
+      bx(g, 1.2, .08, 1.1, 0, 1.88, 0, W); const rf = roof(g, 1.2, 1.1, .35, 1.92, mat('#3E3A38')); rf.rotation.y = Math.PI / 2; bx(g, 1.1, .08, .9, 0, .62, 0, mat('#E8B83A'));
+      const c = new THREE.Group(); c.position.set(0, 1.84, .5); g.add(c); const cm = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.1), cu); cm.position.y = -.58; c.add(cm);
+      g.userData.parts = { curtain: { fn: v => { c.scale.y = Math.max(.12, 1 - v / 100 * .88); } } };
+    } },
+  taishi: { name: '太师椅', cat: 'y', seats: [['', [0, .5, .03], 0]], build(g) {
+    const W = mat('#5A2E22', { roughness: .45 }); bx(g, .62, .07, .55, 0, .48, 0, W); bx(g, .56, .04, .5, 0, .52, 0, mat('#B8322A', { roughness: .85 }));
+    for (const [x, z] of [[-.28, -.24], [.28, -.24], [-.28, .24], [.28, .24]]) bx(g, .06, .46, .06, x, .23, z, W);
+    bx(g, .6, .85, .05, 0, .98, -.26, W); bx(g, .46, .5, .02, 0, 1.02, -.23, mat('#8E4A32')); bx(g, .7, .08, .08, 0, 1.45, -.26, W);
+    for (const sx of [-.3, .3]) { bx(g, .05, .3, .5, sx, .72, 0, W); bx(g, .07, .06, .56, sx, .88, 0, W); }
+  } },
+  moongate: { name: '月洞门', cat: 'y', dims: [['w', '墙宽', 3, 12, 6, 'm']], build(g, d) {
+    const w = d.w || 6, H = 3.4, r = 1.15, s = new THREE.Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(w / 2, H); s.lineTo(-w / 2, H); s.lineTo(-w / 2, 0);
+    const hole = new THREE.Path(); hole.absarc(0, 1.35, r, 0, Math.PI * 2, true); s.holes.push(hole);
+    const geo = new THREE.ExtrudeGeometry(s, { depth: .35, bevelEnabled: false, curveSegments: 32 }); geo.translate(0, 0, -.175); g.add(new THREE.Mesh(geo, mat('#EFEBE1')));
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(r + .04, .06, 8, 40), mat('#8C8378')); ring.position.y = 1.35; g.add(ring); roof(g, w + .2, .8, .3, H, mat('#3E4248')); bx(g, w + .1, .12, .45, 0, H - .02, 0, mat('#D9D2C6'));
+  } },
+  cellbars: { name: '牢房栅栏（带门）', cat: 'y', dims: [['w', '宽', 2, 10, 4, 'm']], initOpen: { a: 0 }, parts: [['a', '开牢门（0 关着，100 全开）', 100, '°']], partsTitle: '牢门（每一帧可以不一样）',
+    build(g, d) {
+      const w = d.w || 4, H = 2.6, I = mat('#2B2B2E', { metalness: .6, roughness: .5 }), dw = 1.1;
+      bx(g, w, .1, .12, 0, H, 0, I); bx(g, w, .1, .12, 0, .05, 0, I); bx(g, w, .06, .08, 0, 1.3, 0, I);
+      const nb = Math.round(w / .14); instAt(g, new THREE.CylinderGeometry(.02, .02, H, 6), I, Array.from({ length: nb + 1 }, (_, i) => -w / 2 + i * w / nb).filter(x => Math.abs(x) > dw / 2 + .06).map(x => [x, H / 2, 0]));
+      const pv = new THREE.Group(); pv.position.set(-dw / 2, 0, 0); g.add(pv); for (let i = 0; i <= 7; i++) { const b = cyl(.02, H - .1, I, 6); b.position.set(i * dw / 7, H / 2, 0); pv.add(b); } bx(pv, dw, .08, .1, dw / 2, H - .1, 0, I); bx(pv, dw, .08, .1, dw / 2, .2, 0, I); bx(pv, dw, .06, .08, dw / 2, 1.3, 0, I); bx(pv, .1, .16, .1, dw - .05, 1.1, .07, mat('#8A6A32'));
+      for (const x of [-dw / 2, dw / 2]) bx(g, .08, H, .12, x, H / 2, 0, I);
+      g.userData.parts = { a: { o: pv, sign: 1 } };
+    } },
+  /* ---------- 古风建筑、景物 ---------- */
+  arcbridge: { name: '石拱桥', cat: 'x', dims: [['len', '桥长', 4, 24, 9, 'm'], ['w', '桥宽', 1.5, 6, 3, 'm']], build(g, d) {
+    const L = d.len || 9, W = d.w || 3, Ht = Math.min(2.4, L * .16), S = mat('#B4AC9E', { roughness: .9 }), s = new THREE.Shape(), top = x => .35 + Ht * (1 - (2 * x / L) ** 2);
+    const N = 24, ra = L * .3; s.moveTo(-L / 2, 0); s.lineTo(-ra, 0); for (let i = 1; i <= 16; i++) { const a = Math.PI - i * Math.PI / 16; s.lineTo(Math.cos(a) * ra, Math.sin(a) * Ht * .78); } s.lineTo(L / 2, 0);
+    for (let i = N; i >= 0; i--) { const x = -L / 2 + i * L / N; s.lineTo(x, top(x)); }
+    const geo = new THREE.ExtrudeGeometry(s, { depth: W, bevelEnabled: false }); geo.translate(0, 0, -W / 2); g.add(new THREE.Mesh(geo, S));
+    for (const sz of [-1, 1]) { const pts = Array.from({ length: 13 }, (_, i) => { const x = -L / 2 + i * L / 12; return [x, top(x) + .42, sz * (W / 2 - .08)]; }); for (let i = 0; i < 12; i++) beam(g, pts[i], pts[i + 1], .1, S); pts.forEach(p => bx(g, .14, .5, .14, p[0], p[1] - .2, p[2], S)); }
+  } },
+  pavilion: { name: '亭子', cat: 'x', pal: ROOFPAL, col: '#3E4248', dims: [['w', '亭宽', 2.4, 8, 3.6, 'm']], build(g, d) {
+    const w = d.w || 3.6, R = mat(RED), M = mat('#B4AC9E'), rf = mat(d.col || '#3E4248', { roughness: .7 });
+    bx(g, w + .5, .3, w + .5, 0, .15, 0, M); for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const c = cyl(.13, 3, R, 12); c.position.set(x * w / 2, 1.8, z * w / 2); g.add(c); }
+    for (const s of [-1, 1]) { bx(g, w + .3, .22, .2, 0, 3.2, s * w / 2, R); bx(g, .2, .22, w + .3, s * w / 2, 3.2, 0, R); bx(g, w, .08, .14, 0, .8, s * w / 2, R); bx(g, .14, .08, w, s * w / 2, .8, 0, R); }
+    const r = pyramid(g, w + 1.8, 1.8, 3.3, rf); const e = bx(g, w + 2, .14, w + 2, 0, 3.3, 0, rf); e.rotation.y = 0; const fn = new THREE.Mesh(new THREE.SphereGeometry(.14, 10, 8), mat(GOLD, { metalness: .6 })); fn.position.y = 5.2; g.add(fn);
+  } },
+  corridor: { name: '回廊', cat: 'x', pal: ROOFPAL, col: '#3E4248', dims: [['len', '长', 3, 40, 10, 'm']], build(g, d) {
+    const L = d.len || 10, R = mat(RED), n = Math.max(2, Math.round(L / 2.5)), rf = mat(d.col || '#3E4248', { roughness: .7 });
+    bx(g, L, .2, 2.4, 0, .1, 0, mat('#B4AC9E')); for (let i = 0; i <= n; i++) for (const sz of [-1, 1]) { const c = cyl(.11, 2.9, R, 10); c.position.set(-L / 2 + i * L / n, 1.65, sz * 1); g.add(c); }
+    for (const sz of [-1, 1]) { bx(g, L, .2, .2, 0, 3.0, sz, R); bx(g, L, .1, .26, 0, .6, sz, R); } roof(g, L + .4, 3.4, 1.0, 3.1, rf);
+    bx(g, L, .06, .22, 0, 1.05, 1, mat('#8E2A22'));
+  } },
+  stele: { name: '石碑', cat: 'x', text: true, pal: [['青石', '#7A8084'], ['白石', '#D6D3CA'], ['黑石', '#2E3033']], col: '#7A8084', tip: '点右边「改字」刻碑文，比如「万剑归宗」。',
+    init(d) { if (d.txt == null) d.txt = '天地玄黄'; },
+    build(g, d) {
+      const c = d.col || '#7A8084', M = mat(c, { roughness: .95 }), fg = lum(c) > .5 ? '#2A2A2C' : '#E8DFC4', T = signTex(d.txt, true, c, fg);
+      const base = ell(g, .72, .24, .98, 0, .22, 0, M, 14); bx(g, 1.0, .2, .4, 0, .46, 0, mat(darken(c, .85)));
+      const sl = new THREE.Mesh(new THREE.BoxGeometry(.9, 1.7, .24), [M, M, M, M, new THREE.MeshStandardMaterial({ map: T, roughness: .95 }), M]); sl.position.y = 1.4; g.add(sl);
+      bx(g, 1.04, .14, .34, 0, 2.32, 0, mat(darken(c, .85))); pyramid(g, .8, .3, 2.39, M);
+    } },
+  paifang: { name: '牌坊', cat: 'x', text: true, tip: '点右边「改字」写牌坊匾上的字，比如「青云宗」。', dims: [['w', '宽', 4, 12, 7, 'm']],
+    init(d) { if (d.txt == null) d.txt = '青云宗'; },
+    build(g, d) {
+      const w = d.w || 7, R = mat(RED), S = mat('#B4AC9E'), G = mat('#3E4248'), cx = [-w / 2, -w / 6, w / 6, w / 2];
+      for (const x of cx) { bx(g, .7, .5, .7, x, .25, 0, S); const c = cyl(.22, 5, R, 14); c.position.set(x, 3, 0); g.add(c); }
+      bx(g, w + .6, .35, .45, 0, 4.4, 0, R); bx(g, w + .6, .3, .4, 0, 5.2, 0, R); bx(g, w / 3 + .3, .3, .4, 0, 3.6, 0, R);
+      const T = signTex(String(d.txt || '').replace(/\n/g, ' '), false, '#2A2420', '#E8C466'), bw = Math.min(3, w * .4); const B = new THREE.Mesh(new THREE.BoxGeometry(bw, .85, .1), [mat('#2A2420'), mat('#2A2420'), mat('#2A2420'), mat('#2A2420'), new THREE.MeshStandardMaterial({ map: T }), mat('#2A2420')]); B.position.set(0, 4.8, .1); g.add(B); const B2 = B.clone(); B2.rotation.y = Math.PI; B2.position.z = -.1; g.add(B2);
+      for (const [x, y, ww] of [[0, 5.45, w / 3 + 1.2], [-w / 3, 4.65, w / 3 + .6], [w / 3, 4.65, w / 3 + .6]]) roof(g, ww, 1.4, .5, y, G);
+    } },
+  pagoda: { name: '宝塔', cat: 'x', pal: ROOFPAL, col: '#3E4248', n: ['层数', 3, 13, 7, '层'], build(g, d) {
+    const n = d.n || 7, rf = mat(d.col || '#3E4248', { roughness: .7 }), R = mat('#A8452F'), S = mat('#B4AC9E'); bx(g, 7.2, .5, 7.2, 0, .25, 0, S); bx(g, 6.4, .4, 6.4, 0, .7, 0, S); let y = .9;
+    for (let i = 0; i < n; i++) { const w = 4.2 * (1 - i * .055), h = 2.2 * (1 - i * .02); bx(g, w, h, w, 0, y + h / 2, 0, R); bx(g, w * .35, h * .6, w + .06, 0, y + h / 2, 0, mat('#2A2420')); bx(g, w + .06, h * .6, w * .35, 0, y + h / 2, 0, mat('#2A2420'));
+      pyramid(g, w + 1.8, .95, y + h, rf); bx(g, w + 1.6, .12, w + 1.6, 0, y + h + .02, 0, rf); y += h + .5; }
+    const sp = cyl(.1, 2.4, mat(GOLD, { metalness: .6 }), 8); sp.position.y = y + 1.1; g.add(sp); for (let i = 0; i < 4; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(.2 - i * .03, .03, 6, 14), mat(GOLD, { metalness: .6 })); r.rotation.x = Math.PI / 2; r.position.y = y + .3 + i * .45; g.add(r); }
+  } },
+  waterfall: { name: '瀑布', cat: 'x', seeded: true, dims: [['w', '宽', 1, 12, 3.5, 'm'], ['h', '高', 3, 60, 14, 'm']], tip: '放在「悬崖」或「远山」前面，下面放「水」或「灵泉」当水潭。',
+    build(g, d) {
+      const w = d.w || 3.5, h = d.h || 14, r = rng(d.seed || 3);
+      for (const sx of [-1, 1]) { const m = new THREE.Mesh(rockGeo((d.seed || 3) + sx, 2), stone('#7D786E')); m.scale.set(w * .55, h * .5, 1.6); m.position.set(sx * (w / 2 + w * .4), h * .4, -1.3); g.add(m); }
+      const back = new THREE.Mesh(rockGeo((d.seed || 3) + 9, 2), stone('#6E6A60')); back.scale.set(w * 1.2, h * .56, 1.8); back.position.set(0, h * .5, -2.6); g.add(back);
+      const c = document.createElement('canvas'); c.width = 128; c.height = 256; const x = c.getContext('2d'); x.fillStyle = '#CFE6EE'; x.fillRect(0, 0, 128, 256); for (let i = 0; i < 60; i++) { x.fillStyle = `rgba(255,255,255,${.25 + r() * .5})`; x.fillRect(r() * 128, 0, 1 + r() * 3, 256); }
+      const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, Math.max(1, h / 6));
+      const sheet = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: .8, depthWrite: false, side: THREE.DoubleSide })); sheet.position.set(0, h / 2, -.7); sheet.name = 'noShadow'; g.add(sheet);
+      for (let i = 0; i < 7; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), glow('#FFFFFF', .28)); m.scale.set(w * (.3 + r() * .3), .5 + r() * .8, .9 + r() * .6); m.position.set((r() - .5) * w * 1.1, .3 + r() * .6, .2 + r()); m.name = 'noShadow'; g.add(m); }
+    } },
+  floatisle: { name: '浮空岛', cat: 'x', seeded: true, rest: { lift: 8 }, len: ['岛的半径', 1.5, 20, 5, 'm'], tip: '放在「云海」上面，再在上面摆亭子、树、人物。',
+    build(g, d) {
+      const R = d.len || 5, r = rng(d.seed || 4), ico = new THREE.IcosahedronGeometry(R, 3), p = ico.attributes.position;
+      for (let i = 0; i < p.count; i++) { let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const n = 1 + (Math.sin(x * 2.1 + z * 1.3) * .5 + Math.sin(z * 3.1 - y * 1.7) * .5) * .12; if (y > 0) y = 0; else y *= 1.7 * (1 - Math.hypot(x, z) / R * .15); p.setXYZ(i, x * n, y, z * n); }
+      ico.computeVertexNormals(); g.add(new THREE.Mesh(ico, stone('#7E776A')));
+      const top = cyl(R * .97, .3, mat('#6E9B4E', { roughness: 1 }), 28); top.position.y = .05; g.add(top);
+      instAt(g, new THREE.ConeGeometry(.35, 1.4, 6), mat('#3F6B3A'), Array.from({ length: Math.round(R * 1.2) }, () => { const a = r() * 6.28, d2 = R * (.2 + r() * .65); return [Math.cos(a) * d2, .8, Math.sin(a) * d2, 1, .6 + r() * .9, 1]; }));
+    } },
+  arena: { name: '擂台', cat: 'x', dims: [['w', '边长', 5, 14, 8, 'm']], build(g, d) {
+    const w = d.w || 8, H = 1.2, S = mat('#B4AC9E'), R = mat(RED), Rp = mat('#C8352B');
+    bx(g, w, H, w, 0, H / 2, 0, S); bx(g, w + .2, .15, w + .2, 0, H, 0, mat('#8C8378')); bx(g, w - .3, .05, w - .3, 0, H + .1, 0, mat('#9E8E78'));
+    for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const c = cyl(.13, 2.2, R, 10); c.position.set(x * (w / 2 - .15), H + 1.1, z * (w / 2 - .15)); g.add(c); }
+    for (const y of [.7, 1.2, 1.7]) for (const [a, b, c2, d2] of [[-1, -1, 1, -1], [-1, 1, 1, 1], [-1, -1, -1, 1], [1, -1, 1, 1]]) cylAt(g, [a * (w / 2 - .15), H + y, b * (w / 2 - .15)], [c2 * (w / 2 - .15), H + y, d2 * (w / 2 - .15)], .035, Rp, 6);
+    for (let i = 0; i < 4; i++) bx(g, 2.2, .3, .4, 0, .15 + i * .3, w / 2 + .5 - i * .3 + .3, S);
+  } },
+  blossom: { name: '花树（桃花·梨花）', cat: 'x', seeded: true, pal: BLOSPAL, col: '#F4B6C8', len: ['树高', 2, 12, 5, 'm'], tip: '开满花的树；配「花瓣飞舞」特效更好看。',
+    build(g, d) {
+      const H = d.len || 5, c = d.col || '#F4B6C8', r = rng(d.seed || 8), T = mat('#4A3426', { roughness: .95 }); cylAt(g, [0, 0, 0], [.1 * H * .1, H * .55, 0], H * .035, T, 8); cylAt(g, [0, H * .35, 0], [H * .22, H * .65, .2], H * .018, T, 6); cylAt(g, [0, H * .4, 0], [-H * .24, H * .68, -.1], H * .018, T, 6);
+      const n = 150 + Math.round(H * 12); instAt(g, new THREE.SphereGeometry(.2, 7, 5), mat(c, { roughness: .9 }), Array.from({ length: n }, () => { const a = r() * 6.28, b = Math.acos(1 - r() * 2), rr = H * (.26 + r() * .22); return [Math.sin(b) * Math.cos(a) * rr, H * .78 + Math.cos(b) * rr * .55, Math.sin(b) * Math.sin(a) * rr, .6 + r() * .9, .6 + r() * .6, .6 + r() * .9]; }));
+      instAt(g, new THREE.SphereGeometry(.12, 6, 4), mat(lite(c, .5)), Array.from({ length: 40 }, () => { const a = r() * 6.28, b = Math.acos(1 - r() * 2), rr = H * .5; return [Math.sin(b) * Math.cos(a) * rr, H * .78 + Math.cos(b) * rr * .55, Math.sin(b) * Math.sin(a) * rr]; }));
+    } },
+  willow: { name: '垂柳', cat: 'x', seeded: true, len: ['树高', 2, 12, 5, 'm'], build(g, d) {
+    const H = d.len || 5, r = rng(d.seed || 6), T = mat('#4A3A2A', { roughness: .95 }), Gc = '#7BA05A'; cylAt(g, [0, 0, 0], [0, H * .55, 0], H * .045, T, 8); cylAt(g, [0, H * .45, 0], [H * .25, H * .72, 0], H * .02, T, 6); cylAt(g, [0, H * .45, 0], [-H * .25, H * .72, .1], H * .02, T, 6);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(H * .34, 12, 8, 0, 6.28, 0, 1.6), mat('#6E9450', { roughness: 1 })); dome.position.y = H * .66; dome.scale.y = .6; g.add(dome);
+    instAt(g, new THREE.CylinderGeometry(.01, .03, 1, 4), mat(Gc, { roughness: 1 }), Array.from({ length: 150 }, () => { const a = r() * 6.28, rr = H * (.14 + r() * .24), l = H * (.25 + r() * .25); return [Math.cos(a) * rr, H * .66 + H * .1 - l / 2 + (r() - .5) * .1, Math.sin(a) * rr, 1, l, 1]; }));
+  } },
+  lotuspond: { name: '荷花（水面用）', cat: 'x', seeded: true, pal: BLOSPAL, col: '#F4B6C8', dims: [['w', '范围', 1.5, 20, 5, 'm']], tip: '放在「水」或「灵泉」的水面上。',
+    build(g, d) {
+      const w = d.w || 5, r = rng(d.seed || 5), c = d.col || '#F4B6C8', n = Math.round(w * w * .9);
+      instAt(g, new THREE.CylinderGeometry(.4, .4, .012, 14), mat('#4F8A4A', { roughness: .7 }), Array.from({ length: n }, () => [(r() - .5) * w, .02, (r() - .5) * w, .5 + r() * .8, 1, .5 + r() * .8]));
+      for (let i = 0; i < Math.max(3, Math.round(w * 1.3)); i++) { const x = (r() - .5) * w, z = (r() - .5) * w, h = .35 + r() * .5; const st = cyl(.012, h, mat('#4F8A4A'), 5); st.position.set(x, h / 2, z); g.add(st); for (let k = 0; k < 8; k++) { const p = new THREE.Mesh(new THREE.ConeGeometry(.05, .16, 5), mat(c, { roughness: .8 })); p.position.set(x + Math.cos(k * .785) * .07, h + .06, z + Math.sin(k * .785) * .07); p.rotation.set(Math.sin(k * .785) * .5, 0, -Math.cos(k * .785) * .5); g.add(p); } const ct = new THREE.Mesh(new THREE.SphereGeometry(.04, 6, 5), mat('#E8C84A')); ct.position.set(x, h + .06, z); g.add(ct); }
+    } },
+  lingzhi: { name: '灵草灵芝', cat: 'x', seeded: true, pal: GLOWPAL, col: '#5CC6B8', n: ['株数', 1, 20, 5, '株'], build(g, d) {
+    const c = d.col || '#5CC6B8', r = rng(d.seed || 2), n = d.n || 5, Mc = new THREE.MeshStandardMaterial({ color: lite(c, .3), emissive: c, emissiveIntensity: .7, roughness: .5 }), St = mat('#CFC6A8');
+    for (let i = 0; i < n; i++) { const a = r() * 6.28, d2 = n > 1 ? .15 + r() * .35 : 0, s = .7 + r() * .6, h = .12 * s + .05; const x = Math.cos(a) * d2, z = Math.sin(a) * d2; const st = cyl(.015 * s, h, St, 6); st.position.set(x, h / 2, z); g.add(st); const cap = ell(g, .09 * s, .035 * s, .08 * s, x, h + .01, z, Mc, 10); cap.rotation.z = (r() - .5) * .4; }
+    const h2 = new THREE.Mesh(new THREE.SphereGeometry(.45, 12, 8), glow(c, .07)); h2.position.y = .15; h2.name = 'noShadow'; g.add(h2);
+  } },
+  lotusseat: { name: '莲花台', cat: 'x', pal: [['粉莲', '#F4B6C8'], ['金莲', '#E8C466'], ['白莲', '#F6F1EC']], col: '#F4B6C8', seats: [['盘坐在莲台上', [0, .38, 0], 0, 'lotus']], tip: '修仙人物悬在空中打坐用：先放莲花台，抬高，再「坐上去」。',
+    build(g, d) {
+      const c = d.col || '#F4B6C8', M = new THREE.MeshStandardMaterial({ color: c, roughness: .7, emissive: c, emissiveIntensity: .12 }), Gd = mat(GOLD, { metalness: .5 });
+      for (const [rr, n, tilt, sz, y] of [[.62, 12, .95, 1, .1], [.45, 10, .6, .9, .2], [.28, 8, .3, .8, .3]]) for (let i = 0; i < n; i++) { const a = i * Math.PI * 2 / n + rr, p = ell(g, .09 * sz, .015, .26 * sz, Math.cos(a) * rr, y, Math.sin(a) * rr, M, 8); p.rotation.set(0, -a + Math.PI / 2, 0); p.rotateX(-tilt); }
+      const s = cyl(.3, .08, Gd, 20); s.position.y = .32; g.add(s); const hl = new THREE.Mesh(new THREE.SphereGeometry(.85, 14, 10), glow(c, .06)); hl.position.y = .3; hl.name = 'noShadow'; g.add(hl);
+    } },
+  bell: { name: '铜钟（带钟架）', cat: 'x', initOpen: { swing: 50 }, parts: [['swing', '撞木前后摆（0 最后，50 垂着，100 最前）', 100, '%']], partsTitle: '撞钟（每一帧可以不一样）',
+    build(g, d) {
+      const W = mat('#5A2E22'), B = mat('#8A6A32', { metalness: .7, roughness: .4 }); for (const sx of [-1.1, 1.1]) { bx(g, .22, 2.6, .22, sx, 1.3, 0, W); beam(g, [sx, 0, -.6], [sx, 1.6, 0], .14, W); beam(g, [sx, 0, .6], [sx, 1.6, 0], .14, W); } bx(g, 2.6, .24, .26, 0, 2.6, 0, W);
+      const pts = [[.0, 0], [.55, 0], [.52, .15], [.45, .6], [.36, 1.0], [.3, 1.2], [.0, 1.25]].map(p => new THREE.Vector2(p[0], p[1])); const bell = new THREE.Mesh(new THREE.LatheGeometry(pts, 24), B); bell.position.y = 1.15; g.add(bell);
+      const kn = new THREE.Mesh(new THREE.TorusGeometry(.12, .035, 6, 12), B); kn.position.y = 2.5; g.add(kn);
+      const pv = new THREE.Group(); pv.position.set(0, 2.1, 0); g.add(pv); cylAt(pv, [0, 0, -1.2], [0, 0, 1.2], .015, mat('#3A2A1E'), 6); const lg = cyl(.14, 1.6, W, 10); lg.rotation.x = Math.PI / 2; lg.position.set(0, -1.0, 0); const ch = lg; pv.add(lg);
+      cylAt(pv, [-.09, 0, 0], [-.09, -1.0, .0], .008, mat('#222'), 4); cylAt(pv, [.09, 0, 0], [.09, -1.0, 0], .008, mat('#222'), 4);
+      g.userData.parts = { swing: { fn: v => { pv.rotation.x = (v - 50) / 50 * .5; } } };
+    } },
+  ding: { name: '鼎', cat: 'x', build(g) {
+    const B = mat('#6E5A32', { metalness: .65, roughness: .5 }); const body = new THREE.Mesh(new THREE.SphereGeometry(.6, 20, 14, 0, 6.28, 0, 1.9), B); body.rotation.x = Math.PI; body.scale.y = .8; body.position.y = 1.0; g.add(body);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(.56, .05, 8, 28), B); rim.rotation.x = Math.PI / 2; rim.position.y = 1.0; g.add(rim);
+    for (let i = 0; i < 3; i++) { const a = i * Math.PI * 2 / 3 + .4; cylAt(g, [Math.cos(a) * .3, .8, Math.sin(a) * .3], [Math.cos(a) * .42, 0, Math.sin(a) * .42], .06, B, 8); }
+    for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.TorusGeometry(.15, .035, 6, 12, Math.PI), B); e.position.set(s * .55, 1.22, 0); e.rotation.set(0, 0, s > 0 ? 0 : Math.PI); g.add(e); } 
+  } },
+  stonelamp: { name: '石灯', cat: 'x', build(g) {
+    const S = mat('#9A958A', { roughness: .95 }); bx(g, .7, .18, .7, 0, .09, 0, S); const p = cyl(.12, .9, S, 8); p.position.y = .63; g.add(p); bx(g, .55, .12, .55, 0, 1.14, 0, S);
+    bx(g, .34, .34, .34, 0, 1.37, 0, mat('#F2C46A', { emissive: '#F2A93A', emissiveIntensity: .9 })); for (const [x, z] of [[-.2, -.2], [.2, -.2], [-.2, .2], [.2, .2]]) bx(g, .06, .36, .06, x, 1.37, z, S);
+    pyramid(g, .9, .35, 1.54, S); const k = new THREE.Mesh(new THREE.SphereGeometry(.07, 8, 6), S); k.position.y = 1.95; g.add(k);
+  } },
+  chessboard: { name: '棋桌', cat: 'x', seeded: true, n: ['棋子数', 0, 120, 36, '颗'], build(g, d) {
+    const r = rng(d.seed || 3), c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.fillStyle = '#D9B678'; x.fillRect(0, 0, 256, 256); x.strokeStyle = '#3A2A1A'; x.lineWidth = 2; for (let i = 0; i < 9; i++) { const p = 24 + i * 26; x.beginPath(); x.moveTo(24, p); x.lineTo(232, p); x.moveTo(p, 24); x.lineTo(p, 232); x.stroke(); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const S = mat('#8E877C', { roughness: .9 }); bx(g, .9, .5, .9, 0, .25, 0, S); const top = new THREE.Mesh(new THREE.BoxGeometry(.8, .05, .8), [S, S, new THREE.MeshStandardMaterial({ map: t }), S, S, S]); top.position.y = .525; g.add(top);
+    const n = d.n == null ? 36 : d.n; const cells = []; for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) cells.push([i, j]); cells.sort(() => r() - .5); const W = [], K = [];
+    cells.slice(0, Math.min(n, 81)).forEach(([i, j], k) => (k % 2 ? W : K).push([-.312 + i * .078, .56, -.312 + j * .078, 1, .45, 1]));
+    instAt(g, new THREE.SphereGeometry(.032, 10, 6), mat('#1E1E22', { roughness: .3 }), K); instAt(g, new THREE.SphereGeometry(.032, 10, 6), mat('#F0EDE4', { roughness: .4 }), W);
+  } },
+  teaset: { name: '茶具', cat: 'x', build(g) {
+    const W = mat('#5A2E22'), P = mat('#EDEAE0', { roughness: .3 }); bx(g, .46, .025, .28, 0, .0125, 0, W); const bd = new THREE.Mesh(new THREE.SphereGeometry(.07, 14, 10), P); bd.scale.y = .8; bd.position.set(-.1, .09, 0); g.add(bd);
+    const lid = cyl(.04, .015, P, 12); lid.position.set(-.1, .15, 0); g.add(lid); const sp = new THREE.Mesh(new THREE.ConeGeometry(.018, .07, 8), P); sp.position.set(-.18, .1, 0); sp.rotation.z = Math.PI / 2 + .5; g.add(sp); const hd = new THREE.Mesh(new THREE.TorusGeometry(.04, .01, 6, 10, Math.PI), P); hd.position.set(-.03, .1, 0); hd.rotation.z = -Math.PI / 2; g.add(hd);
+    for (const [x, z] of [[.08, .06], [.16, -.04], [.08, -.08]]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(.034, .02, .04, 12), P); c.position.set(x, .045, z); g.add(c); }
+  } },
+  winepot: { name: '酒壶', cat: 'y', carry: 'hand', grip: [.04, -.105, 0], pose: '握杯', rest: { lift: .1, rx: -Math.PI / 2 }, grabText(d, k, hw) { return hw + '握着酒壶'; },
+    build(g) {
+      const B = mat('#EDEAE0', { roughness: .25 }), Bl = mat('#3F63A8', { roughness: .3 }); const body = new THREE.Mesh(new THREE.SphereGeometry(.065, 16, 12), B); body.scale.z = .9; g.add(body); const nk = cyl(.025, .06, B, 10); nk.rotation.x = Math.PI / 2; nk.position.z = .08; g.add(nk); const lp = cyl(.03, .018, Bl, 10); lp.rotation.x = Math.PI / 2; lp.position.z = .12; g.add(lp);
+      const sp = new THREE.Mesh(new THREE.ConeGeometry(.018, .09, 8), B); sp.position.set(.1, 0, .03); sp.rotation.set(0, 0, -Math.PI / 2 + .3); g.add(sp); const hd = new THREE.Mesh(new THREE.TorusGeometry(.05, .01, 6, 12, Math.PI), B); hd.position.set(-.07, 0, .02); hd.rotation.set(0, 0, Math.PI / 2); g.add(hd);
+      const bd = new THREE.Mesh(new THREE.TorusGeometry(.066, .006, 6, 24), Bl); bd.position.z = .0; g.add(bd);
+      g.userData.grab = { body: { p: new V3(0, 0, 0), dir: new V3(0, 0, 1), kind: 'hold', label: '壶身', palm: .05, pose: '握杯' } };
+    } },
+  swordtomb: { name: '剑冢', cat: 'x', seeded: true, n: ['剑的数量', 3, 40, 14, '把'], len: ['范围', 1, 8, 2.6, 'm'], build(g, d) {
+    const n = d.n || 14, R = d.len || 2.6, r = rng(d.seed || 5); const mound = new THREE.Mesh(rockGeo((d.seed || 5), 2), stone('#7D786E')); mound.scale.set(R, R * .35, R); mound.position.y = 0; g.add(mound);
+    const St = mat('#C8CCD2', { metalness: .8, roughness: .3 }), Gd = mat(GOLD, { metalness: .6 }), Gp = mat('#3A2A1E');
+    for (let i = 0; i < n; i++) { const a = r() * 6.28, dd = Math.sqrt(r()) * R * .8, G = new THREE.Group(); G.position.set(Math.cos(a) * dd, R * .3 * (1 - dd / R) , Math.sin(a) * dd); G.rotation.set((r() - .5) * .8, r() * 6.28, (r() - .5) * .8); const L = .7 + r() * .5;
+      bx(G, .045, L, .01, 0, L / 2, 0, St); bx(G, .15, .025, .03, 0, L + .01, 0, Gd); bx(G, .028, .2, .028, 0, L + .13, 0, Gp); bx(G, .04, .03, .04, 0, L + .25, 0, Gd); g.add(G); }
+  } },
+  flyboat: { name: '飞舟', cat: 'x', rest: { lift: 3.5 }, seats: [['船头坐', [0, .72, 1.5], 0, 0], ['船中坐', [0, .72, 0], 0, 0], ['船尾坐', [0, .72, -1.5], 0, 0]], tip: '修仙飞行法宝：先抬高，再让人物「坐上去」；放在「云海」上面。',
+    build(g, d) {
+      const W = mat('#7A5A3A', { roughness: .7 }), D = mat('#4A3022'), G = mat(GOLD, { metalness: .5 }), sh = new THREE.Shape(); sh.moveTo(0, 3.3); sh.quadraticCurveTo(1.0, 1.8, .85, -.6); sh.lineTo(.7, -2.8); sh.lineTo(-.7, -2.8); sh.lineTo(-.85, -.6); sh.quadraticCurveTo(-1.0, 1.8, 0, 3.3);
+      const geo = new THREE.ExtrudeGeometry(sh, { depth: .7, bevelEnabled: true, bevelSize: .08, bevelThickness: .06, bevelSegments: 2 }); geo.rotateX(Math.PI / 2); geo.translate(0, .7, 0); g.add(new THREE.Mesh(geo, W));
+      const inner = new THREE.Mesh(new THREE.ShapeGeometry(sh), new THREE.MeshStandardMaterial({ color: '#A8845A', side: THREE.DoubleSide })); inner.rotation.x = Math.PI / 2; inner.scale.set(.88, .88, 1); inner.position.y = .66; g.add(inner);
+      for (const z of [1.5, 0, -1.5]) bx(g, 1.2, .1, .4, 0, .5, z, D);
+      const pr = new THREE.Mesh(new THREE.ConeGeometry(.2, .9, 8), D); pr.rotation.x = -Math.PI / 2 + .5; pr.position.set(0, 1.0, 3.55); g.add(pr);
+      cylAt(g, [0, .7, .6], [0, 4.2, .6], .06, D, 8); const sail = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 2.8, 6, 1), new THREE.MeshStandardMaterial({ color: '#F1EBD8', emissive: '#F1EBD8', emissiveIntensity: .25, side: THREE.DoubleSide })); const p = sail.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) * 2.6) * .14); sail.position.set(0, 2.7, .6); sail.rotation.y = Math.PI / 2; g.add(sail);
+      for (const z of [2.2, -2.2]) { const l = new THREE.Mesh(new THREE.SphereGeometry(.12, 10, 8), mat('#F2B63C', { emissive: '#F2B63C', emissiveIntensity: .9 })); l.position.set(0, 1.0, z); g.add(l); }
+      const rn = new THREE.Mesh(new THREE.TorusGeometry(1.1, .03, 8, 36), glow('#7DB8F2', .7)); rn.rotation.x = Math.PI / 2; rn.position.y = -.3; rn.scale.set(1, 2.2, 1); rn.name = 'noShadow'; g.add(rn);
+      const ha = new THREE.Mesh(new THREE.SphereGeometry(2, 14, 10), glow('#BFE0FF', .05)); ha.scale.set(1, .6, 1.8); ha.position.y = .5; ha.name = 'noShadow'; g.add(ha);
+    } },
+});
+/* ============ 现代场景补全：家居、办公、街头 ============ */
+const WOODP2 = [['浅木', '#C9A874'], ['原木', '#9A6B3F'], ['深木', '#5A3A22'], ['白色', '#EEECE6'], ['黑色', '#2A2A2E']];
+const FRIDGEPAL = [['银灰', '#C8CDD3'], ['白色', '#EEECE6'], ['黑色', '#2A2A2E'], ['淡蓝', '#A9C6D8']];
+const WHITE = '#F1F1EE'; const MIRM = new THREE.MeshStandardMaterial({ color: '#D6E6EE', metalness: .2, roughness: .08, emissive: '#8FB0C0', emissiveIntensity: .3 });
+Object.assign(PROPS, {
+  fridge: { name: '冰箱', cat: 'o', pal: FRIDGEPAL, col: '#C8CDD3', initOpen: { a: 0 }, parts: [['a', '开冰箱门（0 关着，110 全开）', 110, '°']], partsTitle: '冰箱门（每一帧可以不一样）', tip: '门朝 +z；把手可以让人物握住拉开。',
+    grabText(d, k, hw) { const a = (d.open && d.open.a) || 0; return hw + '握着冰箱门把手' + (a >= 70 ? '，冰箱门拉开到底' : a >= 15 ? '，把冰箱门拉开一道缝' : '，冰箱门关着'); },
+    build(g, d) {
+      const c = d.col || '#C8CDD3', M = mat(c, { metalness: .35, roughness: .4 }), I = mat('#EEF2F4', { roughness: .6 }), K = mat('#2A2A2E');
+      bx(g, .75, 1.75, .04, 0, .875, -.33, I); bx(g, .04, 1.75, .66, -.355, .875, 0, M); bx(g, .04, 1.75, .66, .355, .875, 0, M); bx(g, .75, .04, .7, 0, 1.73, 0, M); bx(g, .75, .04, .7, 0, .02, 0, M);
+      for (const y of [.55, .9, 1.25]) bx(g, .68, .015, .6, 0, y, -.02, mat('#CFE4EC', { transparent: true, opacity: .7 }));
+      bx(g, .66, .2, .02, 0, 1.6, -.3, mat('#FFFFFF', { emissive: '#FFFFFF', emissiveIntensity: .6 }));
+      const pv = new THREE.Group(); pv.position.set(-.375, 0, .35); g.add(pv); bx(pv, .75, 1.75, .06, .375, .875, 0, M); bx(pv, .72, .014, .02, .375, 1.2, .034, K);
+      bx(pv, .03, .5, .04, .68, 1.4, .06, mat('#8A8E94', { metalness: .8, roughness: .3 })); bx(pv, .03, .5, .04, .68, .75, .06, mat('#8A8E94', { metalness: .8, roughness: .3 }));
+      g.userData.parts = { a: { o: pv, sign: -1 } };
+      g.userData.grab = { handle: { o: pv, p: new V3(.68, .78, .06), dir: new V3(0, 1, 0), kind: 'hold', label: '冰箱门把手', palm: .03 } };
+    } },
+  kitchen: { name: '厨房台（灶台水槽橱柜）', cat: 'o', dims: [['len', '长', 1.6, 6, 3.2, 'm']], pal: WOODP2, col: '#EEECE6', tip: '靠墙放，正面朝 +z；灶台在右，水槽在左。',
+    build(g, d) {
+      const L = d.len || 3.2, C = mat(d.col || '#EEECE6', { roughness: .5 }), T = mat('#555A60', { roughness: .35 }), St = mat('#B8BEC6', { metalness: .8, roughness: .3 }), K = mat('#26272A');
+      bx(g, L, .8, .58, 0, .4, -.01, C); bx(g, L, .04, .62, 0, .82, 0, T); for (let i = 1; i < Math.round(L / .6); i++) bx(g, .01, .7, .02, -L / 2 + i * .6, .42, .3, mat('#BDBAB0')); bx(g, L, .1, .02, 0, .05, .29, K);
+      bx(g, L, .75, .3, 0, 1.75, -.14, C); for (let i = 1; i < Math.round(L / .6); i++) bx(g, .01, .7, .02, -L / 2 + i * .6, 1.75, .02, mat('#BDBAB0')); bx(g, L, 1.0, .02, 0, 1.3, -.29, mat('#D8DDE0'));
+      const sx = -L / 2 + .6; bx(g, .6, .02, .4, sx, .835, 0, St); bx(g, .5, .01, .32, sx, .84, 0, K); const fa = cyl(.012, .22, St, 8); fa.position.set(sx, .94, -.22); g.add(fa); cylAt(g, [sx, 1.05, -.22], [sx, 1.05, -.1], .012, St, 8);
+      const gx = L / 2 - .5; for (const [x, z] of [[-.12, -.1], [.12, -.1], [-.12, .1], [.12, .1]]) { const r = new THREE.Mesh(new THREE.TorusGeometry(.06, .012, 6, 18), K); r.rotation.x = Math.PI / 2; r.position.set(gx + x, .85, z); g.add(r); }
+      for (const x of [-.2, -.07, .07, .2]) { const k = cyl(.016, .02, St, 8); k.rotation.x = Math.PI / 2; k.position.set(gx + x, .62, .3); g.add(k); }
+      bx(g, .7, .12, .5, gx, 1.38, -.04, St); bx(g, .3, .45, .3, gx, 1.7, -.14, mat('#8A8E94', { metalness: .6 }));
+    } },
+  toilet: { name: '马桶', cat: 'o', initOpen: { lid: 0 }, parts: [['lid', '马桶盖（0 盖着，100 掀开）', 100, '%']], partsTitle: '马桶盖', seats: [['坐在马桶上', [0, .43, .02], 0]],
+    build(g) {
+      const P = mat(WHITE, { roughness: .2 }); bx(g, .4, .4, .2, 0, .5, -.28, P); const bw = ell(g, .2, .2, .32, 0, .25, .0, P, 16); const st = new THREE.Mesh(new THREE.TorusGeometry(.17, .022, 8, 22), P); st.rotation.x = Math.PI / 2; st.scale.set(1, 1.2, 1); st.position.set(0, .43, .02); g.add(st); bx(g, .22, .26, .2, 0, .13, -.04, P);
+      const lp = new THREE.Group(); lp.position.set(0, .45, -.18); g.add(lp); const ld = ell(lp, .19, .015, .21, 0, 0, .21, P, 14); const k = cyl(.025, .02, mat('#B8BEC6', { metalness: .7 }), 8); k.position.set(.14, .02, -.0); lp.add(k);
+      g.userData.parts = { lid: { fn: v => { lp.rotation.x = -v / 100 * 1.7; } } };
+    } },
+  basin: { name: '洗手台（带镜子）', cat: 'o', build(g) {
+    const P = mat(WHITE, { roughness: .2 }), C = mat('#9A6B3F'), St = mat('#B8BEC6', { metalness: .85, roughness: .25 });
+    bx(g, .8, .7, .5, 0, .35, 0, C); bx(g, .84, .04, .54, 0, .72, 0, mat('#D9D6CE')); bx(g, .46, .015, .34, 0, .74, .02, P); const b = ell(g, .2, .06, .15, 0, .72, .02, P, 12); b.position.y = .7;
+    cylAt(g, [0, .75, -.18], [0, .9, -.18], .012, St, 8); cylAt(g, [0, .9, -.18], [0, .9, -.1], .012, St, 8); bx(g, .7, .9, .02, 0, 1.45, -.24, MIRM); bx(g, .74, .94, .015, 0, 1.45, -.25, mat('#B8BEC6'));
+  } },
+  bathtub: { name: '浴缸', cat: 'o', initOpen: { water: 70 }, parts: [['water', '水位（0 空，100 满）', 100, '%']], partsTitle: '水位', seats: [['躺进浴缸', [0, .14, 0], 90, 'lie']],
+    build(g) {
+      const P = mat(WHITE, { roughness: .2 }); bx(g, 1.7, .5, .06, 0, .25, .37, P); bx(g, 1.7, .5, .06, 0, .25, -.37, P); bx(g, .06, .5, .8, .82, .25, 0, P); bx(g, .06, .5, .8, -.82, .25, 0, P); bx(g, 1.6, .1, .7, 0, .05, 0, P);
+      const w = bx(g, 1.58, .02, .7, 0, .3, 0, new THREE.MeshStandardMaterial({ color: '#7FC6E0', transparent: true, opacity: .6, roughness: .1 })); w.name = 'noShadow';
+      const St = mat('#B8BEC6', { metalness: .85, roughness: .25 }); cylAt(g, [-.7, .5, -.4], [-.7, .62, -.4], .014, St, 8); cylAt(g, [-.7, .62, -.4], [-.7, .62, -.3], .014, St, 8);
+      g.userData.parts = { water: { fn: v => { w.visible = v > 3; w.position.y = .1 + v / 100 * .2; } } };
+    } },
+  bookshelf: { name: '书架', cat: 'o', seeded: true, pal: WOODP2, col: '#5A3A22', dims: [['w', '宽', .6, 4, 1.2, 'm'], ['hh', '高', 1, 3, 2, 'm']],
+    build(g, d) {
+      const w = d.w || 1.2, H = d.hh || 2, M = mat(d.col || '#5A3A22', { roughness: .6 }), r = rng(d.seed || 3), n = Math.max(2, Math.round(H / .38));
+      bx(g, .04, H, .32, -w / 2, H / 2, 0, M); bx(g, .04, H, .32, w / 2, H / 2, 0, M); bx(g, w, H, .02, 0, H / 2, -.15, M); for (let i = 0; i <= n; i++) bx(g, w, .03, .32, 0, .02 + i * (H - .04) / n, 0, M);
+      const cols = ['#8E2A22', '#2F4E7A', '#3E6B55', '#C9A24A', '#5A3A22', '#E8E2D4', '#4A4A52'], list = [];
+      for (let s = 0; s < n; s++) { let x = -w / 2 + .06; while (x < w / 2 - .08) { const bw = .02 + r() * .035, bh = .22 + r() * .1; if (r() < .12) { x += .1 + r() * .15; continue; } list.push([x + bw / 2, .04 + s * (H - .04) / n + bh / 2 + .01, 0, bw, bh, .22, 0, cols[Math.floor(r() * cols.length)]]); x += bw + .003; } }
+      const bk = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat('#FFFFFF', { roughness: .7 }), list.length), m4 = new THREE.Matrix4(), cc = new THREE.Color();
+      list.forEach((o, i) => { m4.compose(new V3(o[0], o[1], o[2]), new Q(), new V3(o[3], o[4], o[5])); bk.setMatrixAt(i, m4); bk.setColorAt(i, cc.set(o[7])); }); bk.instanceColor.needsUpdate = true; g.add(bk);
+    } },
+  desklamp: { name: '台灯', cat: 'o', pal: LAMPPAL, col: '#F2B63C', build(g, d) {
+    const c = d.col || '#F2B63C', M = mat('#2A2A2E', { metalness: .5 }); cyl(.1, .02, M, 16); const b = cyl(.1, .02, M, 16); b.position.y = .01; g.add(b); cylAt(g, [0, .02, 0], [.06, .32, 0], .012, M, 6); cylAt(g, [.06, .32, 0], [-.04, .5, 0], .012, M, 6);
+    const sh = new THREE.Mesh(new THREE.ConeGeometry(.11, .12, 16, 1, true), new THREE.MeshStandardMaterial({ color: '#E8E4D8', emissive: c, emissiveIntensity: .6, side: THREE.DoubleSide })); sh.position.set(-.04, .5, 0); sh.rotation.z = .2; g.add(sh);
+    const h = new THREE.Mesh(new THREE.SphereGeometry(.32, 12, 8), glow(c, .07)); h.position.set(-.04, .45, 0); h.name = 'noShadow'; g.add(h);
+  } },
+  floorlamp: { name: '落地灯', cat: 'o', pal: LAMPPAL, col: '#F2B63C', build(g, d) {
+    const c = d.col || '#F2B63C', M = mat('#2A2A2E', { metalness: .5 }); const b = cyl(.14, .03, M, 18); b.position.y = .015; g.add(b); const p = cyl(.012, 1.6, M, 8); p.position.y = .82; g.add(p);
+    const sh = new THREE.Mesh(new THREE.CylinderGeometry(.18, .26, .32, 18, 1, true), new THREE.MeshStandardMaterial({ color: '#EFE6D0', emissive: c, emissiveIntensity: .6, side: THREE.DoubleSide })); sh.position.y = 1.62; g.add(sh);
+    const h = new THREE.Mesh(new THREE.SphereGeometry(.6, 12, 8), glow(c, .06)); h.position.y = 1.55; h.name = 'noShadow'; g.add(h);
+  } },
+  chandelier: { name: '吊灯', cat: 'o', pal: LAMPPAL, col: '#FFE2A0', rest: { lift: 2.5 }, build(g, d) {
+    const c = d.col || '#FFE2A0', M = mat('#8A6A32', { metalness: .7, roughness: .4 }); cyl(.01, .5, M, 6); const ch = cyl(.008, .5, M, 6); ch.position.y = .25; g.add(ch); const ring = new THREE.Mesh(new THREE.TorusGeometry(.32, .015, 8, 28), M); ring.rotation.x = Math.PI / 2; g.add(ring);
+    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3, b = new THREE.Mesh(new THREE.SphereGeometry(.05, 10, 8), mat(c, { emissive: c, emissiveIntensity: 1 })); b.position.set(Math.cos(a) * .32, .06, Math.sin(a) * .32); g.add(b); cylAt(g, [Math.cos(a) * .32, 0, Math.sin(a) * .32], [Math.cos(a) * .32, .03, Math.sin(a) * .32], .012, M, 6); }
+    const h = new THREE.Mesh(new THREE.SphereGeometry(.8, 14, 10), glow(c, .06)); h.name = 'noShadow'; g.add(h);
+  } },
+  elevator: { name: '电梯', cat: 'o', initOpen: { a: 0 }, parts: [['a', '电梯门（0 关着，100 全开）', 100, '%']], partsTitle: '电梯门（每一帧可以不一样，两扇门向两边滑开）', tip: '门在 +z 这一面，轿厢往 −z 深处；人物可以站进去。',
+    grabText(d, k, hw) { return hw + '食指按在电梯按钮上'; },
+    build(g, d) {
+      const S = mat('#B8BEC6', { metalness: .75, roughness: .35 }), W = mat('#C9C6BE'), W2 = mat('#9A968C');
+      bx(g, 2.4, .1, 2.2, 0, .05, -1.1 - .0, mat('#8E8A82')); bx(g, 2.4, .1, 2.2, 0, 2.55, -1.1, W); bx(g, .1, 2.5, 2.2, -1.15, 1.25, -1.1, S); bx(g, .1, 2.5, 2.2, 1.15, 1.25, -1.1, S); bx(g, 2.4, 2.5, .08, 0, 1.25, -2.15, S);
+      bx(g, 2.0, 1.0, .02, 0, 1.2, -2.1, MIRM); bx(g, 1.8, .06, .06, 0, 1.0, -2.04, W2); bx(g, 1.6, .22, .02, 0, 2.4, -2.1, mat('#FFFFFF', { emissive: '#FFFFFF', emissiveIntensity: .9 }));
+      bx(g, 2.6, .35, .2, 0, 2.7, .05, W2); bx(g, .35, 2.5, .2, -1.1, 1.25, .05, W2); bx(g, .35, 2.5, .2, 1.1, 1.25, .05, W2);
+      const L = new THREE.Group(), R = new THREE.Group(); L.position.set(0, 0, .0); R.position.set(0, 0, 0); g.add(L); g.add(R); const dm = mat('#C9CED4', { metalness: .8, roughness: .3 });
+      bx(L, .9, 2.4, .05, -.45, 1.25, .0, dm); bx(R, .9, 2.4, .05, .45, 1.25, .0, dm);
+      const pn = bx(g, .18, .5, .03, .95, 1.2, -.08, mat('#26272A')); const btns = [], bl = bx(g, .03, .03, .015, 0, 0, 0, mat('#FFB347', { emissive: '#FFB347', emissiveIntensity: .8 })); bl.position.set(.95, 1.18, -.06); g.add(bl);
+      g.userData.parts = { a: { fn: v => { L.position.x = -v / 100 * .85; R.position.x = v / 100 * .85; } } };
+      g.userData.grab = { btn: { p: new V3(.95, 1.18, -.06), dir: new V3(0, 0, 1), kind: 'press', label: '电梯按钮' } };
+    } },
+  stairs: { name: '楼梯（带扶手）', cat: 'b', dims: [['n', '台阶数', 4, 30, 14, '级'], ['w', '宽', .8, 3, 1.2, 'm']], build(g, d) {
+    const n = Math.round(d.n || 14), w = d.w || 1.2, rise = .175, run = .28, S = mat('#B8B2A7'), St = mat('#8A8E94', { metalness: .7, roughness: .4 });
+    for (let i = 0; i < n; i++) bx(g, w, rise, run, 0, rise * (i + .5), -i * run, S); const L = n * run, Hh = n * rise;
+    const sx = w / 2 + .03; cylAt(g, [sx, .95, .1], [sx, Hh + .95, -(n - 1) * run], .02, St, 8); for (let i = 0; i <= n; i += 3) cylAt(g, [sx, i * rise, -i * run + (i === 0 ? .1 : 0)], [sx, i * rise + .95, -i * run + (i === 0 ? .1 : 0)], .012, St, 6);
+  } },
+  railing: { name: '栏杆（天台）', cat: 'b', dims: [['len', '长', 1, 30, 6, 'm']], build(g, d) {
+    const L = d.len || 6, St = mat('#8A8E94', { metalness: .7, roughness: .35 }), n = Math.max(1, Math.round(L / 1.2)); for (let i = 0; i <= n; i++) bx(g, .05, 1.1, .05, -L / 2 + i * L / n, .55, 0, St);
+    for (const y of [.35, .7, 1.1]) bx(g, L, .03, .04, 0, y, 0, St);
+  } },
+  vending: { name: '自动售货机', cat: 'o', seeded: true, build(g, d) {
+    const r = rng(d.seed || 3), B = mat('#C8352B', { roughness: .4 }); bx(g, 1.0, 1.85, .85, 0, .925, 0, B); bx(g, .72, 1.3, .02, -.1, 1.1, .43, mat('#CFE4EC', { transparent: true, opacity: .55, roughness: .1 }));
+    bx(g, .72, 1.28, .5, -.1, 1.1, .12, mat('#2A2A2E')); const cols = ['#E8B83A', '#3F63A8', '#3E9B55', '#E8602C', '#EEECE6'], list = []; for (let s = 0; s < 5; s++) for (let i = 0; i < 6; i++) list.push([-.38 + i * .12 + .0, .6 + s * .24, .4, 1, 1, 1, 0, cols[Math.floor(r() * 5)]]);
+    const bk = new THREE.InstancedMesh(new THREE.BoxGeometry(.09, .16, .06), mat('#FFFFFF'), list.length), m4 = new THREE.Matrix4(), cc = new THREE.Color(); list.forEach((o, i) => { m4.makeTranslation(o[0] + .0, o[1], o[2] - .02); bk.setMatrixAt(i, m4); bk.setColorAt(i, cc.set(o[7])); }); g.add(bk);
+    bx(g, .18, .5, .02, .38, 1.15, .43, mat('#26272A')); bx(g, .6, .2, .02, -.1, .2, .43, mat('#1E1E22')); bx(g, 1.0, .12, .02, 0, 1.78, .43, mat('#FFFFFF', { emissive: '#FFFFFF', emissiveIntensity: .5 }));
+  } },
+  mirror: { name: '穿衣镜', cat: 'o', build(g) {
+    const W = mat('#5A3A22'); const m = bx(g, .6, 1.6, .02, 0, 1.0, 0, MIRM); bx(g, .66, .03, .04, 0, 1.82, 0, W); bx(g, .66, .03, .04, 0, .18, 0, W); bx(g, .03, 1.7, .04, -.31, 1.0, 0, W); bx(g, .03, 1.7, .04, .31, 1.0, 0, W);
+    for (const sx of [-1, 1]) { const l = bx(g, .04, .9, .04, sx * .24, .45, -.25, W); l.rotation.x = -.32; } m.rotation.x = -.08; g.rotation.x = 0;
+  } },
+  handbag: { name: '手提包', cat: 'o', carry: 'hand', grip: [.03, -.105, 0], pose: '握柄', pal: WOODP2, col: '#5A3A22', rest: { lift: .7 }, grabText(d, k, hw) { return hw + '提着手提包'; },
+    build(g, d) {
+      const M = mat(d.col || '#5A3A22', { roughness: .55 }), G = mat(GOLD, { metalness: .6 }); const hd = cyl(.012, .14, M, 8); hd.rotation.x = Math.PI / 2; g.add(hd); for (const z of [-.07, .07]) cylAt(g, [0, 0, z], [0, -.11, z * 1.7], .008, M, 6);
+      bx(g, .12, .22, .34, 0, -.23, 0, M); bx(g, .125, .03, .35, 0, -.13, 0, G); const k = new THREE.Mesh(new THREE.SphereGeometry(.018, 8, 6), G); k.position.set(.065, -.14, 0); g.add(k);
+      g.userData.grab = { handle: { p: new V3(0, 0, 0), dir: new V3(0, 0, 1), kind: 'hold', label: '提手', palm: .02, pose: '握柄' } };
+    } },
+  docs: { name: '文件夹', cat: 'o', carry: 'hand', grip: [.03, -.105, 0], pose: '握柄', pal: [['蓝', '#3F63A8'], ['牛皮纸', '#C9A874'], ['黑', '#2A2A2E'], ['红', '#B8322A']], col: '#3F63A8', rest: { lift: .8 }, grabText(d, k, hw) { return hw + '拿着文件夹'; },
+    build(g, d) {
+      const M = mat(d.col || '#3F63A8', { roughness: .6 }); bx(g, .012, .3, .22, 0, -.15, 0, M); bx(g, .01, .29, .21, .012, -.15, 0, mat('#F4F2EC')); bx(g, .014, .04, .1, 0, -.01, 0, mat('#C9CED4', { metalness: .6 }));
+      g.userData.grab = { edge: { p: new V3(0, -.02, 0), dir: new V3(0, 0, 1), kind: 'hold', label: '上沿', palm: .012, pose: '握柄' } };
+    } },
+  cash: { name: '钞票', cat: 'o', carry: 'hand', grip: [.03, -.105, 0], pose: '握柄', rest: { lift: .05 }, n: ['叠数', 1, 8, 3, '叠'], grabText(d, k, hw) { return hw + '拿着一叠钞票'; },
+    build(g, d) { const n = d.n || 3; for (let i = 0; i < n; i++) { const y = i * .026; bx(g, .075, .024, .17, 0, y, 0, mat('#B8322A', { roughness: .8 })); bx(g, .077, .025, .03, 0, y, 0, mat('#E8DFC4')); } g.userData.grab = { body: { p: new V3(0, 0, 0), dir: new V3(0, 0, 1), kind: 'hold', label: '钞票', palm: .035, pose: '握柄' } }; } },
+  wineglass: { name: '红酒杯', cat: 'o', carry: 'hand', grip: [.03, -.105, 0], pose: '握杯', rest: { lift: .1, rx: -Math.PI / 2 }, grabText(d, k, hw) { return hw + '握着红酒杯的杯脚'; },
+    build(g) {
+      const Gl = new THREE.MeshStandardMaterial({ color: '#E8F0F4', transparent: true, opacity: .35, roughness: .05 }); const st = cyl(.006, .1, Gl, 8); st.rotation.x = Math.PI / 2; st.position.z = .05; g.add(st); const bs = cyl(.035, .006, Gl, 14); bs.rotation.x = Math.PI / 2; g.add(bs);
+      const bowl = new THREE.Mesh(new THREE.SphereGeometry(.045, 14, 10, 0, 6.28, 0, 2.4), Gl); bowl.rotation.x = -Math.PI / 2; bowl.position.z = .14; g.add(bowl); const wn = new THREE.Mesh(new THREE.SphereGeometry(.04, 14, 8, 0, 6.28, 0, 1.5), mat('#7A1F2A')); wn.rotation.x = -Math.PI / 2; wn.position.z = .133; g.add(wn);
+      g.userData.grab = { stem: { p: new V3(0, 0, .05), dir: new V3(0, 0, 1), kind: 'hold', label: '杯脚', palm: .008, pose: '捏' } };
+    } },
+  mic: { name: '麦克风', cat: 'o', carry: 'hand', grip: [.03, -.105, 0], pose: '握柄', rest: { lift: .9 }, grabText(d, k, hw) { return hw + '握着麦克风'; },
+    build(g) { const M = mat('#2A2A2E', { metalness: .6, roughness: .4 }), h = cyl(.016, .17, M, 12); h.rotation.x = Math.PI / 2; h.position.z = -.02; g.add(h); const b = new THREE.Mesh(new THREE.SphereGeometry(.036, 14, 10), mat('#9A9EA4', { metalness: .6, roughness: .5 })); b.position.z = .1; g.add(b); const r = new THREE.Mesh(new THREE.TorusGeometry(.034, .004, 6, 14), M); r.position.z = .08; g.add(r); } },
+  trafficlight: { name: '红绿灯', cat: 'b', initOpen: { light: 0 }, parts: [['light', '亮哪盏灯（0 红，50 黄，100 绿）', 100, '']], partsTitle: '红绿灯（每一帧可以不一样）', tip: '灯面朝 +z。',
+    build(g) {
+      const M = mat('#3A3E44', { metalness: .5 }); const p = cyl(.06, 4.2, M, 10); p.position.y = 2.1; g.add(p); bx(g, .34, .96, .26, 0, 4.3, .05, M); const cs = ['#D8442F', '#F2B63C', '#3FBF6A'], ls = cs.map((c, i) => { const l = new THREE.Mesh(new THREE.CircleGeometry(.1, 20), new THREE.MeshBasicMaterial({ color: '#2A2A2E' })); l.position.set(0, 4.58 - i * .28, .185); g.add(l); return l; });
+      g.userData.parts = { light: { fn: v => { const k = v < 25 ? 0 : v < 75 ? 1 : 2; ls.forEach((l, i) => l.material.color.set(i === k ? cs[i] : '#2A2A2E')); } } };
+    } },
+  busstop: { name: '公交站台', cat: 'b', build(g) {
+    const M = mat('#3A3E44', { metalness: .5 }), Gl = new THREE.MeshStandardMaterial({ color: '#CFE4EC', transparent: true, opacity: .35, roughness: .1 }); for (const x of [-1.5, 1.5]) bx(g, .08, 2.6, .08, x, 1.3, -.5, M); bx(g, 3.4, .1, 1.3, 0, 2.62, -.1, M); bx(g, 3, 2.2, .03, 0, 1.4, -.52, Gl); bx(g, .03, 2.2, 1, -1.5, 1.4, -.05, Gl);
+    bx(g, 1.8, .06, .4, 0, .5, -.3, mat('#9A6B3F')); for (const x of [-.8, .8]) bx(g, .05, .5, .35, x, .25, -.3, M); const sg = bx(g, .5, .9, .05, 1.9, 1.6, .5, mat('#3F63A8')); cyl(.03, 2.6, M, 8); const pl = cyl(.03, 2.6, M, 8); pl.position.set(1.9, 1.3, .5); g.add(pl);
+  } },
+  parkbench: { name: '公园长椅', cat: 'b', seats: [['', [0, .46, 0], 0], ['', [.55, .46, 0], 0], ['', [-.55, .46, 0], 0]], build(g) {
+    const W = mat('#9A6B3F'), M = mat('#2A2A2E', { metalness: .5 }); for (let i = 0; i < 3; i++) bx(g, 1.7, .04, .12, 0, .44, -.14 + i * .14, W); for (let i = 0; i < 3; i++) bx(g, 1.7, .1, .03, 0, .62 + i * .14, -.24 + i * .0 - .04, W).rotation.x = -.2;
+    for (const x of [-.75, .75]) { bx(g, .05, .44, .05, x, .22, .1, M); bx(g, .05, .5, .05, x, .6, -.26, M); bx(g, .05, .05, .5, x, .44, 0, M); bx(g, .05, .05, .5, x, .66, -.1, M).rotation.x = -.2; }
+  } },
+  trashcan: { name: '垃圾桶', cat: 'b', build(g) {
+    const M = mat('#3F7A52', { roughness: .6 }); const c = new THREE.Mesh(new THREE.CylinderGeometry(.24, .2, .85, 18), M); c.position.y = .425; g.add(c); const lid = new THREE.Mesh(new THREE.CylinderGeometry(.25, .25, .06, 18), mat('#2A2A2E')); lid.position.y = .88; g.add(lid); bx(g, .22, .02, .06, 0, .9, 0, mat('#1A1A1C'));
+  } },
+  fence: { name: '围栏', cat: 'b', dims: [['len', '长', 1, 30, 6, 'm']], pal: WOODP2, col: '#2A2A2E', build(g, d) {
+    const L = d.len || 6, M = mat(d.col || '#2A2A2E', { metalness: .5, roughness: .5 }), n = Math.round(L / .12); instAt(g, new THREE.BoxGeometry(.02, 1.1, .02), M, Array.from({ length: n + 1 }, (_, i) => [-L / 2 + i * L / n, .55, 0])); for (const y of [.2, .9]) bx(g, L, .04, .04, 0, y, 0, M);
+    for (let i = 0; i <= Math.round(L / 2); i++) bx(g, .06, 1.15, .06, -L / 2 + i * L / Math.round(L / 2), .575, 0, M);
+  } },
+  cordon: { name: '警戒线', cat: 'b', dims: [['len', '长', 1, 20, 5, 'm']], build(g, d) {
+    const L = d.len || 5, c = document.createElement('canvas'); c.width = 256; c.height = 32; const x = c.getContext('2d'); x.fillStyle = '#F2C21A'; x.fillRect(0, 0, 256, 32); x.fillStyle = '#1E1E22'; for (let i = -2; i < 16; i++) { x.beginPath(); x.moveTo(i * 24, 32); x.lineTo(i * 24 + 12, 32); x.lineTo(i * 24 + 28, 0); x.lineTo(i * 24 + 16, 0); x.fill(); }
+    const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.repeat.set(L * 1.5, 1); const tp = new THREE.Mesh(new THREE.PlaneGeometry(L, .08), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide })); tp.position.y = .95; tp.name = 'noShadow'; g.add(tp);
+    for (const sx of [-1, 1]) { const p = cyl(.025, 1.1, mat('#2A2A2E'), 8); p.position.set(sx * L / 2, .55, 0); g.add(p); const b = cyl(.12, .03, mat('#2A2A2E'), 12); b.position.set(sx * L / 2, .015, 0); g.add(b); }
+  } },
+  cone: { name: '路锥', cat: 'b', build(g) { const o = mat('#E8602C', { roughness: .6 }); bx(g, .4, .04, .4, 0, .02, 0, mat('#2A2A2E')); const c = new THREE.Mesh(new THREE.ConeGeometry(.16, .6, 16), o); c.position.y = .34; g.add(c); const s = new THREE.Mesh(new THREE.CylinderGeometry(.1, .12, .08, 16), mat('#F4F2EC')); s.position.y = .32; g.add(s); } },
+  conftable: { name: '会议桌', cat: 'b', dims: [['len', '长', 2, 8, 4, 'm']], pal: WOODP2, col: '#5A3A22', build(g, d) {
+    const L = d.len || 4, M = mat(d.col || '#5A3A22', { roughness: .4 }); bx(g, L, .06, 1.3, 0, .74, 0, M); for (const sx of [-1, 1]) bx(g, .1, .72, 1.0, sx * (L / 2 - .4), .36, 0, M); bx(g, L - .8, .05, .08, 0, .5, 0, M);
+  } },
+  dishes: { name: '餐具', cat: 'o', build(g) {
+    const P = mat('#F4F2EC', { roughness: .25 }), B = mat('#3F63A8', { roughness: .3 }); const pl = cyl(.12, .015, P, 22); pl.position.set(-.18, .008, 0); g.add(pl); const bw = new THREE.Mesh(new THREE.SphereGeometry(.07, 14, 8, 0, 6.28, 0, 1.6), B); bw.rotation.x = Math.PI; bw.position.set(.0, .07, .1); g.add(bw);
+    const bl = new THREE.Mesh(new THREE.SphereGeometry(.07, 14, 8, 0, 6.28, 0, 1.6), P); bl.rotation.x = Math.PI; bl.position.set(.18, .07, .02); g.add(bl); for (const z of [-.02, .02]) cylAt(g, [.3, .01, z - .08], [.14, .012, z - .1], .004, mat('#2A2A2E'), 5);
+    const gl = new THREE.Mesh(new THREE.CylinderGeometry(.03, .026, .09, 12), new THREE.MeshStandardMaterial({ color: '#E8F0F4', transparent: true, opacity: .4 })); gl.position.set(-.05, .045, -.12); g.add(gl);
+  } },
 });
 // clean = the plain version for the video model: glow/atmosphere props are left out, the light bow becomes a plain bow
 const CLEAN_CATS = { a: 1, k: 1 }, cleanHides = d => { const def = PROPS[d.type]; return !!(def && CLEAN_CATS[def.cat] && d.type !== 'guanggong'); };
@@ -2332,7 +2796,7 @@ function fillAdd(el, cat) {
   el.innerHTML = '';
   for (const k in PROPS) if (PROPS[k].cat === cat) { const b = document.createElement('button'); b.textContent = PROPS[k].name; b.onclick = () => { const Pr = addProp(k); select({ type: 'prop', Pr }); commit(); }; el.appendChild(b); }
 }
-fillAdd($('#addWeapons'), 'w'); fillAdd($('#addDetail'), 'q'); fillAdd($('#addScene'), 's'); fillAdd($('#addFx'), 'f'); fillAdd($('#addLife'), 'o'); fillAdd($('#addBuild'), 'b'); fillAdd($('#addGu'), 'x'); fillAdd($('#addSkill'), 'k'); fillAdd($('#addGiant'), 'g'); fillAdd($('#addSky'), 'a'); fillAdd($('#addVehicle'), 'v'); fillAdd($('#addNature'), 'e'); fillAdd($('#addAnimal'), 'n');
+fillAdd($('#addWeapons'), 'w'); fillAdd($('#addDetail'), 'q'); fillAdd($('#addScene'), 's'); fillAdd($('#addFx'), 'f'); fillAdd($('#addLife'), 'o'); fillAdd($('#addBuild'), 'b'); fillAdd($('#addGu'), 'x'); fillAdd($('#addSkill'), 'k'); fillAdd($('#addGiant'), 'g'); fillAdd($('#addSky'), 'a'); fillAdd($('#addVehicle'), 'v'); fillAdd($('#addNature'), 'e'); fillAdd($('#addAnimal'), 'n'); fillAdd($('#addPalace'), 'y');
 $('#ropeDraw').onclick = () => setRopeDraw(!ropeDraw);
 $('#ropeLine').onclick = () => { const t = orbit.target, base = [[-1, .9, 0], [-.6, .84, 0], [-.2, .8, 0], [.2, .8, 0], [.6, .84, 0], [1, .9, 0]]; const Pr = addProp('rope', { extra: { pts: base.map(p => [p[0] + t.x, p[1], p[2] + t.z]) } }); select({ type: 'prop', Pr }); commit(); };
 $('#addM').onclick = () => { const P = addPerson('m'); select({ type: 'joint', P, joint: 'root' }); commit(); };
@@ -2394,7 +2858,7 @@ function renderInspector() {
   if (sel.type === 'ropept') { ropePtInspector(el); return; }
   if (sel.type === 'prop') {
     const Pr = sel.Pr, def = PROPS[Pr.d.type];
-    el.appendChild(h('div', { class: 'jt' }, [h('b', { text: propName(Pr.d) }), h('span', { class: 'muted', text: def.cat === 'f' ? '破坏 / 特效' : def.cat === 'k' ? '技能特效' : def.cat === 'g' ? '巨兽' : def.cat === 'w' ? '兵器' : def.cat === 'b' ? '搭建' : def.cat === 'p' ? '照片场景' : def.cat === 'a' ? '天空·氛围' : def.cat === 'v' ? '交通工具' : def.cat === 'n' ? '动物' : def.cat === 'e' ? '地形·自然' : def.cat === 'r' ? '绳子' : '场景' })]));
+    el.appendChild(h('div', { class: 'jt' }, [h('b', { text: propName(Pr.d) }), h('span', { class: 'muted', text: def.cat === 'f' ? '破坏 / 特效' : def.cat === 'k' ? '技能特效' : def.cat === 'g' ? '巨兽' : def.cat === 'w' ? '兵器' : def.cat === 'b' ? '搭建' : def.cat === 'p' ? '照片场景' : def.cat === 'a' ? '天空·氛围' : def.cat === 'v' ? '交通工具' : def.cat === 'n' ? '动物' : def.cat === 'y' ? '古代宫廷' : def.cat === 'e' ? '地形·自然' : def.cat === 'r' ? '绳子' : '场景' })]));
     el.appendChild(h('div', { class: 'row' }, [btn('改名', () => ask('它在戏里叫什么？（和提示词、参考图的名字一字不差，比如「山门」「石柱」）', propName(Pr.d)).then(v => { if (v == null) return; if (v && v !== def.name) Pr.d.label = v; else delete Pr.d.label; renderOutline(); renderInspector(); commit(); }))]));
     el.appendChild(h('section', {}, [h('h3', { text: '拖动方式' }), modeRow([['move', '移动'], ['rotate', '转动'], ['scale', '缩放']])]));
     if (Pr.d.set) el.appendChild(h('section', {}, [h('h3', { text: '属于布景「' + Pr.d.set + '」（每一帧都一样）' }), h('div', { class: 'row' }, [
@@ -3065,6 +3529,98 @@ Object.assign(SETS, {
     put('furnace', 0, .02, -.6, 0); put('herbcab', -1, .02, -2.72, 0, { w: 3 }); put('herbcab', -3.27, .02, 0, 90, { w: 2 }); put('cushion', 0, .02, 1.3, 180); put('fangzhuo', 2.4, .02, -1.6, 0);
   }, people: (P, i) => i === 0 ? { p: [0, .14, 1.3], yaw: 180, lotus: true } : { p: [2.2, .02, -.6], yaw: -110 }, cam: [[2.6, 1.6, 4.2], [-.2, 1, -.6], 24] },
 });
+// ---- 古代宫廷 (pal) + 修仙补充 (gu)
+const lampAt = (put, x, y, z) => put('palacelantern', x, y, z, 0);
+Object.assign(SETS, {
+  朝堂: { gu: true, pal: true, build(put) {
+    room(put, 24, 20, [], [HL(-6, 2.4, 1.2, 2.2), HL(0, 2.4, 1.2, 2.2), HL(6, 2.4, 1.2, 2.2)], [HL(-6, 2.4, 1.2, 2.2), HL(0, 2.4, 1.2, 2.2), HL(6, 2.4, 1.2, 2.2)], '#8E7A5A', '#B0392F', true);
+    put('slab', 0, .9, -8.2, 0, { w: 10, dp: 4.4, th: .9, col: '#7A2A22' }); put('steps', 0, 0, -4.4, 0, { w: 6, n: 6, rise: .15 });
+    put('throne', 0, .92, -8.8, 0); put('deskgu', 0, .92, -6.9, 180);
+    for (const x of [-6.5, 6.5]) for (const z of [-7, -2, 3]) put('column', x, .02, z, 0, { h: 7 });
+    for (const x of [-4.4, 4.4]) { put('censer', x, .92, -5.6, 0); } for (const x of [-9, 9]) put('ding', x, .02, 6.5, 0);
+    for (const [x, z] of [[-3, -3], [3, -3], [-3, 4], [3, 4]]) lampAt(put, x, 5.2, z);
+  }, people: (P, i) => i === 0 ? { p: [0, 1.87, -8.75], yaw: 0, sit: true } : { p: [-2.2 + (i - 1) * 2.2, .02, -1.5 + (i > 2 ? 2 : 0)], yaw: 180 }, cam: [[3.4, 2.4, 6], [0, 1.9, -8], 24] },
+  寝宫: { gu: true, pal: true, build(put) {
+    room(put, 9, 7.6, [HL(-2.8, 1, 1.6, 1.8), HL(2.8, 1, 1.6, 1.8)], [], [DOOR(1.6)], '#7A5A3E', '#E8DFC8', true);
+    put('canopybed', 0, .02, -2.4, 0); put('vanity', -3.3, .02, -3.0, 0); put('taishi', 2.8, .02, -.6, -60); put('screen', 3.1, .02, -3.0, 20); put('censer', -3.2, .02, 0, 0);
+    for (const x of [-2, 2]) lampAt(put, x, 2.3, 0); put('fangzhuo', 2.2, .02, 1.6, 0);
+  }, people: (P, i) => i === 0 ? { p: [0, .68, -2.4], yaw: 0, lie: true } : { p: [2.8, .54, -.6], yaw: 120, sit: true }, cam: [[-1.4, 1.7, 3.6], [.3, 1, -2.2], 26] },
+  御书房: { gu: true, pal: true, build(put) {
+    room(put, 8, 6.4, [HL(-2.2, 1.1, 1.6, 1.6), HL(2.2, 1.1, 1.6, 1.6)], [], [DOOR(1.6)], '#7A5A3E', '#E8DFC8', true);
+    put('deskgu', 0, .02, -1.5, 0); put('taishi', 0, .02, -2.5, 0); put('screen', 0, .02, -2.95, 0); put('censer', 3, .02, -2.4, 0); put('censer', -3, .02, -2.4, 0);
+    put('stonetable', -2.6, .02, 1.8, 0); put('chessboard', -2.6, .02, 1.8, 0); put('teaset', 2.8, .85, 1.7, 0); put('fangzhuo', 2.8, .02, 1.7, 0); for (const x of [-1.5, 1.5]) lampAt(put, x, 2.4, -.3);
+  }, people: (P, i) => i === 0 ? { p: [0, .52, -2.5], yaw: 0, sit: true } : { p: [.3 * i, .02, 1.5], yaw: 180 }, cam: [[2.2, 1.7, 4.4], [0, 1.1, -1.6], 24] },
+  后花园: { gu: true, pal: true, build(put) {
+    for (const [x, z, w, dp] of [[0, 9.25, 40, 17.5], [0, -13.25, 40, 9.5], [-13.5, -4, 13, 9], [13.5, -4, 13, 9]]) put('grass', x, 0, z, 0, { w, dp, col: '#6E9B4E' }); put('water', 0, 0, -4, 0, { w: 14, dp: 9 }); put('arcbridge', 0, 0, -4, 90, { len: 9.5, w: 2.6 });
+    put('lotuspond', -3.5, .02, -4, 0, { w: 5 }); put('pavilion', 8.5, 0, -4.5, 0, { w: 3.4, col: '#3F6B58' }); put('palwall', 0, 0, -17, 0, { w: 40 }); put('moongate', -10, 0, -16.7, 0, { w: 6 });
+    put('blossom', -7.5, 0, 2.5, 0, { len: 5.5 }); put('blossom', 6, 0, 3.5, 0, { len: 5, col: '#F6F1EC' }); put('willow', -8, 0, -2, 0, { len: 6 }); put('willow', 7.5, 0, -9.5, 0, { len: 5.5 }); put('stonelamp', 2.6, 0, 4, 0);
+    put('rocks', -6.5, 0, -8.5, 0, { n: 6, len: 2.6, hh: 1.5 }); put('stonetable', 3.4, 0, 3.2, 0); put('chessboard', 3.4, 0, 3.2, 0, { n: 28 }); put('balustrade', 3.2, .02, 8, 0, { len: 8 });
+  }, people: (P, i) => ({ p: [-1.6 + i * 1.6, .02, 5.4], yaw: 180 }), cam: [[2.6, 1.7, 11], [0, 1.6, -5], 28] },
+  宫道: { gu: true, pal: true, build(put) {
+    put('slab', 0, .02, 0, 0, { w: 5, dp: 50, col: '#9A9488' }); put('palwall', -3.1, 0, 0, 90, { w: 50 }); put('palwall', 3.1, 0, 0, 90, { w: 50 }); put('palacegate', 0, 0, -26, 0, { w: 4.2 });
+    for (const z of [-4, 6, 16]) { put('palacelantern', -2.4, 3.2, z, 0); put('palacelantern', 2.4, 3.2, z, 0); }
+  }, people: (P, i) => ({ p: [-.7 + i * 1.4, .02, 4 - i * .8], yaw: 180 }), cam: [[0, 1.6, 10], [0, 1.9, -12], 40] },
+  天牢: { gu: true, pal: true, build(put) {
+    room(put, 8, 6.4, [], [], [], '#5A5650', '#8A857C', true); put('cellbars', 0, .02, -.2, 0, { w: 8 }); put('stonebed', -2.6, .02, -2.4, 0); put('fangzhuo', 2.6, .02, 2, 0); put('lantern', 3.4, .02, 2.8, 0); put('lingzhi', 2.4, .02, -2.6, 0, { n: 0 });
+  }, people: (P, i) => i === 0 ? { p: [-2.4, .02, -2.2], yaw: 90, lotus: false } : { p: [1.8, .02, 1.6], yaw: 180 }, cam: [[1.4, 1.6, 5], [-.6, 1.1, -1.6], 28] },
+  擂台比武: { gu: true, build(put) {
+    put('slab', 0, .02, 0, 0, { w: 40, dp: 34, col: '#B4AC9E' }); put('arena', 0, .02, 0, 0, { w: 9 }); put('yardwall', 0, 0, -16, 0, { w: 40 });
+    put('paifang', 0, .02, -12, 0, { w: 8 }); for (const x of [-11, 11]) { put('stonelamp', x, .02, 3, 0); put('pine', x, .02, -8, 0); }
+    put('bell', -9.5, .02, -9, 20); MOUNTS(put, [[-70, -200, 60, 100], [60, -230, 70, 120, '#97A4A8']]);
+  }, people: (P, i) => ({ p: [-2 + i * 4, 1.33, 0], yaw: i ? -90 : 90 }), cam: [[3.5, 2.6, 8.5], [0, 1.9, 0], 24] },
+  仙山云海: { gu: true, build(put) {
+    put('cloudsea', 0, -3, 0, 0, { len: 70, n: 110 }); put('floatisle', 0, 6, 0, 0, { len: 8 }); put('pavilion', -1.5, 6.3, -1, 0, { w: 3.6, col: '#3F6B58' }); put('pine', 3.6, 6.3, 1.5, 0); put('blossom', -4.5, 6.3, 2.2, 0, { len: 4.2 });
+    put('stonetable', 2.4, 6.3, -2.2, 0); put('flyboat', 14, 8, 8, -40); put('crane', -6, 10, 7, 30); put('floatisle', -16, 12, -12, 0, { len: 4 }); put('floatisle', 18, 3, -14, 0, { len: 5.5 });
+    MOUNTS(put, [[-80, -240, 70, 130], [70, -260, 80, 150, '#97A4A8']]);
+  }, people: (P, i) => ({ p: [1 + i * 1.4, 6.3, 3.2 - i], yaw: i ? 150 : 200 }), cam: [[6, 8, 16], [0, 7, 0], 24] },
+  瀑布灵泉: { gu: true, build(put) {
+    for (const [x, z, w, dp] of [[0, 7.5, 40, 19], [-13.5, -7, 13, 10], [13.5, -7, 13, 10]]) put('grass', x, 0, z, 0, { w, dp, col: '#6E9B4E' }); put('waterfall', 0, 0, -12, 0, { w: 4, h: 16 }); put('water', 0, .02, -7, 0, { w: 14, dp: 10 }); put('lotuspond', 0, .04, -6, 0, { w: 6, col: '#F6F1EC' });
+    put('rocks', -6, 0, -5, 0, { n: 9, len: 2.8, hh: 1.6 }); put('rocks', 6, 0, -6, 0, { n: 8, len: 2.4, hh: 1.3 }); put('pine', -8, 0, -2, 0); put('blossom', 8, 0, 0, 0, { len: 5 });
+    put('lingzhi', -3, 0, 2, 0, { n: 6 }); put('lingzhi', 3.4, 0, 3, 0, { n: 4, col: '#F2B63C' }); put('lotusseat', 0, 0, 3.2, 0, { col: '#F6F1EC' }); put('stonelamp', 5, 0, 5, 0);
+  }, people: (P, i) => i === 0 ? { p: [0, .38, 3.2], yaw: 180, lotus: true } : { p: [2.4, 0, 5], yaw: 200 }, cam: [[4, 1.8, 10], [0, 3, -3], 24] },
+  宗门广场: { gu: true, build(put) {
+    put('slab', 0, .02, 0, 0, { w: 40, dp: 40, col: '#B9B2A6' }); put('paifang', 0, .02, 4, 0, { w: 9 }); put('steps', 0, 0, -3, 180, { w: 8, n: 6 }); put('pagoda', 0, 0, -16, 0, { n: 7 });
+    for (const x of [-6, 6]) for (const z of [-4, 0, -9]) put('stonelamp', x, .02, z, 0); put('stele', -9, .02, 0, 30, { txt: '万剑归宗' }); put('stele', 9, .02, 0, -30, { txt: '青云宗' }); put('bell', 12, .02, -8, -60);
+    for (const x of [-14, 14]) put('pine', x, .02, -4, 0); MOUNTS(put, [[-80, -190, 60, 100], [80, -210, 70, 120, '#97A4A8']]);
+  }, people: (P, i) => ({ p: [-1.6 + i * 1.6, .02, 12], yaw: 180 }), cam: [[3, 1.8, 16], [0, 3, 0], 24] },
+  山间亭桥: { gu: true, build(put) {
+    for (const [x, z, w, dp] of [[0, 11.5, 50, 17], [0, -13.5, 50, 13], [-19, -2, 12, 10], [19, -2, 12, 10]]) put('grass', x, 0, z, 0, { w, dp, col: '#6E9B4E' }); put('water', 0, 0, -2, 0, { w: 26, dp: 10 }); put('arcbridge', 0, 0, -2, 90, { len: 10, w: 3 }); put('pavilion', 11, 0, -2, 0, { w: 3.6 }); put('corridor', -11, 0, -2, 90, { len: 9 });
+    put('willow', -6, 0, 3, 0, { len: 6 }); put('willow', 6, 0, 3.5, 0, { len: 5.5 }); put('blossom', 8.5, 0, 5, 0, { len: 5 }); put('lotuspond', 3, .02, -2, 0, { w: 5 }); put('bamboo', -10, 0, 6, 0); put('bamboo', -9, 0, 7, 40);
+  }, people: (P, i) => ({ p: [-.9 + i * 1.8, 1.2, -2 + i * .3], yaw: i ? -90 : 90 }), cam: [[6, 2.4, 11], [0, 1.6, -2], 26] },
+});
+Object.assign(SETS, {
+  厨房: { build(put) {
+    room(put, 5.4, 4.8, [HL(0, 1.1, 1.6, 1.2)], [], [DOOR(1.2)], '#C9B79C', '#E8E2D4'); put('door2', 2.7, 0, -1.2, -90);
+    put('kitchen', -.6, .02, -2.1, 0, { len: 3.2 }); put('fridge', 2.1, .02, -2.1, 0); put('table', -.4, .02, .6, 0); put('chair', -1.1, .02, .6, 90); put('chair', .3, .02, .6, -90); put('chair', -.4, .02, 1.3, 180);
+    put('dishes', -.4, .77, .6, 0); put('chandelier', -.4, 2.45, .6, 0);
+  }, people: (P, i) => i === 0 ? { p: [-1.1, .48, .6], yaw: 90, sit: true } : { p: [-1.2, .02, -1.2], yaw: 180 }, cam: [[1.6, 1.5, 3.8], [-.4, 1, -.6], 26] },
+  浴室: { build(put) {
+    room(put, 3.6, 3.4, [HL(0, 1.4, .8, .8)], [], [DOOR(-.6)], '#C9CDCF', '#EEF0F0'); put('bathtub', -.2, .02, -1.2, 0); put('toilet', 1.2, .02, -1.4, 0); put('basin', -1.3, .02, 1.0, 90);
+    put('mirror', 1.3, .02, 1.2, -90); put('door2', 1.8, 0, .6, -90);
+  }, people: (P, i) => i === 0 ? { p: [-.2, .16, -1.2], yaw: 90, lie: true } : { p: [.6, .02, .2], yaw: 180 }, cam: [[.4, 1.9, 1.5], [-.2, .5, -1.4], 22] },
+  电梯厅: { build(put) {
+    room(put, 7, 4.4, [], [], [], '#B8B4AA', '#E6E1D8'); put('elevator', -1.2, .02, -2.1, 0, { open: { a: 70 } }); put('elevator', 1.5, .02, -2.1, 0); put('chandelier', 0, 2.5, 0, 0);
+    put('door2', 3.5, 0, 1.0, -90);
+  }, people: (P, i) => ({ p: [-1.6 + i * 1.4, .02, -.6], yaw: 0 }), cam: [[.8, 1.6, 4.4], [-.2, 1.3, -1.8], 28] },
+  会议室: { build(put) {
+    room(put, 9, 6.6, [HL(-2.6, .9, 2.4, 1.6), HL(2.6, .9, 2.4, 1.6)], [], [DOOR(1.8)], '#8C8E92', '#E6E1D8'); put('door2', 4.5, 0, -1.8, -90); put('conftable', 0, .02, 0, 0, { len: 4.4 });
+    for (const x of [-1.6, 0, 1.6]) for (const z of [-1.0, 1.0]) put('chair', x, .02, z, z < 0 ? 0 : 180); put('chair', -2.6, .02, 0, 90); put('chair', 2.6, .02, 0, -90); put('board', 0, .02, -3.2, 0); put('tv', 3.0, .02, -3.1, 0);
+  }, people: (P, i) => i === 0 ? { p: [-1.6, .48, 1.0], yaw: 180, sit: true } : { p: [1.6, .48, -1.0], yaw: 0, sit: true }, cam: [[2.8, 1.7, 3.6], [0, .9, -.4], 26] },
+  审讯室: { build(put) {
+    room(put, 4.4, 4.2, [], [], [DOOR(.6)], '#6E6E70', '#8E9094'); put('table', 0, .02, 0, 0); put('chair', 0, .02, -.9, 0); put('chair', 0, .02, .9, 180); put('chandelier', 0, 2.2, 0, 0, { col: '#F2F2F2' }); put('door2', 2.2, 0, -.6, -90);
+  }, people: (P, i) => i === 0 ? { p: [0, .48, -.9], yaw: 0, sit: true } : { p: [0, .48, .9], yaw: 180, sit: true }, cam: [[1.9, 1.5, 1.8], [0, 1, 0], 26] },
+  酒吧: { build(put) {
+    room(put, 9, 6.6, [], [], [DOOR(1.2)], '#4A3A30', '#5A4638'); put('counter', 0, .02, -2.5, 0, { len: 5 }); for (const x of [-1.8, -.6, .6, 1.8]) put('stool', x, .02, -1.6, 0);
+    put('bookshelf', 0, .02, -3.2, 0, { w: 3.2, hh: 2.4, col: '#2A1F1A' }); put('chandelier', 0, 2.6, 0, 0, { col: '#FFB347' }); put('ctbl', -3.2, .02, .8, 0); put('chair', -3.8, .02, .8, 90); put('chair', -2.6, .02, .8, -90); put('door2', 4.5, 0, -1.2, -90);
+  }, people: (P, i) => i === 0 ? { p: [-.6, .5, -1.6], yaw: 0, sit: true } : { p: [.6, .5, -1.6], yaw: 0, sit: true }, cam: [[2.6, 1.6, 3.2], [0, 1.1, -2], 26] },
+  公园: { build(put) {
+    put('grass', 0, 0, 0, 0, { w: 40, dp: 36, col: '#6E9B4E' }); put('slab', 0, .03, 4, 0, { w: 2.4, dp: 30, col: '#B9B2A6' }); put('parkbench', -2, .03, 2, 90); put('parkbench', 2, .03, -3, -90); put('trashcan', 1.8, .03, 5, 0);
+    put('lamp', -2.2, .03, -4, 0); for (const [x, z] of [[-6, -3], [6, 1], [-8, 6], [8, -8], [-5, -10]]) put('tree', x, 0, z, 0); put('fence', 0, 0, -17, 0, { len: 40 });
+  }, people: (P, i) => i === 0 ? { p: [-2, .5, 2], yaw: 90, sit: true } : { p: [.4, .03, 2.6], yaw: 90 }, cam: [[-5.5, 1.6, 6], [-1, 1, 1.6], 26] },
+  办公楼走廊: { build(put) {
+    room(put, 18, 3, [DOOR(-5), DOOR(0), DOOR(5)], [], [], '#9A968C', '#E6E1D8'); put('elevator', 6.7, .02, 0, -90); for (const x of [-6, -2, 2, 6]) put('chandelier', x, 2.55, 0, 0);
+  }, people: (P, i) => ({ p: [-2 + i * 1.2, .02, 0], yaw: 90 }), cam: [[-8.4, 1.6, 0.8], [1, 1.4, -.2], 28] },
+});
 function buildSet(key) {
   if (play) return;
   const def = SETS[key], name = key === '临街二楼' ? '临街楼房' : key;
@@ -3073,7 +3629,7 @@ function buildSet(key) {
   for (const Pr of props.filter(x => x.d.set)) deleteProp(Pr);
   const put = (type, x, y, z, ry, extra) => {
     const e = Object.assign({}, extra), d = Object.assign({ id: uid(), type, p: [x, y, z], q: new Q().setFromAxisAngle(new V3(0, 1, 0), (ry || 0) * D).toArray().map(r5), s: e.s || [1, 1, 1], attach: null, set: name }, e);
-    delete d.s; d.s = e.s || [1, 1, 1];
+    delete d.s; d.s = e.s || [1, 1, 1]; const pdf = PROPS[type]; if (pdf && pdf.initOpen && !d.open) d.open = Object.assign({}, pdf.initOpen); if (pdf && pdf.init) pdf.init(d);
     const Pr = buildProp(d); stage.scene.add(Pr.obj); props.push(Pr); return Pr;
   };
   def.build(put);
@@ -3108,7 +3664,7 @@ function syncSet() {
   if (changed) doc.frames.forEach((_, i) => { if (i !== cur) thumbSoon(i); });
   return changed;
 }
-function fillSets() { const a = $('#addSets'), b = $('#addSetsX'); a.innerHTML = ''; b.innerHTML = ''; for (const k in SETS) (SETS[k].gu ? b : a).appendChild(h('button', { text: SETS[k].label || k, onclick: () => buildSet(k) })); }
+function fillSets() { const a = $('#addSets'), b = $('#addSetsX'), c = $('#addSetsP'); a.innerHTML = ''; b.innerHTML = ''; c.innerHTML = ''; for (const k in SETS) (SETS[k].pal ? c : SETS[k].gu ? b : a).appendChild(h('button', { text: SETS[k].label || k, onclick: () => buildSet(k) })); }
 fillSets();
 function removeSet(name) { snap(); for (const fr of doc.frames) fr.props = fr.props.filter(d => d.set !== name); for (const Pr of props.filter(x => x.d.set === name)) deleteProp(Pr); select(null); renderOutline(); commit(); doc.frames.forEach((_, i) => thumbSoon(i)); toast('布景拆掉了'); }
 
