@@ -216,6 +216,8 @@ body.playing #left,body.playing #right,body.playing #cambar,body.playing .facts,
     <section><h3>照片变场景（全景图能转一圈；普通照片能小角度转）</h3><div class="row"><button class="btn" id="panoBtn">导入全景图（360°）</button><button class="btn" id="photoBtn">导入普通照片</button><input type="file" id="photoIn" accept="image/*" hidden></div><div class="list" id="addPhotos"></div></section>
     <section><h3>搭建（墙上可以开窗，可以盖几层楼；楼房能走进去）</h3><div class="addgrid three" id="addBuild"></div></section>
     <section><h3>生活物件（真实大小）</h3><div class="addgrid three" id="addLife"></div></section>
+    <section><h3>交通工具（摩托、敞篷车、三轮车、自行车、客机、直升机、高铁、公交、小船、马、马车；选中人物后在右边点「坐上去」，手会自己去握车把、方向盘）</h3><div class="addgrid three" id="addVehicle"></div></section>
+    <section><h3>地形·自然（山坡、水、石头、草地、篝火、帐篷、倒木；雨雪在「天空·氛围」里）</h3><div class="addgrid three" id="addNature"></div></section>
     <section><h3>古风修仙物件</h3><div class="addgrid three" id="addGu"></div></section>
     <section><h3>技能特效（先选中人物，就出现在他面前、朝他看的方向）</h3><div class="addgrid three" id="addSkill"></div></section>
     <section><h3>天空·氛围（月亮、星球、飘带、花瓣、云海；飘带选中人物会握在手里）</h3><div class="addgrid three" id="addSky"></div></section>
@@ -588,10 +590,10 @@ const PROPS = {
     const t = new THREE.Mesh(new THREE.BoxGeometry(1.34, .14, .14), M); t.position.y = 2.3; g.add(t);
   } },
   /* everyday things at real size (metres). Local forward is +z, the thing's own left is +x */
-  car: { name: '轿车', cat: 'o', parts: [['fl', '左前门', 70], ['fr', '右前门', 70], ['rl', '左后门', 70], ['rr', '右后门', 70]],
+  car: { name: '轿车', cat: 'o', pal: [['银', '#8E9DB0'], ['红', '#C0392B'], ['白', '#ECEEF0'], ['黑', '#2A2C30'], ['蓝', '#2F6FA8'], ['黄', '#E0B82E']], parts: [['fl', '左前门', 70], ['fr', '右前门', 70], ['rl', '左后门', 70], ['rr', '右后门', 70]],
     seats: [['驾驶座', [.37, .46, .15], 0, 0, .36], ['副驾驶', [-.37, .46, .15], 0, 0, .36], ['后排左', [.4, .46, -.85], 0, 0, .36], ['后排右', [-.4, .46, -.85], 0, 0, .36]],
-    build(g) {
-      const B = mat('#8E9DB0'), I = mat('#4A4D52'), T = mat('#26272A'), Hl = mat('#F2F4F7', { emissive: '#F2F4F7', emissiveIntensity: .5 }), Tl = mat('#C0392B', { emissive: '#C0392B', emissiveIntensity: .5 });
+    build(g, d) {
+      const B = mat(d.col || '#8E9DB0'), I = mat('#4A4D52'), T = mat('#26272A'), Hl = mat('#F2F4F7', { emissive: '#F2F4F7', emissiveIntensity: .5 }), Tl = mat('#C0392B', { emissive: '#C0392B', emissiveIntensity: .5 });
       bx(g, 1.7, .08, 4.3, 0, .32, 0, I); bx(g, 1.8, .55, 1.05, 0, .6, 1.78, B); bx(g, 1.8, .5, .95, 0, .62, -1.83, B);
       bx(g, 1.82, .2, .12, 0, .42, 2.34, T); bx(g, 1.82, .2, .12, 0, .42, -2.34, T);
       for (const sx of [1, -1]) {
@@ -1146,6 +1148,375 @@ Object.assign(PROPS, {
   keylock: { name: '钥匙和锁', cat: 'q', at: 1.15, parts: [['insert', '插入（0 钥匙在锁孔外，100 完全插进去）', 100, '%'], ['turn', '转动钥匙（0 不转，100 转 90 度）', 100, '%']], partsTitle: '插钥匙、转钥匙（每一帧可以不一样，播放时钥匙慢慢插进去再转）', build(g) { buildKeyLock(g); },
     grabText(d, k, hw) { const i = (d.open && d.open.insert) || 0, t = (d.open && d.open.turn) || 0; return i < 6 ? hw + '拇指和食指捏着钥匙，对准锁孔' : i < 95 ? hw + '捏着钥匙往锁孔里插' : t < 6 ? hw + '捏着钥匙，已完全插进锁孔' : hw + '捏着插在锁孔里的钥匙，把它转动了约 ' + Math.round(t * .9) + ' 度'; } },
 });
+/* ============ 交通工具 (cat 'v')、地形·自然 (cat 'e')、电脑等小物件 ============
+   vehicles: forward is +z, origin on the ground, the rider's left is +x. seats = [label, [x,y,z], yaw, kind, floorY, [leftFoot, rightFoot], leanDeg] (foot targets are optional) */
+const tireM = () => mat('#222426', { roughness: .9 }), chrome = () => mat('#C8CDD3', { metalness: .6, roughness: .3 });
+const CARPAL = [['红', '#C0392B'], ['白', '#ECEEF0'], ['黑', '#2A2C30'], ['蓝', '#2F6FA8'], ['银', '#8E9DB0'], ['黄', '#E0B82E'], ['绿', '#3E7D4F']];
+const GRASSPAL = [['青草', '#6E9B4E'], ['枯草', '#B3A468'], ['深绿', '#3F6B3A'], ['泥土', '#8A6B4A'], ['雪', '#EEF3F7'], ['沙', '#D8C28C']];
+const WATERPAL = [['湖蓝', '#4F93B8'], ['深蓝', '#2C5C8A'], ['浅绿', '#6FB3A8'], ['浑黄', '#9C8E5C'], ['墨黑', '#2A3440']];
+const ROCKPAL = [['灰石', '#8E877C'], ['黑石', '#4A4642'], ['白石', '#CFC8BC'], ['红石', '#9A6A52'], ['青苔', '#6E7F5E']];
+function wheel(g, x, y, z, r, w, hub) {
+  const t = cyl(r, w, tireM(), 24); t.rotation.z = Math.PI / 2; t.position.set(x, y, z); g.add(t);
+  const hb = cyl(r * .55, w + .012, hub || chrome(), 16); hb.rotation.z = Math.PI / 2; hb.position.set(x, y, z); g.add(hb); return t;
+}
+function bikeWheel(g, x, y, z, R) {
+  const t = new THREE.Mesh(new THREE.TorusGeometry(R, .022, 8, 28), tireM()); t.rotation.y = Math.PI / 2; t.position.set(x, y, z); g.add(t);
+  const M = chrome(); for (let i = 0; i < 3; i++) { const s = bx(g, .008, R * 2, .008, x, y, z, M); s.rotation.x = i * Math.PI / 3; }
+}
+function cylAt(g, a, b, r, m, seg) {
+  const A = new V3(...a), B = new V3(...b), o = cyl(r, A.distanceTo(B), m, seg || 10); o.position.copy(A).add(B).multiplyScalar(.5);
+  o.quaternion.setFromUnitVectors(new V3(0, 1, 0), B.clone().sub(A).normalize()); g.add(o); return o;
+}
+const steerFn = (grp, max) => ({ fn: v => { grp.rotation.y = -(v - 50) / 50 * max * D; } });
+const grabHold = (o, p, dir, label, palm) => ({ o, p: new V3(...p), dir: new V3(...dir), kind: 'hold', label, palm: palm || .03 });
+function glassBox(g, w, h, dp, x, y, z, op) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, dp), glow('#A9CDE6', op == null ? .28 : op)); m.position.set(x, y, z); m.name = 'noShadow'; g.add(m); return m; }
+function steeringWheel(g, x, y, z, tilt, col) { // returns the rotating group (turn it about its own z)
+  const T = mat(col || '#26272A'), sp = new THREE.Group(); sp.position.set(x, y, z); sp.rotation.x = tilt; g.add(sp);
+  const sw = new THREE.Group(); sp.add(sw); const ring = new THREE.Mesh(new THREE.TorusGeometry(.17, .022, 8, 24), T); sw.add(ring);
+  bx(sw, .34, .03, .03, 0, 0, 0, T); bx(sw, .03, .17, .03, 0, -.085, 0, T);
+  cylAt(g, [x, y - .1, z + .02], [x, y - .24, z + .22], .035, T); return sw;
+}
+function seatSet(g, x, z, y0, M) { bx(g, .5, .12, .5, x, y0, z, M); const b = bx(g, .5, .62, .12, x, y0 + .36, z - .3, M); b.rotation.x = -.15; bx(g, .26, .16, .1, x, y0 + .76, z - .35, M); }
+
+Object.assign(PROPS, {
+  moto: { name: '摩托车', cat: 'v', pal: CARPAL, col: '#B3282D', initOpen: { steer: 50 }, parts: [['steer', '转车把（50 居中，0 向左打满，100 向右打满）', 100, '%']], partsTitle: '车把（每一帧可以不一样，前轮跟着转）',
+    seats: [['骑手', [0, .8, -.12], 0, 0, .3, [[.25, .4, .0], [-.25, .4, .0]], 14], ['后座', [0, .8, -.62], 0, 0, .3, [[.25, .4, -.5], [-.25, .4, -.5]], 6]],
+    grabText(d, k, hw) { return hw + '握着摩托车的' + (k === 'lgrip' ? '左' : '右') + '车把' + (((d.open && d.open.steer) || 50) < 40 ? '，车把向左打' : ((d.open && d.open.steer) || 50) > 60 ? '，车把向右打' : ''); },
+    build(g, d) {
+      const B = mat(d.col || '#B3282D'), K = mat('#26272A'), S = mat('#3A3D42'), C = chrome(), Se = mat('#2B2623'), Hl = mat('#FFF6D8', { emissive: '#FFF6D8', emissiveIntensity: .8 });
+      wheel(g, 0, .33, -.72, .33, .15); bx(g, .26, .36, .5, 0, .46, .05, S); bx(g, .2, .18, .34, 0, .3, .05, K);
+      beam(g, [0, .98, .5], [0, .55, -.1], .07, K); beam(g, [0, .55, -.1], [0, .36, -.72], .06, K); beam(g, [0, .7, -.1], [0, .5, -.6], .05, K);
+      bx(g, .3, .26, .52, 0, 1.0, .2, B); bx(g, .28, .09, .8, 0, .82, -.3, Se); bx(g, .22, .07, .45, 0, .88, -.8, B);
+      bx(g, .12, .06, .04, 0, .88, -1.03, mat('#C0392B', { emissive: '#C0392B', emissiveIntensity: .6 }));
+      for (const sx of [1, -1]) { cylAt(g, [sx * .2, .3, .05], [sx * .2, .34, -.95], .045, C); bx(g, .12, .04, .2, sx * .24, .38, .0, K); }
+      const fk = new THREE.Group(); fk.position.set(0, .98, .5); g.add(fk);
+      for (const sx of [1, -1]) beam(fk, [sx * .07, 0, 0], [sx * .07, -.65, .22], .05, C);
+      wheel(fk, 0, -.65, .22, .33, .15); bx(fk, .16, .04, .5, 0, -.28, .12, B);
+      cylAt(fk, [0, 0, 0], [0, .15, -.05], .03, K); bx(fk, .78, .03, .03, 0, .15, -.05, K);
+      for (const sx of [1, -1]) { const gp = cyl(.024, .14, K, 10); gp.rotation.z = Math.PI / 2; gp.position.set(sx * .35, .15, -.05); fk.add(gp); bx(fk, .03, .08, .03, sx * .3, .2, -.0, C); }
+      bx(fk, .24, .22, .18, 0, .02, .18, B); const lamp = new THREE.Mesh(new THREE.SphereGeometry(.085, 14, 10), Hl); lamp.position.set(0, .02, .3); fk.add(lamp);
+      g.userData.parts = { steer: steerFn(fk, 38) };
+      g.userData.grab = { lgrip: grabHold(fk, [.35, .15, -.05], [-1, 0, 0], '左车把'), rgrip: grabHold(fk, [-.35, .15, -.05], [1, 0, 0], '右车把') };
+    } },
+  convert: { name: '敞篷车', cat: 'v', pal: CARPAL, col: '#C0392B', initOpen: { steer: 50 }, parts: [['fl', '左前门', 70], ['fr', '右前门', 70], ['steer', '方向盘（50 居中，0 向左打，100 向右打）', 100, '%']], partsTitle: '车门、方向盘（每一帧可以不一样）',
+    seats: [['驾驶座', [.37, .42, .05], 0, 0, .36], ['副驾驶', [-.37, .42, .05], 0, 0, .36], ['后排左', [.4, .42, -.8], 0, 0, .36], ['后排右', [-.4, .42, -.8], 0, 0, .36]],
+    grabText(d, k, hw) { return hw + '握着方向盘' + (k === 'wl' ? '左侧' : '右侧'); },
+    build(g, d) {
+      const B = mat(d.col || '#C0392B'), I = mat('#3E322C'), T = mat('#26272A'), Hl = mat('#F2F4F7', { emissive: '#F2F4F7', emissiveIntensity: .5 }), Tl = mat('#C0392B', { emissive: '#C0392B', emissiveIntensity: .5 });
+      bx(g, 1.7, .08, 4.4, 0, .3, 0, T); bx(g, 1.8, .46, 1.5, 0, .58, 1.5, B); bx(g, 1.8, .4, 1.0, 0, .6, -1.85, B); bx(g, 1.62, .05, 2.2, 0, .37, -.12, I);
+      bx(g, 1.82, .18, .12, 0, .42, 2.3, T); bx(g, 1.82, .18, .12, 0, .42, -2.35, T);
+      for (const sx of [1, -1]) { bx(g, .34, .12, .04, sx * .62, .74, 2.27, Hl); bx(g, .3, .12, .04, sx * .64, .76, -2.37, Tl); bx(g, .1, .42, 1.15, sx * .86, .6, -.78, B); bx(g, .1, .14, 2.4, sx * .86, .33, -.05, B); }
+      for (const [x, z] of [[.37, .0], [-.37, .0], [.4, -.82], [-.4, -.82]]) seatSet(g, x, z + .05, .4, I);
+      bx(g, 1.62, .22, .4, 0, .78, .9, I);
+      for (const sx of [1, -1]) { beam(g, [sx * .8, .78, .95], [sx * .72, 1.2, .64], .05, T); beam(g, [sx * .8, .78, -1.05], [sx * .8, 1.2, -1.05], .06, T); }
+      bx(g, 1.5, .05, .05, 0, 1.2, .64, T); bx(g, 1.66, .06, .06, 0, 1.2, -1.05, T);
+      const gl = new THREE.Mesh(new THREE.BoxGeometry(1.46, .01, .56), glow('#A9CDE6', .3)); gl.position.set(0, .99, .8); gl.rotation.x = .95; gl.name = 'noShadow'; g.add(gl);
+      for (const x of [.82, -.82]) for (const z of [1.45, -1.45]) wheel(g, x, .33, z, .33, .22);
+      g.userData.parts = {}; for (const [k, sx] of [['fl', 1], ['fr', -1]]) {
+        const pv = new THREE.Group(); pv.position.set(sx * .9, 0, .95); g.add(pv); bx(pv, .07, .42, 1.05, 0, .6, -.52, B); bx(pv, .03, .03, .14, sx * .045, .78, -.9, T);
+        g.userData.parts[k] = { o: pv, sign: -sx };
+      }
+      const sw = steeringWheel(g, .37, .98, .66, .45); g.userData.parts.steer = { fn: v => { sw.rotation.z = -(v - 50) / 50 * 1.6; } };
+      g.userData.grab = { wl: grabHold(sw, [.17, 0, 0], [0, 1, 0], '方向盘左侧', .03), wr: grabHold(sw, [-.17, 0, 0], [0, 1, 0], '方向盘右侧', .03) };
+    } },
+  tricycle: { name: '三轮车', cat: 'v', pal: CARPAL, col: '#2F6FA8', initOpen: { steer: 50 }, parts: [['steer', '转车把（50 居中，0 向左，100 向右）', 100, '%']], partsTitle: '车把（每一帧可以不一样，前轮跟着转）',
+    seats: [['骑手', [0, .62, .0], 0, 0, .2, [[.2, .22, .55], [-.2, .22, .55]], 10], ['货斗', [0, .62, -1.1], 0, 0, .55, [[.2, .62, -.5], [-.2, .62, -.5]]]],
+    grabText(d, k, hw) { return hw + '握着三轮车的' + (k === 'lgrip' ? '左' : '右') + '车把'; },
+    build(g, d) {
+      const B = mat(d.col || '#2F6FA8'), K = mat('#26272A'), S = mat('#3A3D42'), W = mat('#8C6B48'), C = chrome();
+      wheel(g, .68, .27, -1.05, .27, .13); wheel(g, -.68, .27, -1.05, .27, .13); bx(g, 1.4, .08, 2.9, 0, .3, -.2, S);
+      bx(g, 1.4, .4, .06, 0, .55, -1.88, W); for (const sx of [1, -1]) bx(g, .06, .4, 1.4, sx * .7, .55, -1.2, W); bx(g, 1.4, .4, .06, 0, .55, -.5, W); bx(g, 1.3, .04, 1.36, 0, .35, -1.2, W);
+      bx(g, .6, .1, .45, 0, .52, .02, mat('#3E322C')); bx(g, .6, .4, .1, 0, .75, -.2, mat('#3E322C'));
+      for (const [x, z] of [[.62, .55], [-.62, .55], [.62, -.4], [-.62, -.4]]) bx(g, .04, 1.45, .04, x, 1.0, z, K); bx(g, 1.34, .05, 1.05, 0, 1.75, .08, B);
+      bx(g, .8, .5, .5, 0, .6, .85, B); bx(g, .78, .04, .3, 0, .36, .6, S);
+      const fk = new THREE.Group(); fk.position.set(0, .8, .85); g.add(fk);
+      for (const sx of [1, -1]) beam(fk, [sx * .08, 0, 0], [sx * .08, -.53, .28], .05, C); wheel(fk, 0, -.53, .28, .27, .13);
+      cylAt(fk, [0, 0, 0], [0, .35, -.1], .03, K); bx(fk, .8, .03, .03, 0, .35, -.1, K);
+      for (const sx of [1, -1]) { const gp = cyl(.024, .14, K, 10); gp.rotation.z = Math.PI / 2; gp.position.set(sx * .36, .35, -.1); fk.add(gp); }
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(.08, 12, 8), mat('#FFF6D8', { emissive: '#FFF6D8', emissiveIntensity: .8 })); lamp.position.set(0, .15, .25); fk.add(lamp);
+      g.userData.parts = { steer: steerFn(fk, 38) };
+      g.userData.grab = { lgrip: grabHold(fk, [.36, .35, -.1], [-1, 0, 0], '左车把'), rgrip: grabHold(fk, [-.36, .35, -.1], [1, 0, 0], '右车把') };
+    } },
+  bike: { name: '自行车', cat: 'v', pal: CARPAL, col: '#2F6FA8', initOpen: { steer: 50 }, parts: [['steer', '转车把（50 居中，0 向左，100 向右）', 100, '%']], partsTitle: '车把（每一帧可以不一样，前轮跟着转）',
+    seats: [['骑车', [0, .94, -.2], 0, 0, .3, [[.17, .14, .02], [-.17, .46, -.02]], 24]],
+    grabText(d, k, hw) { return hw + '握着自行车的' + (k === 'lgrip' ? '左' : '右') + '车把'; },
+    build(g, d) {
+      const B = mat(d.col || '#2F6FA8'), K = mat('#26272A'), C = chrome();
+      bikeWheel(g, 0, .34, -.52, .34);
+      beam(g, [0, .92, -.2], [0, .96, .4], .035, B); beam(g, [0, .3, 0], [0, .92, .4], .04, B); beam(g, [0, .3, 0], [0, .92, -.2], .035, B);
+      beam(g, [0, .3, 0], [0, .34, -.52], .03, B); beam(g, [0, .92, -.2], [0, .34, -.52], .03, B); beam(g, [0, .92, -.2], [0, 1.02, -.2], .03, K);
+      bx(g, .13, .05, .26, 0, 1.04, -.2, K); bx(g, .07, .07, .26, 0, .3, 0, C);
+      for (const [sx, y] of [[1, .14], [-1, .46]]) { beam(g, [0, .3, 0], [sx * .17, y - .08 + .08, 0], .02, K); bx(g, .1, .025, .06, sx * .2, y - .02, .0, K); }
+      const fk = new THREE.Group(); fk.position.set(0, .98, .4); g.add(fk);
+      beam(fk, [0, 0, 0], [0, -.64, .12], .03, C); bikeWheel(fk, 0, -.64, .12, .34);
+      cylAt(fk, [0, 0, 0], [0, .06, -.04], .018, K); bx(fk, .5, .022, .022, 0, .06, -.04, K);
+      for (const sx of [1, -1]) { const gp = cyl(.02, .1, K, 8); gp.rotation.z = Math.PI / 2; gp.position.set(sx * .24, .06, -.04); fk.add(gp); }
+      g.userData.parts = { steer: steerFn(fk, 35) };
+      g.userData.grab = { lgrip: grabHold(fk, [.24, .06, -.04], [-1, 0, 0], '左车把', .025), rgrip: grabHold(fk, [-.24, .06, -.04], [1, 0, 0], '右车把', .025) };
+    } },
+  airliner: { name: '客机', cat: 'v', pal: [['白', '#ECEEF0'], ['银', '#B8BEC6'], ['蓝', '#2F6FA8'], ['红', '#C0392B']], col: '#ECEEF0', parts: [['door', '左前舱门', 100]], partsTitle: '舱门（每一帧可以不一样，慢慢打开）',
+    grabText(d, k, hw) { return hw + '扶着客机'; },
+    build(g, d) {
+      const W = mat(d.col || '#ECEEF0', { roughness: .4 }), G = mat('#8A929C'), K = mat('#26272A'), Gl = mat('#2A3440', { roughness: .2 }), Y = 3.5, L = 36, R = 1.95;
+      const fu = cyl(R, L, W, 28); fu.rotation.x = Math.PI / 2; fu.position.set(0, Y, 0); g.add(fu);
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(R, 24, 16), W); nose.scale.set(1, 1, 1.5); nose.position.set(0, Y, L / 2); g.add(nose);
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(R, 8, 28), W); tail.rotation.x = -Math.PI / 2; tail.position.set(0, Y + .5, -L / 2 - 3.6); g.add(tail);
+      bx(g, 1.5, .7, .5, 0, Y + .75, L / 2 + 1.0, Gl);
+      const wing = new THREE.Shape(); wing.moveTo(0, -3); wing.lineTo(17, 5); wing.lineTo(17, 7.4); wing.lineTo(0, 3.2); wing.closePath();
+      for (const sx of [1, -1]) {
+        const wg = new THREE.Mesh(new THREE.ExtrudeGeometry(wing, { depth: .35, bevelEnabled: false }), G); wg.geometry.rotateX(-Math.PI / 2); wg.position.set(0, Y - 1.0, 1.5); wg.scale.x = sx; g.add(wg);
+        const en = cyl(.95, 3.6, G, 20); en.rotation.x = Math.PI / 2; en.position.set(sx * 6.5, Y - 2.1, 2.6); g.add(en); const fan = cyl(.8, .1, K, 20); fan.rotation.x = Math.PI / 2; fan.position.set(sx * 6.5, Y - 2.1, 4.45); g.add(fan);
+        const st = new THREE.Shape(); st.moveTo(0, -1.2); st.lineTo(6, 2); st.lineTo(6, 3.1); st.lineTo(0, 1.6); st.closePath();
+        const hs = new THREE.Mesh(new THREE.ExtrudeGeometry(st, { depth: .2, bevelEnabled: false }), G); hs.geometry.rotateX(-Math.PI / 2); hs.position.set(0, Y + .6, -L / 2 - 3.2); hs.scale.x = sx; g.add(hs);
+      }
+      const fin = new THREE.Shape(); fin.moveTo(0, 0); fin.lineTo(5.6, 0); fin.lineTo(5.6 - 4.2, 5.8); fin.lineTo(.4, 5.8); fin.closePath();
+      const fm = new THREE.Mesh(new THREE.ExtrudeGeometry(fin, { depth: .3, bevelEnabled: false }), mat('#2F6FA8')); fm.geometry.rotateY(-Math.PI / 2); fm.geometry.translate(-.15, 0, 0); fm.position.set(0, Y + 1.5, -L / 2 - 4.2); g.add(fm);
+      for (let i = 0; i < 26; i++) for (const sx of [1, -1]) bx(g, .06, .36, .5, sx * (R - .0), Y + .35, 14 - i * .98 + (i > 3 ? 0 : 0), Gl);
+      bx(g, 3.2, .3, .05, 0, Y + .4, 15, Gl);
+      for (const [x, z, r] of [[0, L / 2 - 2.6, .45], [2.3, 0, .6], [-2.3, 0, .6]]) { cylAt(g, [x, Y - 1.5, z], [x, r + .1, z], .12, G); const w = wheel(g, x, r, z, r, .5); }
+      const pv = new THREE.Group(); pv.position.set(R, 0, 14.6); g.add(pv); const dr = bx(pv, .07, 2.4, 1.4, 0, Y - .2, -.7, mat('#D8DCE0')); bx(pv, .08, .5, .5, 0, Y + .4, -.7, Gl);
+      g.userData.parts = { door: { o: pv, sign: -1 } };
+    } },
+  cessna: { name: '小飞机', cat: 'v', pal: [['白', '#ECEEF0'], ['红', '#C0392B'], ['黄', '#E0B82E'], ['蓝', '#2F6FA8']], col: '#ECEEF0', parts: [['prop', '螺旋桨转动', 100, '%'], ['door', '左舱门', 100]], partsTitle: '螺旋桨、舱门（螺旋桨转到哪一格画在哪一格）',
+    seats: [['左前座（机长）', [.45, .78, .45], 0, 0, .55, null, 0], ['右前座（副驾驶）', [-.45, .78, .45], 0, 0, .55], ['后排左', [.4, .78, -.65], 0, 0, .55], ['后排右', [-.4, .78, -.65], 0, 0, .55]],
+    grabText(d, k, hw) { return hw + '握着飞机的操纵杆'; },
+    build(g, d) {
+      const W = mat(d.col || '#ECEEF0', { roughness: .4 }), A = mat('#B23A3A'), K = mat('#26272A'), G = mat('#8A929C'), I = mat('#3E322C');
+      bx(g, 1.9, .06, 2.6, 0, .55, -.2, I); const noseC = new THREE.Mesh(new THREE.CylinderGeometry(.55, .85, 1.8, 20), W); noseC.rotation.x = Math.PI / 2; noseC.position.set(0, 1.25, 1.95); g.add(noseC);
+      glassBox(g, 1.7, 1.25, 2.9, 0, 1.2, -.2, .22); for (const sx of [1, -1]) { beam(g, [sx * .85, .6, 1.1], [sx * .85, 1.8, .7], .06, W); beam(g, [sx * .85, 1.8, .7], [sx * .85, 1.8, -1.3], .06, W); beam(g, [sx * .85, .6, -1.5], [sx * .85, 1.8, -1.3], .06, W); beam(g, [sx * .85, .6, -.2], [sx * .85, 1.8, -.2], .05, W); }
+      bx(g, 1.8, .06, 2.0, 0, 1.83, -.3, W); const tb = new THREE.Mesh(new THREE.CylinderGeometry(.18, .5, 5.0, 14), W); tb.rotation.x = -Math.PI / 2; tb.position.set(0, 1.35, -4.1); g.add(tb);
+      bx(g, 11, .14, 1.7, 0, 1.97, .4, W); bx(g, 3.4, .1, 1.0, 0, 1.55, -6.2, W); bx(g, .1, 1.5, 1.1, 0, 2.2, -6.2, A);
+      for (const sx of [1, -1]) { beam(g, [sx * .8, 1.0, .7], [sx * 3.0, 1.95, .5], .07, G); }
+      for (const [x, z, r] of [[1.1, .9, .3], [-1.1, .9, .3], [0, -6.3, .15]]) { cylAt(g, [x * .6, 1.0, z], [x, r + .05, z], .06, G); wheel(g, x, r, z, r, .16); }
+      for (const [x, z] of [[.45, .55], [-.45, .55], [.4, -.65], [-.4, -.65]]) seatSet(g, x, z + .05, .62, I);
+      bx(g, 1.7, .26, .34, 0, 1.0, 1.15, K);
+      const pr = new THREE.Group(); pr.position.set(0, 1.25, 2.9); g.add(pr); cyl(.1, .22, K, 12).rotation.x = Math.PI / 2; const hub = cyl(.1, .2, G, 12); hub.rotation.x = Math.PI / 2; pr.add(hub); bx(pr, .14, 2.0, .04, 0, 0, 0, K);
+      const pv = new THREE.Group(); pv.position.set(.88, 0, .95); g.add(pv); bx(pv, .05, 1.1, 1.5, 0, 1.15, -.75, mat('#E4E8EC'));
+      g.userData.parts = { prop: { fn: v => { pr.rotation.z = v / 100 * Math.PI * 2; } }, door: { o: pv, sign: -1 } };
+      const yk = new THREE.Group(); yk.position.set(.45, .95, 1.0); g.add(yk); cylAt(yk, [0, 0, 0], [0, .12, -.3], .03, K); bx(yk, .38, .05, .05, 0, .12, -.3, K);
+      g.userData.grab = { yokeL: grabHold(yk, [.17, .12, -.3], [1, 0, 0], '操纵杆左把', .03), yokeR: grabHold(yk, [-.17, .12, -.3], [1, 0, 0], '操纵杆右把', .03) };
+    } },
+  heli: { name: '直升机', cat: 'v', pal: [['红', '#C0392B'], ['白', '#ECEEF0'], ['黑', '#2A2C30'], ['蓝', '#2F6FA8'], ['军绿', '#5E6E4A']], col: '#2A2C30', parts: [['rotor', '主旋翼转动', 100, '%'], ['door', '左舱门', 100]], partsTitle: '旋翼、舱门（旋翼转到哪一格画在哪一格）',
+    seats: [['左前座（机长）', [.4, .72, .55], 0, 0, .46], ['右前座（副驾驶）', [-.4, .72, .55], 0, 0, .46], ['后排左', [.4, .72, -.35], 0, 0, .46], ['后排右', [-.4, .72, -.35], 0, 0, .46]],
+    build(g, d) {
+      const B = mat(d.col || '#2A2C30'), K = mat('#1C1D20'), G = mat('#8A929C'), I = mat('#4A4D52');
+      bx(g, 1.7, .08, 2.7, 0, .42, .1, I); const bub = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), glow('#A9CDE6', .24)); bub.scale.set(.95, .95, 1.75); bub.position.set(0, 1.2, .55); bub.name = 'noShadow'; g.add(bub);
+      for (const sx of [1, -1]) { beam(g, [sx * .9, .45, 1.9], [sx * .9, 1.7, .1], .07, B); beam(g, [sx * .9, 1.7, .1], [sx * .9, 1.7, -1.5], .07, B); beam(g, [sx * .9, .45, -1.3], [sx * .9, 1.7, -1.5], .07, B); beam(g, [sx * .9, .45, .2], [sx * .9, 1.7, .1], .06, B); }
+      bx(g, 1.9, .08, 3.6, 0, 1.76, 0, B); bx(g, 1.4, .6, 1.5, 0, 2.15, -.2, B);
+      const tb = new THREE.Mesh(new THREE.CylinderGeometry(.14, .4, 5.0, 12), B); tb.rotation.x = -Math.PI / 2; tb.position.set(0, 1.8, -3.9); g.add(tb); bx(g, .08, 1.0, .9, 0, 2.3, -6.1, B);
+      for (const sx of [1, -1]) { beam(g, [sx * 1.05, .1, 1.6], [sx * 1.05, .1, -1.6], .09, G); beam(g, [sx * 1.0, .1, .9], [sx * .8, .48, .9], .05, G); beam(g, [sx * 1.0, .1, -.8], [sx * .8, .48, -.8], .05, G); }
+      for (const [x, z] of [[.4, .55], [-.4, .55], [.4, -.35], [-.4, -.35]]) seatSet(g, x, z + .05, .55, I);
+      const rt = new THREE.Group(); rt.position.set(0, 2.5, -.2); g.add(rt); cyl(.1, .2, K, 10).position.y = 0; const mast = cyl(.09, .3, K, 10); rt.add(mast);
+      for (let i = 0; i < 4; i++) { const bl = bx(rt, 5.6, .05, .22, 0, .18, 0, K); bl.rotation.y = i * Math.PI / 2; bl.position.set(0, .18, 0); }
+      const pv = new THREE.Group(); pv.position.set(.97, 0, 1.0); g.add(pv); bx(pv, .05, 1.1, 1.6, 0, 1.15, -.8, mat('#D8DCE0'));
+      g.userData.parts = { rotor: { fn: v => { rt.rotation.y = v / 100 * Math.PI * 2 / 4 * 4; } }, door: { o: pv, sign: -1 } };
+    } },
+  hsr: { name: '高铁', cat: 'v', pal: [['白', '#ECEEF0'], ['银', '#B8BEC6'], ['红', '#C0392B'], ['蓝', '#2F6FA8']], col: '#ECEEF0',
+    build(g, d) {
+      const W = mat(d.col || '#ECEEF0', { roughness: .35 }), S = mat('#2F6FA8'), K = mat('#2E3238'), Gl = mat('#26303A', { roughness: .2 }), H = 3.7, Wd = 3.3;
+      const pr = new THREE.Shape(); const L = 24; pr.moveTo(-L / 2 - 9, 0); pr.lineTo(-L / 2 - 6, 2.4); pr.lineTo(-L / 2 - 2.5, 3.6); pr.lineTo(-L / 2, H); pr.lineTo(L / 2, H); pr.lineTo(L / 2, 0); pr.closePath();
+      const hd = new THREE.Mesh(new THREE.ExtrudeGeometry(pr, { depth: Wd, bevelEnabled: true, bevelThickness: .25, bevelSize: .25, bevelSegments: 2 }), W); hd.geometry.translate(0, 0, -Wd / 2); hd.geometry.rotateY(Math.PI / 2); hd.position.set(0, .8, -L / 2 + 4); g.add(hd);
+      bx(g, Wd + .02, .35, L + 8, 0, 1.25, -L / 2 + 4 + (-4.5), S).scale.z = .9; const cb = bx(g, Wd, H, 25, 0, .8 + H / 2, -L - 7.5 + 4, W); bx(g, Wd + .02, .35, 25, 0, 1.25, -L - 7.5 + 4, S);
+      for (const sx of [1, -1]) for (let i = 0; i < 10; i++) { bx(g, .06, .8, 1.3, sx * Wd / 2, 3.1, -L / 2 + 6 - 2.5 * i, Gl); bx(g, .06, .8, 1.3, sx * Wd / 2, 3.1, -L - 7.5 + 4 + 11 - 2.5 * i, Gl); }
+      for (const z of [8, 2, -8, -14, -24, -30]) for (const sx of [1, -1]) wheel(g, sx * 1.0, .4, z, .4, .2);
+    } },
+  bus: { name: '公交车', cat: 'v', pal: [['红', '#C0392B'], ['蓝', '#2F6FA8'], ['黄', '#E0B82E'], ['绿', '#3E7D4F'], ['白', '#ECEEF0']], col: '#2F6FA8', initOpen: { steer: 50 }, parts: [['door', '前门', 100], ['steer', '方向盘（50 居中）', 100, '%']], partsTitle: '车门、方向盘（每一帧可以不一样）',
+    seats: [['司机座', [.8, .75, 3.9], 0, 0, .35], ['乘客座1', [.8, .75, 2.6], 0, 0, .35], ['乘客座2', [-.8, .75, 2.6], 0, 0, .35], ['乘客座3', [.8, .75, 1.2], 0, 0, .35], ['乘客座4', [-.8, .75, 1.2], 0, 0, .35], ['乘客座5', [.8, .75, -.4], 0, 0, .35], ['乘客座6', [-.8, .75, -.4], 0, 0, .35], ['乘客座7', [.8, .75, -2.0], 0, 0, .35], ['乘客座8', [-.8, .75, -2.0], 0, 0, .35]],
+    grabText(d, k, hw) { return hw + '握着方向盘'; },
+    build(g, d) {
+      const B = mat(d.col || '#2F6FA8'), W = mat('#ECEEF0'), I = mat('#4A4D52'), K = mat('#26272A'), Sc = mat('#8C8A86'), Hl = mat('#F2F4F7', { emissive: '#F2F4F7', emissiveIntensity: .5 });
+      bx(g, 2.5, .1, 11.4, 0, .45, 0, K); bx(g, 2.5, .9, 11.4, 0, .9, 0, B); bx(g, 2.5, .12, 11.4, 0, 3.0, 0, W); bx(g, 2.5, 1.5, .1, 0, 1.75, -5.65, B); bx(g, 2.5, 1.6, .1, 0, 1.75, 5.65, B);
+      for (const sx of [1, -1]) { for (let i = 0; i < 8; i++) bx(g, .08, 1.3, .12, sx * 1.25, 2.1, -5.2 + i * 1.5, W); glassBox(g, .04, 1.3, 11, sx * 1.25, 2.1, 0, .22); }
+      glassBox(g, 2.4, 1.4, .04, 0, 2.05, 5.68, .22); bx(g, 2.5, .3, .1, 0, 2.95, 5.7, mat('#26272A')); bx(g, .6, .12, .04, .6, .8, 5.72, Hl); bx(g, .6, .12, .04, -.6, .8, 5.72, Hl);
+      for (const x of [1.25, -1.25]) for (const z of [3.9, -3.7]) wheel(g, x, .5, z, .5, .3);
+      bx(g, 2.3, .06, 11, 0, .52, 0, Sc);
+      for (const [x, z] of [[.8, 2.6], [-.8, 2.6], [.8, 1.2], [-.8, 1.2], [.8, -.4], [-.8, -.4], [.8, -2.0], [-.8, -2.0]]) { bx(g, .55, .1, .5, x, .65, z, I); bx(g, .55, .6, .1, x, 1.0, z - .27, I); }
+      bx(g, .55, .1, .5, .8, .65, 3.9, I); bx(g, .55, .6, .1, .8, 1.0, 3.63, I); bx(g, 1.0, .5, .5, .6, .95, 4.85, K);
+      for (const [x, z] of [[.1, 2], [.1, 0], [.1, -1.7], [-.1, 2], [-.1, 0]]) { bx(g, .03, 1.5, .03, x, 1.8, z, mat('#C8CDD3', { metalness: .6 })); }
+      bx(g, .03, .03, 9, .1, 2.6, 0, mat('#C8CDD3', { metalness: .6 }));
+      const pv = new THREE.Group(); pv.position.set(-1.25, 0, 4.9); g.add(pv); const dl = bx(pv, .05, 1.9, 1.1, 0, 1.55, -.55, B); glassBox(pv, .06, 1.1, .8, 0, 1.9, -.55, .3);
+      const sw = steeringWheel(g, .8, 1.25, 4.5, .1); sw.parent.scale.setScalar(1.5);
+      g.userData.parts = { door: { fn: v => { pv.position.z = 4.9 - v / 100 * .0; pv.rotation.y = -v / 100 * Math.PI / 2; } }, steer: { fn: v => { sw.rotation.z = -(v - 50) / 50 * 1.6; } } };
+      g.userData.grab = { wl: grabHold(sw, [.17, 0, 0], [0, 1, 0], '方向盘左侧'), wr: grabHold(sw, [-.17, 0, 0], [0, 1, 0], '方向盘右侧') };
+    } },
+  boat: { name: '小船', cat: 'v', pal: [['木色', '#8C6B48'], ['白', '#ECEEF0'], ['蓝', '#2F6FA8'], ['红', '#C0392B']], col: '#8C6B48', initOpen: { row: 50 }, parts: [['row', '划桨（50 居中，0 桨向前，100 桨向后）', 100, '%']], partsTitle: '划桨（每一帧可以不一样，一前一后就是在划）',
+    seats: [['船头', [0, .38, 1.0], 180, 0, .14], ['中间座（划桨）', [0, .38, .0], 0, 0, .14, [[.2, .16, .5], [-.2, .16, .5]], 12], ['船尾', [0, .38, -1.0], 0, 0, .14]],
+    grabText(d, k, hw) { return hw + '握着' + (k === 'ol' ? '左' : '右') + '边的桨'; },
+    build(g, d) {
+      const B = mat(d.col || '#8C6B48'), D2 = mat('#5E4630'), out = (k, P2) => { const sh = P2 || new THREE.Shape(), z0 = .4, X = x => x * k, Z = z => (z - z0) * k + z0; sh.moveTo(0, Z(2.8)); sh.quadraticCurveTo(X(.95), Z(1.4), X(.8), Z(-.8)); sh.lineTo(X(.6), Z(-2.0)); sh.lineTo(X(-.6), Z(-2.0)); sh.lineTo(X(-.8), Z(-.8)); sh.quadraticCurveTo(X(-.95), Z(1.4), 0, Z(2.8)); return sh; };
+      const wall = out(1); wall.holes.push(out(.86, new THREE.Path()));
+      const hull = new THREE.Mesh(new THREE.ExtrudeGeometry(wall, { depth: .55, bevelEnabled: false }), B); hull.geometry.rotateX(-Math.PI / 2); g.add(hull);
+      const flr = new THREE.Mesh(new THREE.ExtrudeGeometry(out(1), { depth: .1, bevelEnabled: false }), D2); flr.geometry.rotateX(-Math.PI / 2); g.add(flr);
+      for (const z of [1.0, .0, -1.0]) bx(g, 1.3, .06, .3, 0, .38, z, B);
+      const mk = sx => { const o = new THREE.Group(); o.position.set(sx * .78, .66, .0); g.add(o); bx(g, .05, .1, .1, sx * .78, .6, .0, D2); cylAt(o, [-sx * .65, 0, 0], [sx * 1.7, 0, 0], .025, B); bx(o, .5, .02, .18, sx * 1.9, 0, 0, B); return o; };
+      const oL = mk(1), oR = mk(-1);
+      g.userData.parts = { row: { fn: v => { const a = (v - 50) / 50 * .5; oL.rotation.y = a; oR.rotation.y = -a; } } };
+      g.userData.grab = { ol: grabHold(oL, [-.55, 0, 0], [1, 0, 0], '左桨', .03), or: grabHold(oR, [.55, 0, 0], [1, 0, 0], '右桨', .03) };
+    } },
+  horse: { name: '马', cat: 'v', pal: [['枣红', '#8A5A3C'], ['黑', '#2A2C30'], ['白', '#ECEEF0'], ['灰', '#8E9099'], ['黄褐', '#B58A55']], col: '#8A5A3C', parts: [['neck', '低头（0 昂首，100 低头吃草）', 100, '%'], ['rear', '人立而起（0 四蹄着地，100 前蹄腾空）', 100, '%']], partsTitle: '马的动作（每一帧可以不一样）',
+    seats: [['马背', [0, 1.28, -.1], 0, 0, .55, [[.42, .62, .12], [-.42, .62, .12]]]],
+    grabText(d, k, hw) { return hw + '握着缰绳'; },
+    build(g, d) {
+      const B = mat(d.col || '#8A5A3C', { flatShading: true }), K = mat('#26272A'), Sd = mat('#5A3A26'), Mn = mat('#1E1A18'), ell = (p, sx, sy, sz, x, y, z, m) => { const o = new THREE.Mesh(new THREE.SphereGeometry(p, 16, 12), m); o.scale.set(sx, sy, sz); o.position.set(x, y, z); return o; };
+      const bd = new THREE.Group(); bd.position.set(0, 1.0, -.45); g.add(bd);
+      const o = (x, y, z) => [x, y - 1.0, z + .45]; // helper: world-ish position -> bd space
+      bd.add(ell(1, .3, .36, .55, ...o(0, 1.1, .35), B)); bd.add(ell(1, .27, .32, .48, ...o(0, 1.08, -.1), B)); bx(bd, .5, .5, .5, ...o(0, 1.08, .05), B);
+      const nk = new THREE.Group(); nk.position.set(...o(0, 1.3, .7)); bd.add(nk);
+      const nn = cyl(.13, .7, B, 10); nn.rotation.x = Math.PI / 2 - .85; nn.position.set(0, .26, .26); nk.add(nn);
+      const hdg = new THREE.Group(); hdg.position.set(0, .56, .52); nk.add(hdg); hdg.add(ell(1, .11, .12, .3, 0, 0, .06, B)); hdg.add(ell(1, .085, .09, .14, 0, -.07, .3, mat('#6A4630')));
+      for (const sx of [1, -1]) { const ear = new THREE.Mesh(new THREE.ConeGeometry(.035, .13, 6), B); ear.position.set(sx * .06, .16, -.08); hdg.add(ear); }
+      bx(nk, .05, .55, .06, 0, .38, .08, Mn).rotation.x = .1;
+      const tl = new THREE.Mesh(new THREE.ConeGeometry(.08, .85, 8), Mn); tl.position.set(0, -.28, -.2); tl.rotation.x = Math.PI + .3; bd.add(tl);
+      bx(bd, .4, .06, .45, ...o(0, 1.4, -.1), Sd); bx(bd, .38, .12, .12, ...o(0, 1.45, -.32), Sd); bx(bd, .38, .1, .1, ...o(0, 1.44, .16), Sd);
+      const leg = (grp, x, z, front) => { cylAt(grp, [x, .98, z], [x, .5, z + (front ? .05 : -.1)], .075, B); cylAt(grp, [x, .5, z + (front ? .05 : -.1)], [x, .08, z + (front ? 0 : -.04)], .05, B); const hf = cyl(.06, .1, K, 8); hf.position.set(x, .05, z + (front ? 0 : -.04)); grp.add(hf); };
+      const fgrp = new THREE.Group(); fgrp.position.set(0, -1.0, .45); bd.add(fgrp); leg(fgrp, .17, .45, true); leg(fgrp, -.17, .45, true);
+      leg(g, .17, -.5, false); leg(g, -.17, -.5, false);
+      for (const sx of [1, -1]) cylAt(bd, [sx * .06, .45, .45 + .4], [sx * .14, .0, .45 - .1], .008, K);
+      g.userData.parts = { neck: { fn: v => { nk.rotation.x = v / 100 * .9; } }, rear: { fn: v => { bd.rotation.x = -v / 100 * .75; } } };
+      g.userData.grab = { reinL: grabHold(bd, [.11, .5, .48], [1, 0, 0], '左缰绳', .03), reinR: grabHold(bd, [-.11, .5, .48], [1, 0, 0], '右缰绳', .03) };
+    } },
+  carriage: { name: '马车', cat: 'v', pal: [['木色', '#7A4E33'], ['黑漆', '#2A2C30'], ['红漆', '#8E2F2A']], col: '#7A4E33',
+    seats: [['车夫座', [0, .95, 1.25], 0, 0, .55], ['车厢左', [.4, .72, -.5], 0, 0, .35], ['车厢右', [-.4, .72, -.5], 0, 0, .35]],
+    build(g, d) {
+      const B = mat(d.col || '#7A4E33'), K = mat('#26272A'), I = mat('#8E2F2A');
+      bx(g, 1.6, .1, 2.2, 0, .6, -.2, B); bx(g, 1.7, .08, 2.4, 0, 2.0, -.2, B); for (const sx of [1, -1]) { for (const z of [.85, -1.25]) bx(g, .08, 1.4, .08, sx * .8, 1.3, z, B); bx(g, .06, .9, 2.0, sx * .82, 1.05, -.2, B); }
+      bx(g, 1.5, .06, .06, 0, 1.9, .85, B); bx(g, 1.5, .5, .06, 0, 1.5, -1.25, B); bx(g, 1.2, .1, .5, 0, .72, -.5, I); bx(g, 1.2, .5, .1, 0, 1.0, -1.05, I);
+      bx(g, 1.4, .1, .5, 0, .95, 1.25, B); bx(g, 1.4, .06, .8, 0, .72, 1.0, B);
+      for (const sx of [1, -1]) { const w = new THREE.Mesh(new THREE.TorusGeometry(.7, .05, 8, 28), B); w.rotation.y = Math.PI / 2; w.position.set(sx * .95, .7, -.1); g.add(w); const hb = cyl(.1, .24, K, 10); hb.rotation.z = Math.PI / 2; hb.position.set(sx * .95, .7, -.1); g.add(hb); for (let i = 0; i < 4; i++) { const s = bx(g, .04, 1.4, .04, sx * .95, .7, -.1, B); s.rotation.x = i * Math.PI / 4; } beam(g, [sx * .45, .7, 1.1], [sx * .45, .9, 3.4], .05, B); }
+      bx(g, 1.0, .05, .05, 0, .9, 3.4, B);
+    } },
+  /* ===== 地形·自然 (cat 'e') ===== */
+  slope: { name: '山坡', cat: 'e', pal: GRASSPAL, col: '#6E9B4E', seeded: true, dims: [['w', '宽', 3, 60, 14, 'm'], ['dp', '长（坡有多长）', 3, 60, 14, 'm'], ['hh', '高（坡顶有多高）', .5, 30, 4, 'm']],
+    build(g, d) { heightMesh(g, d.w || 14, d.dp || 14, (u, v) => { const t = Math.min(1, v * 1.15); return (d.hh || 4) * (t * t * (3 - 2 * t)); }, d, 48); } },
+  mound: { name: '土丘', cat: 'e', pal: GRASSPAL, col: '#6E9B4E', seeded: true, dims: [['w', '宽', 3, 60, 12, 'm'], ['dp', '深', 3, 60, 12, 'm'], ['hh', '高', .5, 30, 3, 'm']],
+    build(g, d) { heightMesh(g, d.w || 12, d.dp || 12, (u, v) => { const r = Math.min(1, Math.hypot(u - .5, v - .5) * 2); const t = 1 - r; return (d.hh || 3) * t * t * (3 - 2 * t); }, d, 48); } },
+  water: { name: '水面', cat: 'e', pal: WATERPAL, col: '#4F93B8', seeded: true, dims: [['w', '宽', 2, 80, 14, 'm'], ['dp', '深', 2, 80, 14, 'm']],
+    build(g, d) {
+      const w = d.w || 14, dp = d.dp || 14, c = d.col || '#4F93B8', r = rng(d.seed || 5), dk = new THREE.Color(c).multiplyScalar(.45);
+      const bs = bx(g, w, .03, dp, 0, .015, 0, mat('#' + dk.getHexString(), { roughness: .6 })); bs.name = 'noShadow';
+      const sf = new THREE.Mesh(new THREE.BoxGeometry(w, .02, dp), new THREE.MeshStandardMaterial({ color: c, transparent: true, opacity: .62, roughness: .12, metalness: .15, depthWrite: false })); sf.position.y = .13; sf.name = 'noShadow'; g.add(sf);
+      const wl = new THREE.MeshBasicMaterial({ color: '#F4FAFF', transparent: true, opacity: .55, depthWrite: false });
+      for (let i = 0; i < Math.round(w * dp / 9); i++) { const R = .25 + r() * .5, ring = new THREE.Mesh(new THREE.TorusGeometry(R, .012, 4, 24), wl); ring.rotation.x = Math.PI / 2; ring.position.set((r() - .5) * (w - 1.5), .15, (r() - .5) * (dp - 1.5)); ring.scale.y = .6; ring.name = 'noShadow'; g.add(ring); }
+    } },
+  rocks: { name: '石头', cat: 'e', pal: ROCKPAL, col: '#8E877C', seeded: true, n: ['石头数', 1, 40, 9, '块'], len: ['散开的范围', .3, 12, 2.2, 'm'], dims: [['hh', '石头大小', .3, 3, 1, '倍']],
+    build(g, d) {
+      const n = d.n || 9, R = d.len || 2.2, r = rng(d.seed || 3), M = stone(d.col || '#8E877C'), K = d.hh || 1;
+      for (let i = 0; i < n; i++) {
+        const s = (.14 + r() * r() * .8) * K, a = r() * 6.283, rr = n === 1 ? 0 : Math.sqrt(r()) * R, m = new THREE.Mesh(rockGeo((d.seed || 3) + i * 7, 1), M);
+        m.scale.set(s * (1 + r() * .5), s * (.6 + r() * .4), s * (1 + r() * .4)); m.position.set(Math.cos(a) * rr, s * .5, Math.sin(a) * rr); m.rotation.y = r() * 6.28; g.add(m);
+      }
+    } },
+  grass: { name: '草地', cat: 'e', pal: GRASSPAL, col: '#6E9B4E', seeded: true, dims: [['w', '宽', 2, 60, 12, 'm'], ['dp', '深', 2, 60, 12, 'm']],
+    build(g, d) {
+      const w = d.w || 12, dp = d.dp || 12, c = d.col || '#6E9B4E', r = rng(d.seed || 9), n = Math.min(4000, Math.round(w * dp * 14));
+      const pt = bx(g, w, .03, dp, 0, .015, 0, mat(c, { roughness: 1 })); pt.name = 'noShadow';
+      const im = new THREE.InstancedMesh(new THREE.ConeGeometry(.025, .28, 3), mat(lite(c, -.0 + .0)), n), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+      for (let i = 0; i < n; i++) { const s = .6 + r() * .9; e.set((r() - .5) * .4, r() * 6.28, (r() - .5) * .4); q.setFromEuler(e); m.compose(new V3((r() - .5) * w, .14 * s, (r() - .5) * dp), q, new V3(s, s, s)); im.setMatrixAt(i, m); }
+      im.castShadow = false; im.name = 'noShadow'; g.add(im);
+    } },
+  campfire: { name: '篝火', cat: 'e', seeded: true,
+    build(g, d) {
+      const Wd = mat('#4A3426'), r = rng(d.seed || 4);
+      for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283, lg = cyl(.06, .75, Wd, 8); lg.rotation.z = Math.PI / 2; lg.rotation.y = a; lg.position.set(0, .1 + (i % 2) * .07, 0); lg.rotation.x = .25; g.add(lg); }
+      for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283, st = new THREE.Mesh(rockGeo(i + 9, 1), stone('#7A746A')); st.scale.set(.12, .1, .12); st.position.set(Math.cos(a) * .55, .06, Math.sin(a) * .55); g.add(st); }
+      for (const [x, z, rad, h, col, op] of [[0, 0, .2, .85, '#FF8A2B', .6], [.14, .06, .13, .6, '#FF8A2B', .6], [-.12, -.08, .14, .65, '#FF8A2B', .6], [0, .1, .13, .55, '#FFC247', .7], [0, 0, .09, .45, '#FFF0A8', .85]]) { const f = new THREE.Mesh(new THREE.ConeGeometry(rad, h, 8), glow(col, op)); f.position.set(x, .22 + h / 2, z); f.rotation.set((r() - .5) * .3, 0, (r() - .5) * .3); f.name = 'noShadow'; g.add(f); }
+    } },
+  tent: { name: '帐篷', cat: 'e', pal: [['橙', '#D9772B'], ['绿', '#5E7F4A'], ['蓝', '#2F6FA8'], ['米白', '#D8CDB0']], col: '#D9772B',
+    build(g, d) {
+      const M = mat(d.col || '#D9772B', { side: THREE.DoubleSide }), Dk = mat('#26272A'), sh = new THREE.Shape(); sh.moveTo(-1.1, 0); sh.lineTo(0, 1.4); sh.lineTo(1.1, 0); sh.closePath();
+      const tt = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 2.2, bevelEnabled: false }), M); tt.geometry.translate(0, 0, -1.1); g.add(tt);
+      const door = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([new V3(-.45, 0, 0), new V3(0, 1.0, 0), new V3(.45, 0, 0)].map(p => new THREE.Vector2(p.x, p.y)))), Dk); door.position.set(0, .005, 1.105); g.add(door);
+      for (const sx of [1, -1]) beam(g, [sx * 1.1, 0, 1.1], [sx * 1.7, 0, 1.9], .03, Dk);
+    } },
+  log: { name: '倒木·树桩', cat: 'e', seeded: true,
+    build(g, d) {
+      const Wd = mat('#6A4A32'), Cr = mat('#C9A878'); const lg = cyl(.24, 3.2, Wd, 12); lg.rotation.z = Math.PI / 2; lg.position.set(0, .24, 0); g.add(lg);
+      for (const sx of [1, -1]) { const e = cyl(.2, .02, Cr, 12); e.rotation.z = Math.PI / 2; e.position.set(sx * 1.6, .24, 0); g.add(e); }
+      const st = cyl(.34, .5, Wd, 14); st.position.set(2.3, .25, .6); g.add(st); const top = cyl(.32, .02, Cr, 14); top.position.set(2.3, .5, .6); g.add(top);
+    } },
+  rain: { name: '雨', cat: 'a', pal: [['雨', '#B8C8DC']], col: '#B8C8DC', seeded: true, n: ['雨丝数', 200, 6000, 1500, '条'], len: ['范围', 4, 40, 12, 'm'], place: [0, 0],
+    build(g, d) {
+      const n = d.n || 1500, R = d.len || 12, r = rng(d.seed || 5), pos = new Float32Array(n * 6);
+      for (let i = 0; i < n; i++) { const x = (r() - .5) * R * 2, y = r() * R * .8, z = (r() - .5) * R * 2; pos.set([x, y, z, x - .06, y - .55, z], i * 6); }
+      const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.BufferAttribute(pos, 3)); const ls = new THREE.LineSegments(ge, new THREE.LineBasicMaterial({ color: d.col || '#B8C8DC', transparent: true, opacity: .55, depthWrite: false })); ls.frustumCulled = false; ls.name = 'noShadow'; g.add(ls);
+    } },
+  snow: { name: '雪', cat: 'a', pal: [['雪', '#F4F8FC']], col: '#F4F8FC', seeded: true, n: ['雪花数', 200, 6000, 1500, '朵'], len: ['范围', 4, 40, 12, 'm'], place: [0, 0],
+    build(g, d) {
+      const n = d.n || 1500, R = d.len || 12, r = rng(d.seed || 6), pos = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) pos.set([(r() - .5) * R * 2, r() * R * .8, (r() - .5) * R * 2], i * 3);
+      const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.BufferAttribute(pos, 3)); const pt = new THREE.Points(ge, new THREE.PointsMaterial({ color: d.col || '#F4F8FC', size: 4, sizeAttenuation: false, transparent: true, opacity: .85, depthWrite: false })); pt.frustumCulled = false; pt.name = 'noShadow'; g.add(pt);
+    } },
+  /* ===== 电脑、行李箱、书、酒瓶、伞（生活物件）===== */
+  laptop: { name: '笔记本电脑', cat: 'o', initOpen: { lid: 105, tx: 50, ty: 50 }, grip: [.0, -.1, 0],
+    parts: [['lid', '屏幕开合（0 合上，105 正常打开）', 130, '°'], ['tx', '敲键盘·左右位置', 100, '%'], ['ty', '敲键盘·前后位置（0 最上一排，100 最下一排）', 100, '%'], ['tap', '手指按下去（0 悬着，100 按到键上）', 100, '%']], partsTitle: '笔记本（先在下面「手去按」选一只手去敲键盘，再调位置和按下）',
+    grabText(d, k, hw) { return ((d.open && d.open.tap) || 0) >= 50 ? hw + '食指按在笔记本键盘上，敲下一个键' : hw + '食指悬在笔记本键盘上方，准备敲键'; },
+    build(g, d) {
+      const S = mat('#9AA1A9', { metalness: .5, roughness: .4 }), K = mat('#26292E'), Kc = mat('#3A3E44');
+      bx(g, .32, .014, .22, 0, .007, 0, S); bx(g, .28, .002, .095, 0, .015, -.03, K);
+      for (let r = 0; r < 4; r++) for (let c = 0; c < 11; c++) bx(g, .02, .003, .018, -.125 + c * .025, .0175, -.07 + r * .022, Kc); bx(g, .1, .002, .06, 0, .0145, .07, mat('#7E858D'));
+      const lg = new THREE.Group(); lg.position.set(0, .014, -.11); g.add(lg); bx(lg, .32, .008, .22, 0, 0, .11, S); bx(lg, .3, .002, .2, 0, -.0045, .11, mat('#4A78B0', { emissive: '#4A78B0', emissiveIntensity: .55 }));
+      const st = { tx: 50, ty: 50, tap: 0 }, gr = { keys: { p: new V3(), dir: new V3(0, 1, 0), kind: 'press', label: '键盘' } }, ref = () => gr.keys.p.set((st.tx - 50) / 50 * .125, .0195 - st.tap / 100 * .003, -.07 + st.ty / 100 * .066);
+      ref(); g.userData.grab = gr;
+      g.userData.parts = { lid: { fn: v => { lg.rotation.x = -v * D; } }, tx: { fn: v => { st.tx = v; ref(); } }, ty: { fn: v => { st.ty = v; ref(); } }, tap: { fn: v => { st.tap = v; ref(); } } };
+    } },
+  pc: { name: '台式电脑', cat: 'o', initOpen: { tx: 50, ty: 50 },
+    parts: [['tx', '敲键盘·左右位置', 100, '%'], ['ty', '敲键盘·前后位置', 100, '%'], ['tap', '手指按下去（0 悬着，100 按到键上）', 100, '%']], partsTitle: '键盘（先在下面「手去按」选一只手去敲，再调位置和按下）',
+    grabText(d, k, hw) { return ((d.open && d.open.tap) || 0) >= 50 ? hw + '食指按在键盘上敲下一个键' : hw + '食指悬在键盘上方，准备敲键'; },
+    build(g, d) {
+      const K = mat('#26292E'), Kc = mat('#3A3E44'), S = mat('#C8CDD3', { metalness: .4 });
+      bx(g, .6, .36, .03, 0, .28, -.03, K); bx(g, .56, .31, .004, 0, .28, -.012, mat('#4A78B0', { emissive: '#4A78B0', emissiveIntensity: .6 })); bx(g, .06, .16, .04, 0, .1, -.05, S); bx(g, .24, .015, .18, 0, .0075, -.05, S);
+      bx(g, .2, .4, .42, .55, .2, -.05, mat('#2E3238')); bx(g, .46, .018, .15, 0, .009, .24, K); for (let r = 0; r < 4; r++) for (let c = 0; c < 15; c++) bx(g, .026, .004, .026, -.19 + c * .027, .02, .19 + r * .03, Kc);
+      bx(g, .06, .02, .1, .35, .01, .24, K);
+      const st = { tx: 50, ty: 50, tap: 0 }, gr = { keys: { p: new V3(), dir: new V3(0, 1, 0), kind: 'press', label: '键盘' } }, ref = () => gr.keys.p.set((st.tx - 50) / 50 * .19, .024 - st.tap / 100 * .004, .19 + st.ty / 100 * .09);
+      ref(); g.userData.grab = gr; g.userData.parts = { tx: { fn: v => { st.tx = v; ref(); } }, ty: { fn: v => { st.ty = v; ref(); } }, tap: { fn: v => { st.tap = v; ref(); } } };
+    } },
+  suitcase: { name: '行李箱', cat: 'o', col: '#2F6FA8', pal: CARPAL, initOpen: { pull: 70 }, parts: [['pull', '拉杆拉出多少', 100, '%']], partsTitle: '拉杆（每一帧可以不一样）',
+    grabText(d, k, hw) { return hw + (k === 'bar' ? '握着行李箱的拉杆' : '提着行李箱的提手'); },
+    build(g, d) {
+      const B = mat(d.col || '#2F6FA8'), K = mat('#26272A'), C = chrome(); bx(g, .46, .68, .26, 0, .46, 0, B); for (const sx of [1, -1]) { const w = cyl(.04, .03, K, 10); w.rotation.z = Math.PI / 2; w.position.set(sx * .19, .04, -.08); g.add(w); }
+      bx(g, .14, .04, .03, 0, .82, .0, K); const br = new THREE.Group(); br.position.set(0, .8, -.06); g.add(br); for (const sx of [1, -1]) bx(br, .02, .5, .02, sx * .14, .25, 0, C); const bar = bx(br, .34, .03, .03, 0, .5, 0, K);
+      g.userData.parts = { pull: { fn: v => { br.position.y = .8 - .45 + v / 100 * .45; br.scale.y = .3 + .7 * v / 100; } } };
+      g.userData.grab = { bar: grabHold(br, [0, .5, 0], [1, 0, 0], '拉杆', .03), top: { p: new V3(0, .84, 0), dir: new V3(1, 0, 0), kind: 'hold', label: '提手', palm: .03 } };
+    } },
+  book: { name: '书', cat: 'o', initOpen: { open: 0 }, parts: [['open', '翻开（0 合上，160 摊开）', 170, '°']], partsTitle: '翻书（每一帧可以不一样）',
+    build(g, d) {
+      const C = mat('#7A2F2F'), P = mat('#EDE6D4'); bx(g, .15, .03, .22, 0, .015, 0, P); bx(g, .152, .006, .222, 0, .003, 0, C); bx(g, .006, .035, .222, -.074, .015, 0, C);
+      const lid = new THREE.Group(); lid.position.set(-.075, .033, 0); g.add(lid); bx(lid, .15, .006, .222, .075, .003, 0, C); bx(lid, .142, .02, .214, .075, -.008, 0, P);
+      g.userData.parts = { open: { fn: v => { lid.rotation.z = Math.min(v, 175) * D; } } };
+    } },
+  bottle: { name: '酒瓶', cat: 'o', carry: 'hand', grip: [.04, -.105, 0], pose: '握杯', rest: { lift: .12, rx: -Math.PI / 2 }, col: '#3E6E4E', pal: [['绿', '#3E6E4E'], ['棕', '#6A3E22'], ['透明', '#C8DCE0']],
+    build(g, d) {
+      const B = mat(d.col || '#3E6E4E', { roughness: .2, metalness: .1 }); const b = cyl(.04, .2, B, 14); b.rotation.x = Math.PI / 2; g.add(b);
+      const sh = new THREE.Mesh(new THREE.CylinderGeometry(.016, .04, .06, 14), B); sh.rotation.x = Math.PI / 2; sh.position.z = .13; g.add(sh); const nk = cyl(.016, .09, B, 10); nk.rotation.x = Math.PI / 2; nk.position.z = .2; g.add(nk);
+      const cp = cyl(.018, .02, mat('#C0392B'), 10); cp.rotation.x = Math.PI / 2; cp.position.z = .25; g.add(cp); const lb = cyl(.0415, .08, mat('#EDE6D4'), 14); lb.rotation.x = Math.PI / 2; g.add(lb);
+      g.userData.grab = { body: { p: new V3(0, 0, .0), dir: new V3(0, 0, 1), kind: 'hold', label: '瓶身', palm: .04, pose: '握杯' }, neck: { p: new V3(0, 0, .2), dir: new V3(0, 0, 1), kind: 'hold', label: '瓶颈', palm: .02 } };
+    } },
+  umbrella: { name: '伞', cat: 'o', carry: 'hand', grip: [.03, -.105, 0], initOpen: { open: 100 }, parts: [['open', '撑开（0 收起，100 撑开）', 100, '%']], partsTitle: '撑伞（每一帧可以不一样）', rest: { lift: .45, rx: -Math.PI / 2 }, col: '#26272A', pal: CARPAL,
+    build(g, d) {
+      const K = mat('#26272A'), C = chrome(), cv = mat(d.col || '#26272A', { side: THREE.DoubleSide, flatShading: true });
+      const sh = cyl(.008, .9, C, 8); sh.rotation.x = Math.PI / 2; sh.position.z = .3; g.add(sh); const hk = new THREE.Mesh(new THREE.TorusGeometry(.04, .01, 6, 12, Math.PI), K); hk.position.set(.04, 0, -.15); hk.rotation.x = Math.PI / 2; hk.rotation.z = Math.PI; g.add(hk);
+      const hd = cyl(.017, .14, mat('#5A3A26'), 8); hd.rotation.x = Math.PI / 2; hd.position.z = -.02; g.add(hd);
+      const cn = new THREE.Group(); cn.position.z = .55; g.add(cn); const dome = new THREE.Mesh(new THREE.SphereGeometry(.55, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), cv); dome.rotation.x = Math.PI / 2; dome.scale.set(1, .5, 1); cn.add(dome);
+      g.userData.parts = { open: { fn: v => { const k = .1 + .9 * v / 100; cn.scale.set(k, k, 1 + (1 - k) * .6); } } };
+      g.userData.grab = { handle: { p: new V3(0, 0, -.02), dir: new V3(0, 0, 1), kind: 'hold', label: '伞柄', palm: .03 } };
+    } },
+});
+function heightMesh(g, w, dp, hf, d, N) {
+  const nx = N, nz = N, H = [], r = rng(d.seed || 1), ph = [r() * 6, r() * 6, r() * 6, r() * 6];
+  const hh = d.hh || 3, col = d.col || '#6E9B4E';
+  for (let j = 0; j <= nz; j++) { H[j] = []; for (let i = 0; i <= nx; i++) { const u = i / nx, v = j / nz, edge = Math.min(1, Math.min(u, 1 - u, v, 1 - v) * 6); H[j][i] = Math.max(0, hf(u, 1 - v) + (Math.sin(u * 9 + ph[0]) * Math.sin(v * 8 + ph[1]) * .06 + Math.sin(u * 21 + ph[2]) * Math.sin(v * 17 + ph[3]) * .025) * hh * Math.min(1, edge)); } }
+  const pos = [], idx = [], P = (i, j) => pos.length / 3;
+  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) pos.push((i / nx - .5) * w, H[j][i], (j / nz - .5) * dp);
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, e = c + 1; idx.push(a, c, b, b, c, e); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+  g.add(new THREE.Mesh(geo, mat(col, { flatShading: true, roughness: 1 })));
+  // skirt down to the ground on the four sides
+  const sp = [], si = [], ring = []; for (let i = 0; i <= nx; i++) ring.push([i, 0]); for (let j = 1; j <= nz; j++) ring.push([nx, j]); for (let i = nx - 1; i >= 0; i--) ring.push([i, nz]); for (let j = nz - 1; j >= 1; j--) ring.push([0, j]);
+  ring.forEach(([i, j], k) => { sp.push((i / nx - .5) * w, H[j][i], (j / nz - .5) * dp, (i / nx - .5) * w, 0, (j / nz - .5) * dp); });
+  const m = ring.length; for (let k = 0; k < m; k++) { const a = k * 2, b = ((k + 1) % m) * 2; si.push(a, a + 1, b, b, a + 1, b + 1); }
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); sg.setIndex(si); sg.computeVertexNormals();
+  g.add(new THREE.Mesh(sg, mat('#' + new THREE.Color(col).lerp(new THREE.Color('#6B5640'), .6).getHexString(), { side: THREE.DoubleSide, flatShading: true, roughness: 1 })));
+}
 // clean = the plain version for the video model: glow/atmosphere props are left out, the light bow becomes a plain bow
 const CLEAN_CATS = { a: 1, k: 1 }, cleanHides = d => { const def = PROPS[d.type]; return !!(def && CLEAN_CATS[def.cat] && d.type !== 'guanggong'); };
 function buildProp(d, clean) {
@@ -1392,6 +1763,7 @@ function addProp(type, opts) {
   if (def.seeded) d.seed = Math.floor(Math.random() * 1e9);
   if (def.trail) d.trail = true;
   if (def.col && !d.col) d.col = def.col;
+  if (def.initOpen && !d.open) d.open = Object.assign({}, def.initOpen);
   const Pr = buildProp(d), t = orbit.target; props.push(Pr);
   const P = sel && sel.type === 'joint' ? sel.P : null;
   if (def.carry === 'hand' && P && !(opts && opts.ground)) { const busy = hd => props.some(x => x !== Pr && x.d.attach && x.d.attach.person === P.d.id && x.d.attach.hand === hd); attachTo(Pr, P, busy('r') && !busy('l') ? 'l' : 'r'); return Pr; }
@@ -1411,11 +1783,16 @@ function addProp(type, opts) {
   if (def.sky) { const v = new V3().subVectors(t, persp.position).setY(0); if (v.lengthSq() < 1e-6) v.set(0, 0, -1); v.normalize(); const cp = persp.position; Pr.obj.position.set(def.sky[0] ? t.x + v.x * def.sky[0] : cp.x, def.sky[0] ? def.sky[1] : cp.y, def.sky[0] ? t.z + v.z * def.sky[0] : cp.z); return Pr; }
   if (type === 'mount') { const v = new V3().subVectors(t, persp.position).setY(0).normalize(); Pr.obj.position.set(t.x + v.x * 150, -20, t.z + v.z * 150); return Pr; }
   else if (type === 'cliff') { Pr.obj.position.set(t.x, 0, t.z - 3); return Pr; }
-  else if (def.cat === 'o' || def.cat === 'm' || def.cat === 'x') {
+  else if (def.cat === 'o' || def.cat === 'm' || def.cat === 'x' || def.cat === 'v' || def.cat === 'e') {
     Pr.obj.position.set(t.x, 0, t.z);
+    if (def.cat === 'v' || def.cat === 'e') { // vehicles and terrain: on the ground in front of the camera's target, facing the camera's right so the side shows; big ones set back
+      const big = ['airliner', 'hsr', 'bus', 'cessna', 'heli'].includes(type); Pr.obj.rotation.y = big || type === 'slope' ? 0 : Math.PI / 2; if (type === 'slope') Pr.obj.rotation.y = Math.PI;
+      if (type === 'boat') { const w = props.find(x => x !== Pr && x.d.type === 'water'); if (w) { Pr.obj.position.x = w.obj.position.x; Pr.obj.position.z = w.obj.position.z; Pr.obj.position.y = .06; } }
+      if (type === 'water') Pr.obj.position.y = 0;
+    }
     const rails = props.find(x => x !== Pr && x.d.type === 'rails');
-    if (type === 'train' && rails) { Pr.obj.position.copy(rails.obj.position); Pr.obj.position.y += .29; Pr.obj.quaternion.copy(rails.obj.quaternion); }
-    else if (type === 'train' || type === 'rails') Pr.obj.position.x = t.x + 4;
+    if ((type === 'train' || type === 'hsr') && rails) { Pr.obj.position.copy(rails.obj.position); Pr.obj.position.y += .29; Pr.obj.quaternion.copy(rails.obj.quaternion); }
+    else if (type === 'train' || type === 'rails' || type === 'hsr') Pr.obj.position.x = t.x + 4;
     if (type === 'phone') { Pr.obj.position.y = .005; Pr.obj.rotation.z = Math.PI / 2; }
     if (type === 'car' || type === 'bed' || type === 'sofa') Pr.obj.position.x = t.x + (P ? 1.6 : 0);
     return Pr;
@@ -1521,10 +1898,16 @@ const FXCOL = [['蓝', '#7FC8FF'], ['金', '#FFD36A'], ['红', '#FF5A45'], ['紫
 function fxInspector(el, Pr, def) {
   const box = h('div', { class: 'sliders' }), re = () => rebuildProp(Pr);
   if (def.len) { const [lab, mn, mx, dv, u] = def.len; box.appendChild(slider(lab, mn, mx, mx > 20 ? .5 : .05, () => Pr.d.len || dv, v => { Pr.d.len = v; re(); }, v => (+v).toFixed(v < 10 ? 2 : 1) + u)); }
-  if (def.n) { const [lab, mn, mx, dv] = def.n; box.appendChild(slider(lab, mn, mx, 1, () => Pr.d.n || dv, v => { Pr.d.n = v; re(); }, v => v + '把')); }
+  if (def.n) { const [lab, mn, mx, dv, u] = def.n; box.appendChild(slider(lab, mn, mx, 1, () => Pr.d.n || dv, v => { Pr.d.n = v; re(); }, v => v + (u || '把'))); }
+  for (const [k, lab, mn, mx, dv, u] of def.dims || []) box.appendChild(slider(lab, mn, mx, mx > 20 ? .5 : .1, () => Pr.d[k] || dv, v => { Pr.d[k] = v; re(); }, v => (+v).toFixed(1) + u));
   if (def.grow) box.appendChild(slider('长出来多少', 5, 100, 5, () => Math.round((Pr.d.t == null ? 1 : Pr.d.t) * 100), v => { Pr.d.t = v / 100; re(); }, v => v + '%'));
-  el.appendChild(h('section', {}, [h('h3', { text: '大小' }), box]));
-  if (def.cat === 'k' || def.cat === 'a') {
+  if (box.children.length) el.appendChild(h('section', {}, [h('h3', { text: '大小' }), box]));
+  if (def.pal) {
+    const row = h('div', { class: 'swatches' }), cur = Pr.d.col || def.col || def.pal[0][1];
+    def.pal.forEach(([n, c]) => row.appendChild(h('button', { class: 'sw', title: n, 'aria-pressed': String(cur === c), style: 'background:' + c, onclick: () => { Pr.d.col = c; re(); renderInspector(); commit(); } })));
+    const nm = (def.pal.find(x => x[1] === cur) || [colorWord(cur)])[0];
+    el.appendChild(h('section', {}, [h('h3', { text: '颜色（现在是' + nm + '）' }), row].concat(def.cat === 'v' || def.cat === 'o' ? [h('div', { class: 'tip', text: '提示词里想写出颜色，用上面的「改名」，比如叫「红色' + def.name + '」。' })] : [])));
+  } else if (def.cat === 'k' || def.cat === 'a') {
     const row = h('div', { class: 'swatches' });
     FXCOL.forEach(([n, c]) => row.appendChild(h('button', { class: 'sw', title: n, 'aria-pressed': String((Pr.d.col || def.col) === c), style: 'background:' + c, onclick: () => { Pr.d.col = c; re(); renderInspector(); commit(); } })));
     el.appendChild(h('section', {}, [h('h3', { text: '颜色（描述里会写成「' + fxColWord(Pr.d.col || def.col) + '色' + propName(Pr.d) + '」）' }), row,
@@ -1552,7 +1935,27 @@ function dupPerson(P) {
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 let down = null, gizmoUsed = false;
 tc.addEventListener('dragging-changed', e => { orbit.enabled = !e.value && !topView; orbitTop.enabled = !e.value && topView; if (e.value) gizmoUsed = true; });
+// a vehicle / bed / chair that is dragged takes the people sitting on it along (switch off in its inspector)
+let rideRef = null;
+function ridersOf(Pr) {
+  const df = PROPS[Pr.d.type]; if (!df.seats || Pr.d.attach) return []; Pr.obj.updateMatrixWorld(true); const out = [];
+  for (const P of people) for (const st of df.seats) {
+    const w = Pr.obj.localToWorld(new V3(...st[1])), r = P.root.position, s = P.S.s;
+    if (Math.hypot(r.x - w.x, r.z - w.z) < .3 * s && Math.abs(r.y - w.y - (st[3] === 'lie' ? .13 : st[3] === 'lotus' ? .21 : .09) * s) < .2) { out.push(P); break; }
+  }
+  return out;
+}
+tc.addEventListener('dragging-changed', e => {
+  if (e.value && sel && sel.type === 'prop' && sel.Pr.d.rideAlong !== false) {
+    const rs = ridersOf(sel.Pr); sel.Pr.obj.updateMatrixWorld(true);
+    rideRef = rs.length ? { Pr: sel.Pr, m0: sel.Pr.obj.matrixWorld.clone(), riders: rs.map(P => { P.root.updateMatrix(); return { P, m: P.root.matrix.clone() }; }) } : null;
+  } else if (!e.value) rideRef = null;
+});
 tc.addEventListener('objectChange', () => {
+  if (rideRef && sel && sel.Pr === rideRef.Pr) {
+    rideRef.Pr.obj.updateMatrixWorld(true); const dl = rideRef.Pr.obj.matrixWorld.clone().multiply(rideRef.m0.clone().invert());
+    for (const { P, m } of rideRef.riders) { const M = dl.clone().multiply(m), sc = new V3(); M.decompose(P.root.position, P.root.quaternion, sc); }
+  }
   if (sel && sel.type === 'joint') releaseArm(sel.P, sel.joint);
   if (sel && sel.type === 'joint' && mode === 'ik' && ENDS[sel.joint]) solveIK(sel.P, sel.joint, ikProxy.position);
   if (anyGrab()) applyGrabsEditor();
@@ -1584,7 +1987,7 @@ function fillAdd(el, cat) {
   el.innerHTML = '';
   for (const k in PROPS) if (PROPS[k].cat === cat) { const b = document.createElement('button'); b.textContent = PROPS[k].name; b.onclick = () => { const Pr = addProp(k); select({ type: 'prop', Pr }); commit(); }; el.appendChild(b); }
 }
-fillAdd($('#addWeapons'), 'w'); fillAdd($('#addDetail'), 'q'); fillAdd($('#addScene'), 's'); fillAdd($('#addFx'), 'f'); fillAdd($('#addLife'), 'o'); fillAdd($('#addBuild'), 'b'); fillAdd($('#addGu'), 'x'); fillAdd($('#addSkill'), 'k'); fillAdd($('#addGiant'), 'g'); fillAdd($('#addSky'), 'a');
+fillAdd($('#addWeapons'), 'w'); fillAdd($('#addDetail'), 'q'); fillAdd($('#addScene'), 's'); fillAdd($('#addFx'), 'f'); fillAdd($('#addLife'), 'o'); fillAdd($('#addBuild'), 'b'); fillAdd($('#addGu'), 'x'); fillAdd($('#addSkill'), 'k'); fillAdd($('#addGiant'), 'g'); fillAdd($('#addSky'), 'a'); fillAdd($('#addVehicle'), 'v'); fillAdd($('#addNature'), 'e');
 $('#addM').onclick = () => { const P = addPerson('m'); select({ type: 'joint', P, joint: 'root' }); commit(); };
 $('#addF').onclick = () => { const P = addPerson('f'); select({ type: 'joint', P, joint: 'root' }); commit(); };
 const propName = d => d.label || PROPS[d.type].name;
@@ -1643,7 +2046,7 @@ function renderInspector() {
   }
   if (sel.type === 'prop') {
     const Pr = sel.Pr, def = PROPS[Pr.d.type];
-    el.appendChild(h('div', { class: 'jt' }, [h('b', { text: propName(Pr.d) }), h('span', { class: 'muted', text: def.cat === 'f' ? '破坏 / 特效' : def.cat === 'k' ? '技能特效' : def.cat === 'g' ? '巨兽' : def.cat === 'w' ? '兵器' : def.cat === 'b' ? '搭建' : def.cat === 'p' ? '照片场景' : def.cat === 'a' ? '天空·氛围' : '场景' })]));
+    el.appendChild(h('div', { class: 'jt' }, [h('b', { text: propName(Pr.d) }), h('span', { class: 'muted', text: def.cat === 'f' ? '破坏 / 特效' : def.cat === 'k' ? '技能特效' : def.cat === 'g' ? '巨兽' : def.cat === 'w' ? '兵器' : def.cat === 'b' ? '搭建' : def.cat === 'p' ? '照片场景' : def.cat === 'a' ? '天空·氛围' : def.cat === 'v' ? '交通工具' : def.cat === 'e' ? '地形·自然' : '场景' })]));
     el.appendChild(h('div', { class: 'row' }, [btn('改名', () => ask('它在戏里叫什么？（和提示词、参考图的名字一字不差，比如「山门」「石柱」）', propName(Pr.d)).then(v => { if (v == null) return; if (v && v !== def.name) Pr.d.label = v; else delete Pr.d.label; renderOutline(); renderInspector(); commit(); }))]));
     el.appendChild(h('section', {}, [h('h3', { text: '拖动方式' }), modeRow([['move', '移动'], ['rotate', '转动'], ['scale', '缩放']])]));
     if (Pr.d.set) el.appendChild(h('section', {}, [h('h3', { text: '属于布景「' + Pr.d.set + '」（每一帧都一样）' }), h('div', { class: 'row' }, [
@@ -1651,7 +2054,7 @@ function renderInspector() {
       btn('拆掉整套布景', () => { if (confirm('拆掉「' + Pr.d.set + '」整套布景（所有帧）？可以撤销')) removeSet(Pr.d.set); }, 'danger')])]));
     if (Pr.d.type === 'bwall') wallInspector(el, Pr);
     if (Pr.d.type === 'photo') photoInspector(el, Pr);
-    if (def.cat === 'k' || def.cat === 'g' || def.cat === 'a') fxInspector(el, Pr, def);
+    if (def.cat === 'k' || def.cat === 'g' || def.cat === 'a' || def.cat === 'e' || def.cat === 'v' || def.pal || def.dims) fxInspector(el, Pr, def);
     if (Pr.d.type === 'slab' || Pr.d.type === 'bldg') {
       const box = h('div', { class: 'sliders' }), re = () => rebuildProp(Pr);
       box.appendChild(slider('宽', 1, 40, .1, () => Pr.d.w || (Pr.d.type === 'slab' ? 6 : 10), v => { Pr.d.w = v; re(); }, v => (+v).toFixed(1) + 'm'));
@@ -1671,7 +2074,8 @@ function renderInspector() {
       for (const [k, n, mx, u] of def.parts) box.appendChild(slider(n, 0, mx, 1, () => (Pr.d.open && Pr.d.open[k]) || 0, v => { Pr.d.open = Object.assign({}, Pr.d.open, { [k]: v }); applyParts(Pr.obj, Pr.d); }, u ? v => Math.round(v) + u : undefined));
       el.appendChild(h('section', {}, [h('h3', { text: def.partsTitle || (def.parts[0][3] ? '拉弓（每一帧可以不一样，播放时弦慢慢拉开）' : '开合（每一帧可以不一样，播放时会慢慢打开）') }), box]));
     }
-    if (def.seats) el.appendChild(h('div', { class: 'tip', text: '让人坐上去：先选中人物，在右边「坐上去 / 躺上去」里点座位。' }));
+    if (def.seats) el.appendChild(h('section', {}, [h('div', { class: 'tip', text: '让人坐上去：先选中人物，在右边「坐上去 / 躺上去」里点座位。' }),
+      h('div', { class: 'row' }, [btn(Pr.d.rideAlong === false ? '拖动它时：车上的人不跟着走' : '拖动它时：车上的人跟着走', () => { Pr.d.rideAlong = Pr.d.rideAlong === false ? true : false; renderInspector(); commit(); }, Pr.d.rideAlong === false ? '' : 'on')])]));
     if (def.cat === 'w' || def.hold || def.carry) {
       const row = h('div', { class: 'row' });
       const P = Pr.d.attach ? people.find(x => x.d.id === Pr.d.attach.person) : null;
@@ -2443,11 +2847,12 @@ function wallInspector(el, Pr) {
 function seatPerson(P, Pr, seat) {
   const [, p, yaw, kind, floor] = seat, s = P.S.s;
   applyPose(P, PRESETS.find(x => x.name === (kind === 'lie' ? '躺' : kind === 'lotus' ? '打坐' : '坐')));
+  if (seat[6]) P.joints.spine.rotation.x += seat[6] * D; // lean forward (riders reach the bars)
   Pr.obj.updateMatrixWorld(true);
   const w = Pr.obj.localToWorld(new V3(p[0], p[1], p[2])), py = new THREE.Euler().setFromQuaternion(Pr.obj.getWorldQuaternion(new Q()), 'YXZ').y;
   P.root.rotation.set((kind === 'lie' ? -90 : 0) * D, py + yaw * D, 0, 'YXZ');
   P.root.position.set(w.x, w.y + (kind === 'lie' ? .13 : kind === 'lotus' ? .21 : .09) * s, w.z);
-  if (floor) { P.root.updateMatrixWorld(true); for (const [e, dx] of [['lAn', .12], ['rAn', -.12]]) solveIK(P, e, Pr.obj.localToWorld(new V3(p[0] + dx, floor + .08, p[2] + .55))); } // feet on the car floor, legs reaching forward
+  if (floor) { P.root.updateMatrixWorld(true); const ft = seat[5]; for (const [e, dx, k] of [['lAn', .12, 0], ['rAn', -.12, 1]]) solveIK(P, e, Pr.obj.localToWorld(ft ? new V3(...ft[k]) : new V3(p[0] + dx, floor + .08, p[2] + .55))); } // feet on the car floor, legs reaching forward
   toast(kind === 'lie' ? '躺上去了' : kind === 'lotus' ? '盘腿坐好了' : '坐上去了。腿、手可以接着调，比如把一条腿伸出车门');
 }
 function closeUp(P, j, low) {
@@ -3125,8 +3530,8 @@ function describeShot(ppl, cam, f, prs) {
         const tall = box.max.y - box.min.y > .4, around = info.some(a => inXZ(a.P.root.position, 0));
         if (t > .25 && t < .75 && off < .4 && tall && !around && !on.length) bits.push('隔在' + info[0].P.d.name + '和' + info[1].P.d.name + '之间'); }
     }
-    if (pdef.parts && !pdef.parts[0][3]) { const op = pdef.parts.filter(([k]) => ((Pr.d.open && Pr.d.open[k]) || 0) > 15).map(([, n]) => n === '开门' ? '门' : n); if (op.length) bits.push(op.join('、') + '开着'); }
-    for (const [a, st] of seated) bits.push(a.P.d.name + (st[3] === 'lie' ? '躺在上面' : st[0] ? '坐在' + st[0] : '坐在上面'));
+    if (pdef.parts && pdef.parts.some(x => !x[3])) { const op = pdef.parts.filter(([k, , , u]) => !u && ((Pr.d.open && Pr.d.open[k]) || 0) > 15).map(([, n]) => n === '开门' ? '门' : n); if (op.length) bits.push(op.join('、') + '开着'); }
+    for (const [a, st] of seated) bits.push(a.P.d.name + (st[3] === 'lie' ? '躺在上面' : /^(骑手|骑车|马背)$/.test(st[0]) ? '骑在' + name + '上' : st[0] ? '坐在' + st[0] + (/[座位头尾排]/.test(st[0].slice(-1)) ? '' : '位') : '坐在上面'));
     if (box.min.y > .6 && !fxLike) {
       const over = info.filter(a => { const hp = a.P.joints.head.getWorldPosition(new V3()); return ctr.y > hp.y + .2 && Math.hypot(ctr.x - hp.x, ctr.z - hp.z) < 1.2; });
       bits.push(over.length ? '悬在' + over.map(a => a.P.d.name).join('和') + '头顶上方' : '悬在半空');
@@ -3511,7 +3916,7 @@ ensureScenes(doc);
 syncAspect(); fit(); lastSnap = snap(); updUndo(); buildStrip(); renderOutline(); renderInspector(); persist();
 ensureModels(doc.frames).then(modelReady);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { snap(); store.set('pose3d.doc', doc); store.set('pose3d.cur', cur); flushProject(); } });
-window.__pose = { get people() { return people; }, solveIK, select, PRESETS, applyPose, addProp, addPerson, commit, get doc() { return doc; }, get props() { return props; }, get cur() { return cur; }, applyTemplate, TEMPLATES, persp, orbit, req, seatPerson, closeUp, PROPS, modelCache, deleteProp, rebuildProp, trailToggle, trailGet, frameInfo, bowState, HAND_POSES, setHand, showHand, handCurls, buildProp, attachTo, attachHip, setGrab, releaseGrab, applyGrabsEditor, splitSheath, grabWorld, applyPartsX: Pr => applyParts(Pr.obj, Pr.d) };
+window.__pose = { tc, get people() { return people; }, solveIK, select, PRESETS, applyPose, addProp, addPerson, commit, get doc() { return doc; }, get props() { return props; }, get cur() { return cur; }, applyTemplate, TEMPLATES, persp, orbit, req, seatPerson, closeUp, PROPS, modelCache, deleteProp, rebuildProp, trailToggle, trailGet, frameInfo, bowState, HAND_POSES, setHand, showHand, handCurls, buildProp, attachTo, attachHip, setGrab, releaseGrab, applyGrabsEditor, splitSheath, grabWorld, applyPartsX: Pr => applyParts(Pr.obj, Pr.d) };
 loop();
 </script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}))</script>
