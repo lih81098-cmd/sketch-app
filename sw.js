@@ -1,5 +1,5 @@
 // Offline cache: after the app has been opened once with network, it opens without network too.
-const V = 'sbk-v20';
+const V = 'sbk-v21';
 const CORE = ['./', './index.html', './pose.html', './vendor/three.module.min.js', './vendor/mp4-muxer.mjs', './vendor/loaders/GLTFLoader.js', './vendor/utils/BufferGeometryUtils.js', './vendor/OrbitControls.js', './vendor/TransformControls.js', './manifest.webmanifest', './icon-180.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
@@ -12,6 +12,10 @@ self.addEventListener('fetch', e => {
     // Newest version when online, cached copy when offline.
     e.respondWith(fetch(req).then(r => { const c = r.clone(); caches.open(V).then(ca => ca.put(req, c)); return r; })
       .catch(() => caches.match(req, { ignoreSearch: true }).then(hit => hit || caches.match('./index.html'))));
+    return;
+  }
+  if (url.origin === location.origin && url.pathname.includes('/episodes/')) {
+    e.respondWith(fetch(req).then(r => { if (r.ok) { const c = r.clone(); caches.open(V).then(ca => ca.put(req, c)); } return r; }).catch(() => caches.match(req)));
     return;
   }
   if (url.origin === location.origin || /fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) {

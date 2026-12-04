@@ -112,6 +112,8 @@ body.arrowing #camHint{display:none}
 #shotLine{display:flex;align-items:center;gap:8px;font-size:12px;min-height:22px;padding:0 4px;flex-wrap:wrap;justify-content:center}
 #shotLine .tag{color:var(--muted);flex:none}
 #shotDesc{color:var(--ink)}
+#noteRow{display:flex;align-items:center;gap:8px;font-size:12px;padding:0 4px;justify-content:center}
+#noteRow input{flex:1;max-width:760px;min-width:0;font-size:12px}
 #shotLine .btn{padding:2px 8px;font-size:11px}
 #axisWarn{color:#fff;background:#D9483B;border-radius:6px;padding:1px 8px}
 .fr i.ax{position:absolute;right:3px;bottom:3px;font-style:normal;font-size:11px;background:#D9483B;color:#fff;border-radius:4px;padding:0 4px}
@@ -246,6 +248,7 @@ body.playing #left,body.playing #right,body.playing #cambar,body.playing .facts,
       <span class="muted" id="camHint">左键转视角 · 右键平移 · 滚轮推拉</span>
     </div>
     <div id="shotLine"><span class="tag">镜头说明</span><span id="shotDesc">—</span><span id="axisWarn" hidden></span><button class="btn" id="copyDesc" title="复制这一帧的镜头说明，粘进视频提示词">复制</button></div>
+    <div id="noteRow"><span class="tag" style="color:var(--muted)">剧本原文</span><input id="noteIn" placeholder="这一帧对应的台词/动作（只做备忘，不会写进镜头说明）"></div>
   </section>
 
   <aside class="panel" id="right"></aside>
@@ -618,11 +621,11 @@ const PROPS = {
         g.userData.parts[k] = { o: pv, sign: -sx };
       }
     } },
-  phone: { name: '手机', cat: 'o', hold: true, initOpen: { tx: 50, ty: 50 }, grip: [.024, -.1, .012], parts: [['tx', '点屏幕·左右位置', 100, '%'], ['ty', '点屏幕·上下位置', 100, '%'], ['tap', '手指按下去（0 悬着，100 按到屏幕）', 100, '%']], partsTitle: '点手机屏幕（先在下面「手去按」选哪只手去点；每一帧可以不一样，手指滑到哪、按下去）', grabText(d, k, hw) { return ((d.open && d.open.tap) || 0) >= 50 ? hw + '食指点按在手机屏幕上' : hw + '食指悬在手机屏幕上方，马上要点下去'; }, build(g) {
-    bx(g, .009, .152, .072, 0, 0, 0, mat('#222428')); bx(g, .002, .138, .064, -.0052, 0, 0, mat('#4A78B0', { emissive: '#4A78B0', emissiveIntensity: .55 }));
+  phone: { name: '手机', cat: 'o', hold: true, initOpen: { tx: 50, ty: 50 }, grip: [.024, -.1, .012], parts: [['tx', '点屏幕·左右位置', 100, '%'], ['ty', '点屏幕·上下位置', 100, '%'], ['tap', '手指按下去（0 悬着，100 按到屏幕）', 100, '%'], ['scr', '屏幕（0 亮着，100 摔裂黑屏）', 100, '%']], stateText(d) { return ((d.open && d.open.scr) || 0) >= 50 ? '（屏幕摔裂、黑屏）' : ''; }, partsTitle: '点手机屏幕（先在下面「手去按」选哪只手去点；每一帧可以不一样，手指滑到哪、按下去）', grabText(d, k, hw) { return ((d.open && d.open.tap) || 0) >= 50 ? hw + '食指点按在手机屏幕上' : hw + '食指悬在手机屏幕上方，马上要点下去'; }, build(g) {
+    bx(g, .009, .152, .072, 0, 0, 0, mat('#222428')); const scr = bx(g, .002, .138, .064, -.0052, 0, 0, mat('#4A78B0', { emissive: '#4A78B0', emissiveIntensity: .55 })); const crk = []; for (const [a, z, r] of [[.0, .0, .7], [.03, .01, -.5], [-.03, -.012, .2], [.0, .02, 1.2]]) { const c = bx(g, .0015, .07, .002, -.0062, a, z, mat('#B8BCC2')); c.rotation.x = r; c.visible = false; crk.push(c); }
     // a fingertip can touch the screen: tx / ty = where on the screen, tap = pressing in
     const st = { tx: 50, ty: 50, tap: 0 }, gr = { screen: { p: new V3(-.0062, 0, 0), dir: new V3(1, 0, 0), kind: 'press', label: '屏幕' } }, ref = () => gr.screen.p.set(-.0062 + st.tap / 100 * .003, (50 - st.ty) / 50 * .06, (st.tx - 50) / 50 * .028);
-    g.userData.grab = gr; g.userData.parts = { tx: { fn: v => { st.tx = v; ref(); } }, ty: { fn: v => { st.ty = v; ref(); } }, tap: { fn: v => { st.tap = v; ref(); } } };
+    g.userData.grab = gr; g.userData.parts = { tx: { fn: v => { st.tx = v; ref(); } }, ty: { fn: v => { st.ty = v; ref(); } }, tap: { fn: v => { st.tap = v; ref(); } }, scr: { fn: v => { const k = v / 100; scr.material.emissiveIntensity = .55 * (1 - k); scr.material.color.set(k > .5 ? '#0E0F12' : '#4A78B0'); scr.material.emissive.set(k > .5 ? '#000000' : '#4A78B0'); crk.forEach(c => { c.visible = k > .5; }); } } };
   } },
   train: { name: '火车', cat: 'o', build(g) {
     const W = mat('#D5D9DE'), S = mat('#B23A3A'), K = mat('#2E3238'), Gw = mat('#3A4654', { roughness: .2 }), Hl = mat('#FFF6D8', { emissive: '#FFF6D8', emissiveIntensity: .9 }), L = 20;
@@ -2207,6 +2210,59 @@ Object.assign(PROPS, {
     const gl = new THREE.Mesh(new THREE.CylinderGeometry(.03, .026, .09, 12), new THREE.MeshStandardMaterial({ color: '#E8F0F4', transparent: true, opacity: .4 })); gl.position.set(-.05, .045, -.12); g.add(gl);
   } },
 });
+/* ============ 实验室 / 影视现场 ============ */
+const ledCol = v => new THREE.Color('#3FD97A').lerp(new THREE.Color('#F2C21A'), Math.min(1, v / 50)).lerp(new THREE.Color('#E8321E'), Math.max(0, Math.min(1, (v - 50) / 50)));
+Object.assign(PROPS, {
+  softbox: { name: '补光灯箱', cat: 'o', carry: 'hand', grip: [.03, -.105, 0], pose: '握柄', rest: { lift: .8 }, grabText(d, k, hw) { return hw + '拎着补光灯箱的提手'; },
+    build(g) {
+      const K = mat('#26272A', { roughness: .5 }); const h = cyl(.012, .14, mat('#4A4D52', { metalness: .6 }), 10); h.rotation.x = Math.PI / 2; g.add(h); for (const z of [-.06, .06]) bx(g, .012, .08, .012, 0, -.04, z, K);
+      bx(g, .09, .34, .5, 0, -.25, 0, K); bx(g, .012, .3, .46, .05, -.25, 0, mat('#FFFFFF', { emissive: '#FFFFFF', emissiveIntensity: 1 })); bx(g, .04, .04, .1, -.04, -.1, .15, mat('#B8BEC6', { metalness: .6 }));
+      const hl = new THREE.Mesh(new THREE.SphereGeometry(.5, 12, 8), glow('#FFFFFF', .06)); hl.position.set(.2, -.25, 0); hl.name = 'noShadow'; g.add(hl);
+      g.userData.grab = { handle: { p: new V3(0, 0, 0), dir: new V3(0, 0, 1), kind: 'hold', label: '提手', palm: .02, pose: '握柄' } };
+    } },
+  wristband: { name: '脉契电子表', cat: 'o', worn: true, hold: true, grip: [0, .035, 0], attachRot: [Math.PI / 2, 0, 0], initOpen: { level: 0 }, parts: [['level', '灯色（0 亮绿，50 转黄，100 爆红）', 100, '%']], partsTitle: '脉契灯色（每一帧可以不一样：绿 → 红）', rest: { lift: 1.2 },
+    stateText(d) { const v = (d.open && d.open.level) || 0; return v >= 70 ? '（灯爆红）' : v >= 35 ? '（灯转黄）' : '（亮着绿灯）'; },
+    tip: '戴在手腕上：把它挪到人物手腕处，转到和小臂平行。小，选中不好点时在左边「轮廓」里选。',
+    build(g) {
+      const r = new THREE.Mesh(new THREE.TorusGeometry(.034, .008, 8, 22), mat('#2A2A2E', { roughness: .4 })); g.add(r); bx(g, .052, .012, .04, 0, .038, 0, mat('#1E1E22'));
+      const led = new THREE.Mesh(new THREE.SphereGeometry(.007, 8, 6), new THREE.MeshBasicMaterial({ color: '#3FD97A' })); led.position.set(0, .046, .012); g.add(led);
+      const sc = bx(g, .036, .003, .022, 0, .045, -.006, new THREE.MeshBasicMaterial({ color: '#3FD97A' })); const hl = new THREE.Mesh(new THREE.SphereGeometry(.07, 10, 8), glow('#3FD97A', .18)); hl.position.y = .04; hl.name = 'noShadow'; g.add(hl);
+      g.userData.parts = { level: { fn: v => { const c = ledCol(v); led.material.color.copy(c); sc.material.color.copy(c); hl.material.color.copy(c); } } };
+    } },
+  labtable: { name: '金属台（带束缚带）', cat: 'o', initOpen: { strap: 0 }, parts: [['strap', '束缚带（0 扣着，100 全崩断）', 100, '%']], partsTitle: '束缚带（每一帧可以不一样：扣着 → 崩断垂下去）', seats: [['躺上去', [0, .94, 0], 0, 'lie']],
+    stateText(d) { const v = (d.open && d.open.strap) || 0; return v >= 60 ? '（束缚带已崩断）' : '（束缚带扣着）'; }, tip: '长边在 z 轴，头在 −z 端；躺上去后人物是头朝 −z、仰面躺。',
+    build(g) {
+      const S = mat('#C9CFD6', { metalness: .35, roughness: .3 }), K = mat('#26272A'), St = mat('#6E7378');
+      bx(g, .9, .06, 2.1, 0, .9, 0, S); bx(g, .94, .03, 2.14, 0, .93, 0, mat('#E4E8EC', { metalness: .2, roughness: .25 })); for (const z of [-.75, .75]) bx(g, .12, .85, .5, 0, .42, z, St); bx(g, .7, .06, 1.6, 0, .06, 0, St); bx(g, .4, .04, .3, 0, .97, -.9, mat('#DCE4EA'));
+      const straps = []; for (const z of [-.45, -.05, .38, .8]) { const pv = new THREE.Group(); pv.position.set(-.45, .96, z); g.add(pv); bx(pv, .9, .014, .07, .45, 0, 0, K); bx(pv, .05, .03, .09, .86, 0, 0, mat('#B8BEC6', { metalness: .7 })); straps.push(pv); }
+      for (const [sx, z] of [[-.46, -.12], [.46, -.12]]) { const pv = new THREE.Group(); pv.position.set(sx, .96, z); g.add(pv); bx(pv, .1, .02, .1, sx > 0 ? -.05 : .05, 0, 0, K); straps.push(pv); }
+      g.userData.parts = { strap: { fn: v => { straps.slice(0, 4).forEach((p, i) => { p.rotation.z = -v / 100 * (1.5 + i * .05); }); straps.slice(4).forEach((p, i) => { p.rotation.z = (i ? 1 : -1) * v / 100 * 1.4; }); } } };
+    } },
+  console: { name: '操作台', cat: 'o', build(g) {
+    const B = mat('#8A929A', { metalness: .3, roughness: .45 }), K = mat('#26272A'); bx(g, 1.8, .92, .7, 0, .46, 0, B); bx(g, 1.84, .05, .74, 0, .94, 0, mat('#3A3E44')); const sl = bx(g, 1.7, .04, .5, 0, 1.0, -.05, K); sl.rotation.x = -.35;
+    const cols = ['#E8321E', '#3FD97A', '#F2C21A', '#3F8CE8', '#EEECE6'], r = rng(5); instAt(g, new THREE.BoxGeometry(.04, .02, .04), mat('#FFFFFF', { emissive: '#888888', emissiveIntensity: .5 }), Array.from({ length: 30 }, (_, i) => [-.7 + (i % 10) * .15, 1.03, -.1 + Math.floor(i / 10) * .1, 1, 1, 1, 0]));
+    for (const x of [-.5, .5]) { bx(g, .62, .4, .04, x, 1.38, -.28, K); bx(g, .56, .34, .02, x, 1.38, -.255, mat('#4A78B0', { emissive: '#4A78B0', emissiveIntensity: .7 })); bx(g, .06, .2, .06, x, 1.12, -.28, K); }
+    bx(g, .5, .015, .18, 0, 1.0, .2, mat('#1E1E22')); 
+  } },
+  alarm: { name: '警报红灯', cat: 'o', initOpen: { on: 100 }, parts: [['on', '亮度（0 灭，100 炸亮）', 100, '%']], partsTitle: '警报灯（每一帧可以不一样）', rest: { lift: 2.4 }, stateText(d) { return ((d.open && d.open.on) == null ? 100 : d.open.on) >= 40 ? '（红灯闪烁）' : ''; },
+    build(g) {
+      const K = mat('#26272A'); cyl(.1, .04, K, 14); const b = cyl(.1, .04, K, 14); g.add(b); const dm = new THREE.Mesh(new THREE.SphereGeometry(.09, 14, 10, 0, 6.28, 0, 1.6), new THREE.MeshStandardMaterial({ color: '#E8321E', emissive: '#E8321E', emissiveIntensity: 1 })); dm.position.y = .02; g.add(dm);
+      const cn = [], hl = new THREE.Mesh(new THREE.SphereGeometry(.9, 14, 10), glow('#E8321E', .16)); hl.position.y = .08; hl.name = 'noShadow'; g.add(hl);
+      for (const s of [-1, 1]) { const c = new THREE.Mesh(new THREE.ConeGeometry(.35, 1.4, 14, 1, true), glow('#FF5A44', .22)); c.rotation.z = s * Math.PI / 2; c.position.set(s * .75, .08, 0); c.name = 'noShadow'; g.add(c); cn.push(c); }
+      g.userData.parts = { on: { fn: v => { const k = v / 100; dm.material.emissiveIntensity = k; hl.visible = k > .05; cn.forEach(c => { c.visible = k > .3; }); hl.material.opacity = .16 * k; } } };
+    } },
+  baton: { name: '电击棍', cat: 'w', build(g) {
+    const K = mat('#26272A', { roughness: .5 }); rod(g, -.14, .1, .02, mat('#3A3E44')); rod(g, .1, .52, .016, K); const tp = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, .06, 8), new THREE.MeshStandardMaterial({ color: '#7FC6FF', emissive: '#7FC6FF', emissiveIntensity: 1 })); tp.rotation.x = Math.PI / 2; tp.position.z = .55; g.add(tp);
+    for (const [a, b] of [[.54, .01], [.57, -.012], [.6, .014]]) { const s = bx(g, .004, .004, .03, a * 0 + b, 0, a, new THREE.MeshBasicMaterial({ color: '#BFE4FF' })); s.name = 'noShadow'; } const h = new THREE.Mesh(new THREE.SphereGeometry(.09, 10, 8), glow('#7FC6FF', .22)); h.position.z = .56; h.name = 'noShadow'; g.add(h);
+  } },
+  slidedoor: { name: '金属滑门', cat: 'o', initOpen: { a: 0 }, parts: [['a', '门开了多少（0 关着，100 全开）', 100, '%']], partsTitle: '滑门（每一帧可以不一样，两扇向两边滑开）', tip: '门面朝 +z；贴在墙洞上用。',
+    build(g) {
+      const F = mat('#8A929A', { metalness: .4, roughness: .4 }), D2 = mat('#C9CED4', { metalness: .4, roughness: .35 }); bx(g, .14, 2.5, .2, -.97, 1.25, 0, F); bx(g, .14, 2.5, .2, .97, 1.25, 0, F); bx(g, 2.08, .16, .2, 0, 2.42, 0, F);
+      const L = new THREE.Group(), R = new THREE.Group(); g.add(L); g.add(R); bx(L, .9, 2.34, .05, -.45, 1.17, 0, D2); bx(R, .9, 2.34, .05, .45, 1.17, 0, D2); bx(L, .02, .6, .06, -.05, 1.2, .0, mat('#26272A')); bx(R, .02, .6, .06, .05, 1.2, 0, mat('#26272A'));
+      bx(g, .3, .08, .02, 0, 2.28, .11, mat('#3FD97A', { emissive: '#3FD97A', emissiveIntensity: .8 }));
+      g.userData.parts = { a: { fn: v => { L.position.x = -v / 100 * .86; R.position.x = v / 100 * .86; } } };
+    } },
+});
 // clean = the plain version for the video model: glow/atmosphere props are left out, the light bow becomes a plain bow
 const CLEAN_CATS = { a: 1, k: 1 }, cleanHides = d => { const def = PROPS[d.type]; return !!(def && CLEAN_CATS[def.cat] && d.type !== 'guanggong'); };
 function buildProp(d, clean) {
@@ -2414,7 +2470,7 @@ function select(s) {
 let undoS = [], redoS = [], lastSnap = null, saveT = 0;
 function serFrame() {
   const fr = { people: people.map(serPerson), props: props.map(serProp), cam: { p: persp.position.toArray().map(r5), t: orbit.target.toArray().map(r5), f: camF, roll: camRoll, mode: camMode } };
-  const old = doc.frames[cur]; if (old && old.dur) fr.dur = old.dur; if (old && old.arrows && old.arrows.length) fr.arrows = old.arrows; return fr;
+  const old = doc.frames[cur]; if (old && old.dur) fr.dur = old.dur; if (old && old.arrows && old.arrows.length) fr.arrows = old.arrows; if (old && old.note) fr.note = old.note; return fr;
 }
 function snap() { doc.frames[cur] = serFrame(); syncSet(); return JSON.stringify(doc); }
 function persist() { clearTimeout(saveT); saveT = setTimeout(() => { store.set('pose3d.doc', doc); store.set('pose3d.cur', cur); }, 250); saveProjectSoon(); }
@@ -2440,7 +2496,7 @@ function loadFrame() {
   const fr = doc.frames[cur], o = populate(stage.scene, fr); people = o.people; props = o.props;
   camF = fr.cam.f || 35; camRoll = fr.cam.roll || 0; persp.position.fromArray(fr.cam.p); orbit.target.fromArray(fr.cam.t);
   camMode = fr.cam.mode === 'look' ? 'look' : 'orbit'; orbit.enableZoom = camMode !== 'look'; orbit.rotateSpeed = camMode === 'look' ? -.5 : 1; orbit.update(); syncCamMode();
-  arrowSel = -1; syncCamUI(); fit(); select(null); $('#durIn').value = frameDur(cur); trailSoon();
+  arrowSel = -1; syncCamUI(); fit(); select(null); $('#durIn').value = frameDur(cur); $('#noteIn').value = fr.note || ''; trailSoon();
 }
 
 /* ============ adding things ============ */
@@ -2801,7 +2857,7 @@ $('#ropeDraw').onclick = () => setRopeDraw(!ropeDraw);
 $('#ropeLine').onclick = () => { const t = orbit.target, base = [[-1, .9, 0], [-.6, .84, 0], [-.2, .8, 0], [.2, .8, 0], [.6, .84, 0], [1, .9, 0]]; const Pr = addProp('rope', { extra: { pts: base.map(p => [p[0] + t.x, p[1], p[2] + t.z]) } }); select({ type: 'prop', Pr }); commit(); };
 $('#addM').onclick = () => { const P = addPerson('m'); select({ type: 'joint', P, joint: 'root' }); commit(); };
 $('#addF').onclick = () => { const P = addPerson('f'); select({ type: 'joint', P, joint: 'root' }); commit(); };
-const propName = d => d.label || PROPS[d.type].name, textState = d => PROPS[d.type].text && d.txt ? '（上面写着「' + String(d.txt).replace(/\n/g, '」「') + '」）' : '';
+const propName = d => d.label || PROPS[d.type].name, textState = d => (PROPS[d.type].text && d.txt ? '（上面写着「' + String(d.txt).replace(/\n/g, '」「') + '」）' : '') + (PROPS[d.type].stateText ? PROPS[d.type].stateText(d) : '');
 let openSet = null;
 function renderOutline() {
   const el = $('#outline'); el.innerHTML = '';
@@ -3213,7 +3269,7 @@ function buildStrip() {
   const c = s.querySelector('[aria-current="true"]'); if (c) c.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 function goFrame(i) { if (i === cur) return; snap(); cur = i; store.set('pose3d.cur', cur); loadFrame(); document.querySelectorAll('.fr').forEach(b => b.setAttribute('aria-current', String(+b.dataset.i === cur))); }
-$('#dupFrame').onclick = () => { snap(); const c = clone(doc.frames[cur]); delete c.arrows; doc.frames.splice(cur + 1, 0, c); cur++; loadFrame(); buildStrip(); commit(); toast('第 ' + (cur + 1) + ' 帧：接着改下一个动作'); };
+$('#dupFrame').onclick = () => { snap(); const c = clone(doc.frames[cur]); delete c.arrows; delete c.note; doc.frames.splice(cur + 1, 0, c); cur++; loadFrame(); buildStrip(); commit(); toast('第 ' + (cur + 1) + ' 帧：接着改下一个动作'); };
 $('#delFrame').onclick = e => {
   const b = e.currentTarget; if (!b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = '再点一次'; setTimeout(() => { b.classList.remove('armed'); b.textContent = '删除本帧'; }, 2500); return; }
   b.classList.remove('armed'); b.textContent = '删除本帧'; snap();
@@ -3346,7 +3402,7 @@ function applyTemplate(P0, tp) {
   }
   for (const st of tp.steps) {
     doc.frames[cur].dur = st.dur || 1;
-    const c = clone(doc.frames[cur]); delete c.arrows; delete c.dur; doc.frames.splice(cur + 1, 0, c); cur++; loadFrame();
+    const c = clone(doc.frames[cur]); delete c.arrows; delete c.note; delete c.dur; doc.frames.splice(cur + 1, 0, c); cur++; loadFrame();
     const P = people.find(x => x.d.id === id); if (!P) break;
     applyPose(P, st);
     const t = st.tilt || [0, 0], off = new V3(st.l || 0, 0, st.f || 0).multiplyScalar(s).applyAxisAngle(new V3(0, 1, 0), yaw0);
@@ -3621,6 +3677,16 @@ Object.assign(SETS, {
     room(put, 18, 3, [DOOR(-5), DOOR(0), DOOR(5)], [], [], '#9A968C', '#E6E1D8'); put('elevator', 6.7, .02, 0, -90); for (const x of [-6, -2, 2, 6]) put('chandelier', x, 2.55, 0, 0);
   }, people: (P, i) => ({ p: [-2 + i * 1.2, .02, 0], yaw: 90 }), cam: [[-8.4, 1.6, 0.8], [1, 1.4, -.2], 28] },
 });
+Object.assign(SETS, {
+  实验室无菌舱: { build(put) {
+    room(put, 8, 6.4, [], [], [HL(0, 0, 1.8, 2.4, 'd')], '#D8DDE0', '#E6ECF0'); put('slidedoor', 3.9, .02, 0, -90); put('labtable', -.6, .02, -.4, 90); put('console', -2.6, .02, -2.8, 0); put('console', .6, .02, -2.8, 0);
+    put('monitor', -2.2, .02, 1.4, 90); put('drip', -1.8, .02, -1.3, 0); put('alarm', 3.3, 2.45, 0, 0, { open: { on: 0 } });
+  }, people: (P, i) => i === 0 ? { p: [-.6, .96, -.4], yaw: 90, lie: true } : { p: [2.4 - i * .6, .02, .8], yaw: -90 }, cam: [[1.6, 2.4, 3.8], [-.6, 1.1, -.4], 26] },
+  摄影棚走廊: { build(put) {
+    room(put, 14, 3, [HL(-3.5, 1.1, 1.2, .9), HL(3.5, 1.1, 1.2, .9)], [DOOR(0)], [], '#6E6E72', '#8E9094'); put('door2', -6.9, 0, 0, 90); for (const [x, z] of [[2.2, -1.1], [4.2, -1.1], [3.2, -1.0]]) put('box', x, .3, z, 0, { s: [.8, .6, .5] });
+    for (const x of [-3, 2, 6]) put('chandelier', x, 2.7, 0, 0, { col: '#DDEBFF' });
+  }, people: (P, i) => ({ p: [-5 + i * 1.2, .02, 0], yaw: -90 }), cam: [[-1, 1.5, 0.5], [4, 1.3, 0], 30] },
+});
 function buildSet(key) {
   if (play) return;
   const def = SETS[key], name = key === '临街二楼' ? '临街楼房' : key;
@@ -3684,10 +3750,13 @@ function goScene(i) {
   loadFrame(); buildStrip(); commit(); ensureModels(doc.frames).then(modelReady);
 }
 $('#sceneSel').onchange = e => goScene(+e.target.value);
-$('#sceneNew').onclick = async () => {
-  const v = await ask('新场景叫什么？（比如「客厅」「街道」，原来的场景都还在）', '场景' + (doc.scenes.length + 1)); if (!v) return;
+function addScene(v) {
   snap(); const ppl = clone(doc.frames[cur].people), cam = clone(doc.frames[cur].cam);
   doc.scenes.push({ name: v, frames: [{ people: ppl, props: [], cam }], cur: 0 }); goScene(doc.scenes.length - 1); syncSceneUI();
+}
+$('#sceneNew').onclick = async () => {
+  const v = await ask('新场景叫什么？（比如「客厅」「街道」，原来的场景都还在）', '场景' + (doc.scenes.length + 1)); if (!v) return;
+  addScene(v);
   toast('新场景「' + v + '」：人物带过来了，道具和布景是空的。左边「一键布景」可以直接搭');
 };
 $('#sceneRen').onclick = async () => { const sc = doc.scenes[doc.si], v = await ask('这个场景叫什么？', sc.name); if (!v) return; snap(); sc.name = v; commit(); syncSceneUI(); };
@@ -4295,6 +4364,9 @@ $('#projOpen').onclick = () => $('#projIn').click();
 $('#projIn').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   let data; try { data = JSON.parse(await f.text()); } catch (er) { toast('这个文件打不开，不是动作台存的文件'); return; }
+  await importProjectData(data, f.name);
+};
+async function importProjectData(data, fname) {
   const okDoc = d => d && Array.isArray(d.frames) && d.frames.length;
   for (const k in data.models || {}) if (!modelLib.some(x => x.key === k)) {
     const m = data.models[k]; try { await idb.put(k, Object.assign({ buf: bufOf(m.b64), name: m.name }, m.kind === 'photo' ? { kind: 'photo', meta: m.meta, disp: bufOf(m.disp) } : {})); modelLib.push(Object.assign({ key: k, name: m.name }, m.kind ? { kind: m.kind } : {})); } catch (er) {}
@@ -4302,7 +4374,7 @@ $('#projIn').onchange = async e => {
   store.set('pose3d.models', modelLib); renderLib(); renderPhotoLib();
   const old = data.kind === 'pose3d-backup' && projs.length === 1 && projs[0].fresh ? projs[0] : null;
   const uniq = n => { let x = n, i = 2; while (projs.some(p => p !== old && p.name === x)) x = n + '（' + i++ + '）'; return x; };
-  if (data.kind === 'pose3d-project' && okDoc(data.doc)) { await newProject(data.doc, uniq(data.name || f.name.replace(/\.json$/i, ''))); $('#proj').hidden = true; toast('打开了「' + curProj().name + '」'); return; }
+  if (data.kind === 'pose3d-project' && okDoc(data.doc)) { await newProject(data.doc, uniq(data.name || fname.replace(/\.json$/i, ''))); $('#proj').hidden = true; toast('打开了「' + curProj().name + '」'); return; }
   if (data.kind === 'pose3d-backup' && Array.isArray(data.projects)) {
     snap(); await flushProject(); let n = 0;
     for (const it of data.projects) { if (!okDoc(it.doc)) continue; const id = 'p' + uid() + uid(); projs.push({ id, name: uniq(it.name || '故事板'), t: Date.now(), n: it.doc.frames.length }); await idb.proj.put(id, { doc: JSON.stringify(it.doc), cur: 0, thumb: '' }); n++; }
@@ -4315,7 +4387,20 @@ $('#projIn').onchange = async e => {
     toast('恢复了 ' + n + ' 集（名字重复的加了编号），点一集打开'); return;
   }
   toast('这个文件打不开，不是动作台存的文件');
-};
+}
+// ?open=episodes/ep1.json : load a ready-made episode file. Same file content opened before -> just switch to that episode; changed file -> imported again as a new episode (the old one is kept)
+(async () => {
+  const q = new URLSearchParams(location.search).get('open'); if (!q) return;
+  history.replaceState(null, '', location.pathname);
+  try {
+    const r = await fetch(q, { cache: 'no-cache' }); if (!r.ok) throw 0; const txt = await r.text(), data = JSON.parse(txt);
+    let hs = 0; for (let i = 0; i < txt.length; i++) hs = (hs * 31 + txt.charCodeAt(i)) | 0;
+    const key = txt.length + '-' + hs, seen = store.get('pose3d.opened', {}), ex = seen[q] && seen[q].key === key && projs.find(x => x.id === seen[q].id);
+    if (ex) { await openProject(ex.id); $('#proj').hidden = true; toast('打开了「' + ex.name + '」'); return; }
+    await importProjectData(data, q);
+    seen[q] = { key, id: projId }; store.set('pose3d.opened', seen);
+  } catch (e) { toast('这一集文件打不开：' + q); }
+})();
 syncProjBtn();
 
 /* ============ shot description, axis check, over-the-shoulder at the opponent ============ */
@@ -4348,7 +4433,7 @@ function describeShot(ppl, cam, f, prs) {
     const s = P.S.s, hc = headCenter(P);
     if (hc.distanceTo(C) < .3 * s) { pov = P; continue; }
     const grabbed = {}; for (const hs of ['r', 'l']) { const g = P.d.grab && P.d.grab[hs], Pg = g && (prs || []).find(x => x.d.id === g.prop); if (Pg) grabbed[hs] = Pg.d.id; }
-    const held = (prs || []).filter(Pr => Pr.d.attach && Pr.d.attach.person === P.d.id && !Object.values(grabbed).includes(Pr.d.id)).map(Pr => (Pr.d.attach.hand.length === 1 ? attachWord(Pr.d.attach.hand) + '握着' : '腰间' + (Pr.d.attach.hand === 'hl' ? '左' : '右') + '侧挂着') + propName(Pr.d) + bowState(Pr.d));
+    const held = (prs || []).filter(Pr => Pr.d.attach && Pr.d.attach.person === P.d.id && !Object.values(grabbed).includes(Pr.d.id)).map(Pr => (Pr.d.attach.hand.length === 1 ? (PROPS[Pr.d.type].worn ? attachWord(Pr.d.attach.hand) + '腕戴着' : attachWord(Pr.d.attach.hand) + '握着') : '腰间' + (Pr.d.attach.hand === 'hl' ? '左' : '右') + '侧挂着') + propName(Pr.d) + (PROPS[Pr.d.type].worn && PROPS[Pr.d.type].stateText ? PROPS[Pr.d.type].stateText(Pr.d) : '') + bowState(Pr.d));
     for (const hs of ['r', 'l']) {
       const g = P.d.grab && P.d.grab[hs], Pg = g && (prs || []).find(x => x.d.id === g.prop), hw = hs === 'l' ? '左手' : '右手';
       if (Pg) { const df = PROPS[Pg.d.type]; held.push((df.grabText ? df.grabText(Pg.d, g.pt, hw) : hw + (Pg.obj.userData.grab[g.pt].kind === 'press' ? '食指按在' : '握着') + propName(Pg.d)) + (Pg.d.attach && Pg.d.attach.person === P.d.id && Pg.d.attach.hand.length === 2 ? '，剑鞘挂在' + (Pg.d.attach.hand === 'hl' ? '左' : '右') + '腰' : '')); continue; }
@@ -4683,6 +4768,7 @@ function tickPlay() {
   applyCam(persp, r.cam, persp.aspect); renderer.render(play.st.scene, persp);
 }
 $('#playBtn').onclick = () => play ? stopPlay() : startPlay();
+$('#noteIn').onchange = e => { snap(); const v = e.target.value.trim(); if (v) doc.frames[cur].note = v; else delete doc.frames[cur].note; commit(); };
 $('#durIn').onchange = e => { const v = Math.max(.1, Math.min(10, +e.target.value || 1)); e.target.value = v; snap(); doc.frames[cur].dur = v; commit(); };
 
 /* MP4: render every video frame offscreen and encode it (WebCodecs + mp4-muxer), so it never drops frames */
@@ -4834,7 +4920,7 @@ ensureScenes(doc);
 syncAspect(); fit(); lastSnap = snap(); updUndo(); buildStrip(); renderOutline(); renderInspector(); persist();
 ensureModels(doc.frames).then(modelReady);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { snap(); store.set('pose3d.doc', doc); store.set('pose3d.cur', cur); flushProject(); } });
-window.__pose = { tc, get people() { return people; }, solveIK, select, PRESETS, applyPose, addProp, addPerson, commit, get doc() { return doc; }, get props() { return props; }, get cur() { return cur; }, applyTemplate, TEMPLATES, persp, orbit, req, seatPerson, closeUp, PROPS, modelCache, deleteProp, rebuildProp, trailToggle, trailGet, frameInfo, bowState, HAND_POSES, setHand, showHand, handCurls, buildProp, attachTo, attachHip, setGrab, releaseGrab, applyGrabsEditor, splitSheath, grabWorld, applyPartsX: Pr => applyParts(Pr.obj, Pr.d) };
+window.__pose = { setBig, addScene, deletePerson, setCam: (p, t, f, roll) => { camMode = 'orbit'; orbit.enableZoom = true; orbit.rotateSpeed = 1; syncCamMode(); camF = f; camRoll = roll || 0; persp.setFocalLength(f); persp.updateProjectionMatrix(); persp.position.set(...p); orbit.target.set(...t); orbit.update(); syncCamUI(); }, buildSet, serFrame, loadFrame, snap, buildStrip, V3, THREE, nextName, tc, get people() { return people; }, solveIK, select, PRESETS, applyPose, addProp, addPerson, commit, get doc() { return doc; }, get props() { return props; }, get cur() { return cur; }, applyTemplate, TEMPLATES, persp, orbit, req, seatPerson, closeUp, PROPS, modelCache, deleteProp, rebuildProp, trailToggle, trailGet, frameInfo, bowState, HAND_POSES, setHand, showHand, handCurls, buildProp, attachTo, attachHip, setGrab, releaseGrab, applyGrabsEditor, splitSheath, grabWorld, applyPartsX: Pr => applyParts(Pr.obj, Pr.d) };
 loop();
 </script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}))</script>
