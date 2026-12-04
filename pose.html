@@ -218,6 +218,7 @@ body.playing #left,body.playing #right,body.playing #cambar,body.playing .facts,
     <section><h3>生活物件（真实大小）</h3><div class="addgrid three" id="addLife"></div></section>
     <section><h3>交通工具（摩托、敞篷车、三轮车、自行车、客机、直升机、高铁、公交、小船、马、马车；选中人物后在右边点「坐上去」，手会自己去握车把、方向盘）</h3><div class="addgrid three" id="addVehicle"></div></section>
     <section><h3>地形·自然（山坡、水、石头、草地、篝火、帐篷、倒木；雨雪在「天空·氛围」里）</h3><div class="addgrid three" id="addNature"></div></section>
+    <section><h3>绳子（画一笔就行；划过人身体的地方，绳子会贴在身上，人动它跟着动。绑手腕、脚踝等：选中人物，在右边「绑绳子」里点）</h3><div class="row"><button class="btn" id="ropeDraw">✎ 画一根绳子</button><button class="btn" id="ropeLine">＋ 一根直绳</button></div></section>
     <section><h3>古风修仙物件</h3><div class="addgrid three" id="addGu"></div></section>
     <section><h3>技能特效（先选中人物，就出现在他面前、朝他看的方向）</h3><div class="addgrid three" id="addSkill"></div></section>
     <section><h3>天空·氛围（月亮、星球、飘带、花瓣、云海；飘带选中人物会握在手里）</h3><div class="addgrid three" id="addSky"></div></section>
@@ -1176,6 +1177,7 @@ function steeringWheel(g, x, y, z, tilt, col) { // returns the rotating group (t
   bx(sw, .34, .03, .03, 0, 0, 0, T); bx(sw, .03, .17, .03, 0, -.085, 0, T);
   cylAt(g, [x, y - .1, z + .02], [x, y - .24, z + .22], .035, T); return sw;
 }
+function seatSetBig(g, x, z, y0, M) { bx(g, .5, .1, .5, x, y0, z, M); bx(g, .5, .8, .1, x, y0 + .4, z - .22, M); bx(g, .3, .16, .1, x, y0 + .88, z - .22, M); }
 function seatSet(g, x, z, y0, M) { bx(g, .5, .12, .5, x, y0, z, M); const b = bx(g, .5, .62, .12, x, y0 + .36, z - .3, M); b.rotation.x = -.15; bx(g, .26, .16, .1, x, y0 + .76, z - .35, M); }
 
 Object.assign(PROPS, {
@@ -1254,27 +1256,43 @@ Object.assign(PROPS, {
       g.userData.parts = { steer: steerFn(fk, 35) };
       g.userData.grab = { lgrip: grabHold(fk, [.24, .06, -.04], [-1, 0, 0], '左车把', .025), rgrip: grabHold(fk, [-.24, .06, -.04], [1, 0, 0], '右车把', .025) };
     } },
-  airliner: { name: '客机', cat: 'v', pal: [['白', '#ECEEF0'], ['银', '#B8BEC6'], ['蓝', '#2F6FA8'], ['红', '#C0392B']], col: '#ECEEF0', parts: [['door', '左前舱门', 100]], partsTitle: '舱门（每一帧可以不一样，慢慢打开）',
+  airliner: { name: '客机（能进机舱）', cat: 'v', pal: [['白', '#ECEEF0'], ['银', '#B8BEC6'], ['蓝', '#2F6FA8'], ['红', '#C0392B']], col: '#ECEEF0', parts: [['door', '左前舱门', 100]], partsTitle: '舱门（每一帧可以不一样，慢慢打开）',
+    seats: (() => { const out = [['左前座（机长）', [.6, 3.42, 18.3], 0, 0, 2.99], ['右前座（副驾驶）', [-.6, 3.42, 18.3], 0, 0, 2.99]]; for (let r = 0; r < 4; r++) for (const [x, c] of [[1.58, 'A'], [1.1, 'B'], [.62, 'C'], [-.62, 'D'], [-1.1, 'E'], [-1.58, 'F']]) out.push(['第' + (r + 1) + '排' + c + '座', [x, 3.42, 14.5 - r * .86], 0, 0, 2.99]); return out; })(),
+    cams: [['机舱里·朝机头看（过道）', [0, 4.15, 6], [0, 4.0, 15]], ['机舱里·朝机尾看（过道）', [0, 4.15, 9], [0, 4.0, -3]], ['坐着看左边窗外（A 座视角）', [1.3, 3.95, 13.64], [4, 4.1, 13.64]], ['坐着看右边窗外（F 座视角）', [-1.3, 3.95, 13.64], [-4, 4.1, 13.64]], ['回到机外', [30, 8, 40], [0, 3, 4]]],
+    tip: '窗外想是天空：先把飞机抬高（拖移动轴往上），在上面「地面」里把地面关掉，再加「云海」。坐在机舱里的人，拖飞机时会一起走。',
     grabText(d, k, hw) { return hw + '扶着客机'; },
     build(g, d) {
-      const W = mat(d.col || '#ECEEF0', { roughness: .4 }), G = mat('#8A929C'), K = mat('#26272A'), Gl = mat('#2A3440', { roughness: .2 }), Y = 3.5, L = 36, R = 1.95;
-      const fu = cyl(R, L, W, 28); fu.rotation.x = Math.PI / 2; fu.position.set(0, Y, 0); g.add(fu);
-      const nose = new THREE.Mesh(new THREE.SphereGeometry(R, 24, 16), W); nose.scale.set(1, 1, 1.5); nose.position.set(0, Y, L / 2); g.add(nose);
-      const tail = new THREE.Mesh(new THREE.ConeGeometry(R, 8, 28), W); tail.rotation.x = -Math.PI / 2; tail.position.set(0, Y + .5, -L / 2 - 3.6); g.add(tail);
-      bx(g, 1.5, .7, .5, 0, Y + .75, L / 2 + 1.0, Gl);
+      const Wm = mat(d.col || '#ECEEF0', { roughness: .4, side: THREE.DoubleSide }), G = mat('#8A929C', { side: THREE.DoubleSide }), K = mat('#26272A'), Gl = mat('#2A3440', { roughness: .2 }), Y = 3.5, L = 36, R = 1.95;
+      const shell = (ts, tl, m) => { const geo = new THREE.CylinderGeometry(R, R, L, 40, 1, true, ts, tl); geo.rotateX(Math.PI / 2); const me = new THREE.Mesh(geo, m); me.position.set(0, Y, 0); me.name = 'noShadow'; g.add(me); return me; };
+      const a0 = .026, a1 = .34, P2 = Math.PI, glass = new THREE.MeshBasicMaterial({ color: '#A9CDE6', transparent: true, opacity: .2, depthWrite: false, side: THREE.DoubleSide });
+      shell(-P2 / 2 - a0, P2 + 2 * a0, Wm); shell(P2 / 2 + a1, P2 - 2 * a1, Wm);
+      for (const [ts] of [[P2 / 2 + a0], [-P2 / 2 - a1]]) { const gm = shell(ts, a1 - a0, glass); gm.name = 'noShadow'; }
+      const ng = new THREE.SphereGeometry(R, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2); ng.rotateX(Math.PI / 2); const nose = new THREE.Mesh(ng, Wm); nose.scale.set(1, 1, 1.5); nose.position.set(0, Y, L / 2); nose.name = 'noShadow'; g.add(nose);
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(R, 8, 28, 1, true), Wm); tail.rotation.x = -Math.PI / 2; tail.position.set(0, Y + .5, -L / 2 - 3.6); g.add(tail);
+      bx(g, 1.5, .5, .4, 0, Y + .65, L / 2 + 1.7, Gl);
+      for (const sx of [1, -1]) for (let z = 14.97; z > -5; z -= .86) { const pl = bx(g, .07, .66, .3, sx * 1.9, Y + .35, z, Wm); pl.rotation.z = -sx * .18; }
+      // cabin: floor, aisle, walls, bins, seats
+      const fl = Y - .55, carp = mat('#4A4F5A'); bx(g, 3.6, .08, 22, 0, fl - .04, 5.3, carp); bx(g, .5, .01, 22, 0, fl + .005, 5.3, mat('#7A2F3A'));
+      const wall = (z, col) => { const geo = new THREE.CylinderGeometry(R - .02, R - .02, .1, 36); geo.rotateX(Math.PI / 2); const m = new THREE.Mesh(geo, mat(col)); m.position.set(0, Y, z); g.add(m); };
+      wall(-4.7, '#C9CED6'); wall(16.9, '#C9CED6'); bx(g, .85, 1.95, .03, 0, fl + .98, 16.82, mat('#8A929C'));
+      for (const sx of [1, -1]) { bx(g, .6, .22, 21, sx * 1.1, Y + 1.0, 5.3, mat('#DADFE5')); }
+      const sb = mat('#5B7FB0'), sh = mat('#E4E9F0'), rows = 23, cols = [1.58, 1.1, .62, -.62, -1.1, -1.58], N = rows * cols.length;
+      const iB = new THREE.InstancedMesh(new THREE.BoxGeometry(.46, .1, .46), sb, N), iK = new THREE.InstancedMesh(new THREE.BoxGeometry(.46, .78, .1), sb, N), iH = new THREE.InstancedMesh(new THREE.BoxGeometry(.3, .16, .1), sh, N), m4 = new THREE.Matrix4();
+      let n = 0; for (let r = 0; r < rows; r++) for (const x of cols) { const z = 14.5 - r * .86; m4.makeTranslation(x, Y - .13, z); iB.setMatrixAt(n, m4); m4.makeTranslation(x, Y + .26, z - .22); iK.setMatrixAt(n, m4); m4.makeTranslation(x, Y + .73, z - .22); iH.setMatrixAt(n, m4); n++; }
+      for (const im of [iB, iK, iH]) { im.castShadow = true; g.add(im); }
+      for (const x of [.6, -.6]) { seatSetBig(g, x, 18.3, Y - .13, sb); }
+      bx(g, 1.4, .45, .5, 0, Y - .3, 19.2, mat('#3A3E44'));
       const wing = new THREE.Shape(); wing.moveTo(0, -3); wing.lineTo(17, 5); wing.lineTo(17, 7.4); wing.lineTo(0, 3.2); wing.closePath();
       for (const sx of [1, -1]) {
-        const wg = new THREE.Mesh(new THREE.ExtrudeGeometry(wing, { depth: .35, bevelEnabled: false }), G); wg.geometry.rotateX(-Math.PI / 2); wg.position.set(0, Y - 1.0, 1.5); wg.scale.x = sx; g.add(wg);
-        const en = cyl(.95, 3.6, G, 20); en.rotation.x = Math.PI / 2; en.position.set(sx * 6.5, Y - 2.1, 2.6); g.add(en); const fan = cyl(.8, .1, K, 20); fan.rotation.x = Math.PI / 2; fan.position.set(sx * 6.5, Y - 2.1, 4.45); g.add(fan);
+        const wg = new THREE.Mesh(new THREE.ExtrudeGeometry(wing, { depth: .35, bevelEnabled: false }), G); wg.geometry.rotateX(-Math.PI / 2); wg.position.set(0, Y - 1.35, 1.5); wg.scale.x = sx; g.add(wg);
+        const en = cyl(.95, 3.6, G, 20); en.rotation.x = Math.PI / 2; en.position.set(sx * 6.5, Y - 2.3, 2.6); g.add(en); const fan = cyl(.8, .1, K, 20); fan.rotation.x = Math.PI / 2; fan.position.set(sx * 6.5, Y - 2.3, 4.45); g.add(fan);
         const st = new THREE.Shape(); st.moveTo(0, -1.2); st.lineTo(6, 2); st.lineTo(6, 3.1); st.lineTo(0, 1.6); st.closePath();
         const hs = new THREE.Mesh(new THREE.ExtrudeGeometry(st, { depth: .2, bevelEnabled: false }), G); hs.geometry.rotateX(-Math.PI / 2); hs.position.set(0, Y + .6, -L / 2 - 3.2); hs.scale.x = sx; g.add(hs);
       }
       const fin = new THREE.Shape(); fin.moveTo(0, 0); fin.lineTo(5.6, 0); fin.lineTo(5.6 - 4.2, 5.8); fin.lineTo(.4, 5.8); fin.closePath();
       const fm = new THREE.Mesh(new THREE.ExtrudeGeometry(fin, { depth: .3, bevelEnabled: false }), mat('#2F6FA8')); fm.geometry.rotateY(-Math.PI / 2); fm.geometry.translate(-.15, 0, 0); fm.position.set(0, Y + 1.5, -L / 2 - 4.2); g.add(fm);
-      for (let i = 0; i < 26; i++) for (const sx of [1, -1]) bx(g, .06, .36, .5, sx * (R - .0), Y + .35, 14 - i * .98 + (i > 3 ? 0 : 0), Gl);
-      bx(g, 3.2, .3, .05, 0, Y + .4, 15, Gl);
-      for (const [x, z, r] of [[0, L / 2 - 2.6, .45], [2.3, 0, .6], [-2.3, 0, .6]]) { cylAt(g, [x, Y - 1.5, z], [x, r + .1, z], .12, G); const w = wheel(g, x, r, z, r, .5); }
-      const pv = new THREE.Group(); pv.position.set(R, 0, 14.6); g.add(pv); const dr = bx(pv, .07, 2.4, 1.4, 0, Y - .2, -.7, mat('#D8DCE0')); bx(pv, .08, .5, .5, 0, Y + .4, -.7, Gl);
+      for (const [x, z, r] of [[0, L / 2 - 2.6, .45], [2.3, 0, .6], [-2.3, 0, .6]]) { cylAt(g, [x, Y - 1.5, z], [x, r + .1, z], .12, G); wheel(g, x, r, z, r, .5); }
+      const pv = new THREE.Group(); pv.position.set(R, 0, 15.6); g.add(pv); bx(pv, .07, 2.3, 1.2, 0, Y - .15, -.6, mat('#D8DCE0')); bx(pv, .08, .5, .4, 0, Y + .4, -.6, Gl);
       g.userData.parts = { door: { o: pv, sign: -1 } };
     } },
   cessna: { name: '小飞机', cat: 'v', pal: [['白', '#ECEEF0'], ['红', '#C0392B'], ['黄', '#E0B82E'], ['蓝', '#2F6FA8']], col: '#ECEEF0', parts: [['prop', '螺旋桨转动', 100, '%'], ['door', '左舱门', 100]], partsTitle: '螺旋桨、舱门（螺旋桨转到哪一格画在哪一格）',
@@ -1517,6 +1535,43 @@ function heightMesh(g, w, dp, hf, d, N) {
   const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); sg.setIndex(si); sg.computeVertexNormals();
   g.add(new THREE.Mesh(sg, mat('#' + new THREE.Color(col).lerp(new THREE.Color('#6B5640'), .6).getHexString(), { side: THREE.DoubleSide, flatShading: true, roughness: 1 })));
 }
+/* ============ 绳子 (cat 'r') ============
+   d.pts = control points (prop space, the prop sits at the origin); d.pins = { index: { pid: person id, j: joint, o: offset in that joint's space } }.
+   A pinned point is re-read from the body every frame, so the rope clings to the person and follows the animation. */
+const ROPEPAL = [['麻绳', '#B08A5A'], ['红绳', '#C0392B'], ['黑绳', '#26272A'], ['白绳', '#ECEEF0'], ['铁链', '#8A929C']];
+const ROPEJ = { lWr: '左手腕', rWr: '右手腕', lAn: '左脚踝', rAn: '右脚踝', spine: '腰', chest: '胸口', neck: '脖子', head: '头', root: '胯部', lSh: '左上臂', rSh: '右上臂', lEl: '左手肘', rEl: '右手肘', lHip: '左大腿', rHip: '右大腿', lKn: '左膝盖', rKn: '右膝盖' };
+function ropeGeo(pts, r) {
+  const curve = new THREE.CatmullRomCurve3(pts.map(p => new V3(...p)), false, 'centripetal'), n = Math.max(10, Math.min(240, Math.round(curve.getLength() / .025)));
+  return new THREE.TubeGeometry(curve, n, r, 6, false);
+}
+function ropeFill(g, id, pts, r, M) {
+  const old = g.getObjectByName('ropeBody'); if (old) { g.remove(old); old.traverse(m => { if (m.geometry) m.geometry.dispose(); }); }
+  const body = new THREE.Group(); body.name = 'ropeBody'; const ud = { pick: 'prop', prop: id };
+  const t = new THREE.Mesh(ropeGeo(pts, r), M); t.castShadow = true; t.userData = Object.assign({}, ud); body.add(t);
+  for (const p of [pts[0], pts[pts.length - 1]]) { const c = new THREE.Mesh(new THREE.SphereGeometry(r * 1.15, 8, 6), M); c.position.set(...p); c.userData = Object.assign({}, ud); body.add(c); }
+  g.add(body); g.userData.ropeCur = pts;
+}
+function ropeResolve(Pr, ppl, pts0, pins0) {
+  const pts = pts0 || Pr.d.pts, pins = pins0 || Pr.d.pins; if (!pts || !Pr.obj.userData.ropeSet) return pts;
+  let out = pts;
+  if (pins && Object.keys(pins).length) {
+    const seen = new Set(); Pr.obj.updateMatrixWorld(true);
+    out = pts.map((p, i) => { const pn = pins[i], P = pn && ppl[pn.pid]; if (!P || !P.joints[pn.j]) return p; if (!seen.has(P)) { seen.add(P); P.root.updateMatrixWorld(true); } const l = Pr.obj.worldToLocal(P.joints[pn.j].localToWorld(new V3(...pn.o))); return [l.x, l.y, l.z]; });
+  }
+  const key = out.map(p => p.map(n => Math.round(n * 500)).join(',')).join(';') + '|' + (Pr.d.r || 0);
+  if (Pr.obj.userData.ropeKey !== key) { Pr.obj.userData.ropeKey = key; Pr.obj.userData.ropeSet(out); }
+  return out;
+}
+Object.assign(PROPS, {
+  rope: { name: '绳子', cat: 'r', keepPos: true, pal: ROPEPAL, col: '#B08A5A', partsTitle: '',
+    init(d) { if (!d.pts) d.pts = [[-1, .9, 0], [-.6, .84, 0], [-.2, .8, 0], [.2, .8, 0], [.6, .84, 0], [1, .9, 0]]; },
+    grabText() { return ''; },
+    build(g, d) {
+      const M = mat(d.col || '#B08A5A', { roughness: .95 }), pts = d.pts && d.pts.length >= 2 ? d.pts : [[-1, .9, 0], [1, .9, 0]];
+      ropeFill(g, d.id, pts, d.r || .012, M);
+      g.userData.ropeSet = p => ropeFill(g, d.id, p, d.r || .012, M);
+    } },
+});
 // clean = the plain version for the video model: glow/atmosphere props are left out, the light bow becomes a plain bow
 const CLEAN_CATS = { a: 1, k: 1 }, cleanHides = d => { const def = PROPS[d.type]; return !!(def && CLEAN_CATS[def.cat] && d.type !== 'guanggong'); };
 function buildProp(d, clean) {
@@ -1548,6 +1603,7 @@ function populate(scene, fr, clean) {
     if (d.attach && ppl[d.attach.person]) hostJ(ppl[d.attach.person], d.attach.hand).add(Pr.obj); else { Pr.d.attach = null; scene.add(Pr.obj); }
     out.props.push(Pr);
   }
+  for (const Pr of out.props) if (Pr.d.type === 'rope') ropeResolve(Pr, ppl);
   return out;
 }
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -1651,6 +1707,7 @@ const orbit = new OrbitControls(persp, renderer.domElement); orbit.target.set(0,
 const orbitTop = new OrbitControls(ortho, renderer.domElement); orbitTop.enableRotate = false; orbitTop.screenSpacePanning = true; orbitTop.enabled = false;
 const tc = new TransformControls(persp, renderer.domElement); tc.setSize(.85); stage.scene.add(tc);
 const ikProxy = new THREE.Object3D(); stage.scene.add(ikProxy);
+let ropeHandles = [], ropeDraw = null; const ropeProxy = new THREE.Object3D(); stage.scene.add(ropeProxy);
 let people = [], props = [], sel = null, mode = 'rotate', camF = 35, camRoll = 0, topView = false, showNames = store.get('pose3d.names', true);
 let needs = true; const req = () => { needs = true; };
 orbit.addEventListener('change', req); orbitTop.addEventListener('change', req);
@@ -1682,7 +1739,7 @@ function updLabels(cam) {
 function loop() {
   requestAnimationFrame(loop); if (play) { tickPlay(); return; } if (!needs) return; needs = false;
   if (!topView) { persp.up.set(0, 1, 0); persp.lookAt(orbit.target); persp.rotateZ(camRoll * D); persp.updateMatrixWorld(); }
-  const ph = props.find(Pr => Pr.d.type === 'photo'); photoLook(stage.scene, ph && ph.d); renderer.render(stage.scene, activeCam()); updLabels(activeCam());
+  ropeLive(); const ph = props.find(Pr => Pr.d.type === 'photo'); photoLook(stage.scene, ph && ph.d); renderer.render(stage.scene, activeCam()); updLabels(activeCam());
 }
 
 /* selection highlight */
@@ -1703,6 +1760,8 @@ function attachGizmo() {
     if (sel.joint === 'root' && mode === 'move') { tc.setMode('translate'); tc.setSpace('world'); tc.showY = !topView; tc.attach(j); }
     else if (ENDS[sel.joint] && mode === 'ik') { j.getWorldPosition(ikProxy.position); tc.setMode('translate'); tc.setSpace('world'); tc.showY = true; tc.attach(ikProxy); }
     else { tc.setMode('rotate'); tc.setSpace('local'); tc.showY = true; tc.attach(j); }
+  } else if (sel.type === 'ropept') {
+    ropeProxy.position.copy(sel.Pr.obj.localToWorld(new V3(...ropeNow(sel.Pr)[sel.idx]))); tc.setMode('translate'); tc.setSpace('world'); tc.showY = true; tc.attach(ropeProxy);
   } else if (sel.type === 'prop') {
     tc.setMode(mode === 'move' ? 'translate' : mode === 'scale' ? 'scale' : 'rotate'); tc.setSpace(mode === 'move' ? 'world' : 'local'); tc.showY = true; tc.attach(sel.Pr.obj);
   }
@@ -1712,8 +1771,8 @@ function select(s) {
   const wasRoot = sel && sel.type === 'joint' && sel.joint === 'root' && s && s.P === sel.P;
   sel = s;
   if (s && s.type === 'joint') mode = s.joint === 'root' ? (wasRoot && mode === 'rotate' ? 'rotate' : 'move') : (ENDS[s.joint] && mode === 'ik' ? 'ik' : 'rotate');
-  if (s && s.type === 'prop' && !['move', 'rotate', 'scale'].includes(mode)) mode = 'move';
-  setHighlight(); attachGizmo(); renderOutline(); renderInspector();
+  if (s && (s.type === 'prop' || s.type === 'ropept') && !['move', 'rotate', 'scale'].includes(mode)) mode = 'move';
+  setHighlight(); attachGizmo(); renderOutline(); renderInspector(); refreshRopeHandles();
 }
 
 /* ============ history & persistence ============ */
@@ -1736,7 +1795,7 @@ function redo() { if (!redoS.length) return; undoS.push(lastSnap); restoreSnap(r
 function updUndo() { $('#undoBtn').disabled = !undoS.length; $('#redoBtn').disabled = !redoS.length; }
 
 function clearScene() {
-  tc.detach(); sel = null; hiMeshes = [];
+  tc.detach(); sel = null; hiMeshes = []; clearRopeHandles();
   for (const P of people) { stage.scene.remove(P.root); dispose(P.root); }
   for (const Pr of props) { if (Pr.obj.parent) Pr.obj.parent.remove(Pr.obj); dispose(Pr.obj); }
   people = []; props = [];
@@ -1761,6 +1820,7 @@ function addPerson(sex) {
 function addProp(type, opts) {
   const def = PROPS[type], d = Object.assign({ id: uid(), type, p: [0, 0, 0], q: [0, 0, 0, 1], s: (def.s || [1, 1, 1]).slice(), attach: null }, opts && opts.extra);
   if (def.seeded) d.seed = Math.floor(Math.random() * 1e9);
+  if (def.init) def.init(d);
   if (def.trail) d.trail = true;
   if (def.col && !d.col) d.col = def.col;
   if (def.initOpen && !d.open) d.open = Object.assign({}, def.initOpen);
@@ -1773,6 +1833,7 @@ function addProp(type, opts) {
     attachTo(Pr, P, busy('r') && !busy('l') ? 'l' : 'r'); return Pr;
   }
   stage.scene.add(Pr.obj);
+  if (def.keepPos) return Pr;
   if (def.at) { // a panel on a post: in front of the selected person (facing them), else where the camera looks (facing the camera)
     if (P) { P.root.updateMatrixWorld(true); const fw = new V3(0, 0, 1).applyQuaternion(P.root.quaternion).setY(0).normalize(), yaw = Math.atan2(fw.x, fw.z); Pr.obj.position.set(P.root.position.x + fw.x * .5 * P.S.s, def.at, P.root.position.z + fw.z * .5 * P.S.s); Pr.obj.rotation.set(0, yaw + Math.PI, 0); }
     else { Pr.obj.position.set(t.x, def.at, t.z); Pr.obj.rotation.set(0, Math.atan2(persp.position.x - t.x, persp.position.z - t.z), 0); }
@@ -1952,6 +2013,12 @@ tc.addEventListener('dragging-changed', e => {
   } else if (!e.value) rideRef = null;
 });
 tc.addEventListener('objectChange', () => {
+  if (sel && sel.type === 'ropept') {
+    const Pr = sel.Pr, i = sel.idx, w = ropeProxy.position.clone(), l = Pr.obj.worldToLocal(w.clone()), pts = ropeNow(Pr).map(p => p.slice());
+    pts[i] = [l.x, l.y, l.z]; Pr.d.pts = pts.map(p => p.map(r5));
+    const pn = Pr.d.pins && Pr.d.pins[i], P = pn && people.find(x => x.d.id === pn.pid); if (pn && P) { P.root.updateMatrixWorld(true); pn.o = P.joints[pn.j].worldToLocal(w.clone()).toArray().map(r5); }
+    Pr.obj.userData.ropeKey = null; ropeResolve(Pr, pmap()); syncRopeHandles(); req(); return;
+  }
   if (rideRef && sel && sel.Pr === rideRef.Pr) {
     rideRef.Pr.obj.updateMatrixWorld(true); const dl = rideRef.Pr.obj.matrixWorld.clone().multiply(rideRef.m0.clone().invert());
     for (const { P, m } of rideRef.riders) { const M = dl.clone().multiply(m), sc = new V3(); M.decompose(P.root.position, P.root.quaternion, sc); }
@@ -1964,11 +2031,13 @@ tc.addEventListener('objectChange', () => {
 tc.addEventListener('mouseUp', () => { if (sel && mode === 'ik' && ENDS[sel.joint]) sel.P.joints[sel.joint].getWorldPosition(ikProxy.position); commit(); });
 renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; }, true);
 renderer.domElement.addEventListener('pointerup', e => {
+  if (ropeDraw) { down = null; return; }
   if (!down) return; const moved = Math.hypot(e.clientX - down[0], e.clientY - down[1]); down = null;
   if (gizmoUsed) { gizmoUsed = false; return; }
   if (moved > 6) return;
   const r = renderer.domElement.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
   ray.setFromCamera(ndc, activeCam());
+  if (ropeHandles.length) { const hh = ray.intersectObjects(ropeHandles, false)[0], Pr0 = hh && props.find(x => x.d.id === hh.object.userData.prop); if (Pr0) { select({ type: 'ropept', Pr: Pr0, idx: hh.object.userData.idx }); return; } }
   const targets = []; for (const P of people) P.root.traverse(m => { if (m.isMesh && m.userData.pick) targets.push(m); }); for (const Pr of props) Pr.obj.traverse(m => { if (m.isMesh && m.userData.pick) targets.push(m); });
   const hit = ray.intersectObjects(targets, false).find(h => { let o = h.object; while (o) { if (!o.visible) return false; o = o.parent; } return true; });
   if (holeMode) {
@@ -1982,12 +2051,119 @@ renderer.domElement.addEventListener('pointerup', e => {
   else { const Pr = props.find(x => x.d.id === u.prop); if (Pr) select({ type: 'prop', Pr }); }
 });
 
+/* ============ 绳子：画一笔、拖点、绑到身体 ============ */
+const pmap = () => { const m = {}; for (const P of people) m[P.d.id] = P; return m; };
+const ropeNow = Pr => Pr.obj.userData.ropeCur || Pr.d.pts;
+function ropeLive() {
+  const m = pmap(); let ch = false;
+  for (const Pr of props) if (Pr.d.type === 'rope' && Pr.d.pins && Object.keys(Pr.d.pins).length) { const b = Pr.obj.userData.ropeKey; ropeResolve(Pr, m); if (Pr.obj.userData.ropeKey !== b) ch = true; }
+  if (ch && ropeHandles.length) syncRopeHandles();
+}
+function clearRopeHandles() { for (const m of ropeHandles) { stage.scene.remove(m); m.geometry.dispose(); m.material.dispose(); } ropeHandles = []; }
+function refreshRopeHandles() {
+  clearRopeHandles(); if (play || ropeDraw) return;
+  const Pr = sel && (sel.type === 'prop' && sel.Pr.d.type === 'rope' ? sel.Pr : sel.type === 'ropept' ? sel.Pr : null); if (!Pr) return;
+  const pts = ropeNow(Pr); pts.forEach((p, i) => {
+    const pinned = !!(Pr.d.pins && Pr.d.pins[i]), on = sel.type === 'ropept' && sel.idx === i;
+    const m = new THREE.Mesh(new THREE.SphereGeometry(on ? .05 : pinned ? .018 : .03, 10, 8), new THREE.MeshBasicMaterial({ color: on ? '#FFFFFF' : pinned ? '#3DBE7A' : '#F0A33C', depthTest: false, transparent: true, opacity: .95 }));
+    m.renderOrder = 999; m.name = 'ropeHandle'; m.position.copy(Pr.obj.localToWorld(new V3(...p))); m.userData = { pick: 'ropept', prop: Pr.d.id, idx: i }; stage.scene.add(m); ropeHandles.push(m);
+  });
+}
+function syncRopeHandles() { const Pr = sel && (sel.type === 'prop' || sel.type === 'ropept') ? sel.Pr : null; if (!Pr || Pr.d.type !== 'rope') return; const pts = ropeNow(Pr); if (pts.length !== ropeHandles.length) { refreshRopeHandles(); return; } pts.forEach((p, i) => ropeHandles[i].position.copy(Pr.obj.localToWorld(new V3(...p)))); }
+// change the control points (insert / delete / unpin ...), keeping the pins on the right points
+function ropeEdit(Pr, fn) {
+  const pts = ropeNow(Pr).map(p => p.slice()), pins = {}; for (const k in Pr.d.pins || {}) pins[k] = Object.assign({}, Pr.d.pins[k]);
+  const r = fn(pts, pins); Pr.d.pts = pts.map(p => p.map(r5)); Pr.d.pins = pins; Pr.obj.userData.ropeKey = null; rebuildProp(Pr); ropeResolve(Pr, pmap()); return r;
+}
+function ropeShift(pins, from, dl) { const o = {}; for (const k in pins) { const i = +k; if (dl < 0 && i === from) continue; o[i >= from ? i + dl : i] = pins[k]; } return o; }
+function pinNearest(Pr, i, quiet) {
+  const w = Pr.obj.localToWorld(new V3(...ropeNow(Pr)[i])); let best = null;
+  for (const P of people) { P.root.updateMatrixWorld(true); for (const j in P.joints) { if (j === 'root' && false) continue; const d = P.joints[j].getWorldPosition(new V3()).distanceTo(w) / P.S.s; if (!best || d < best.d) best = { d, P, j }; } }
+  if (!best || best.d > .45) { if (!quiet) toast('离人的身体太远了。先把这个点拖到身上，再点「贴到身上」'); return false; }
+  const pn = { pid: best.P.d.id, j: best.j, o: best.P.joints[best.j].worldToLocal(w.clone()).toArray().map(r5) };
+  ropeEdit(Pr, (pts, pins) => { pins[i] = pn; }); return ROPEJ[best.j] || best.j;
+}
+function ropePtInspector(el) {
+  const Pr = sel.Pr, i = sel.idx, pn = Pr.d.pins && Pr.d.pins[i], P = pn && people.find(x => x.d.id === pn.pid), n = ropeNow(Pr).length;
+  el.appendChild(h('div', { class: 'jt' }, [h('b', { text: '绳子的第 ' + (i + 1) + ' 个点' }), h('span', { class: 'muted', text: pn && P ? '贴在' + P.d.name + '的' + (ROPEJ[pn.j] || pn.j) : '自由的点' })]));
+  el.appendChild(h('div', { class: 'tip', text: '拖彩色轴挪这个点。绿色点贴在人身上，人动它跟着动；橙色点不贴身，留在原地。' }));
+  const r1 = h('div', { class: 'row' });
+  if (pn) r1.appendChild(btn('松开（不贴身了）', () => { ropeEdit(Pr, (pts, pins) => { delete pins[i]; }); sel = { type: 'ropept', Pr, idx: i }; refreshRopeHandles(); renderInspector(); commit(); }));
+  r1.appendChild(btn('贴到身上最近的部位', () => { const w = pinNearest(Pr, i); if (w) { sel = { type: 'ropept', Pr, idx: i }; refreshRopeHandles(); renderInspector(); commit(); toast('贴在' + w + '上了') } }));
+  el.appendChild(h('section', {}, [h('h3', { text: '这个点' }), r1]));
+  const r2 = h('div', { class: 'row' });
+  r2.appendChild(btn('在它后面加一个点', () => { ropeEdit(Pr, (pts, pins) => { const a = new V3(...pts[i]), b = i + 1 < pts.length ? new V3(...pts[i + 1]) : a.clone().add(new V3(0, -.2, 0)); pts.splice(i + 1, 0, a.lerp(b, .5).toArray()); const sp = ropeShift(pins, i + 1, 1); for (const k in pins) delete pins[k]; Object.assign(pins, sp); }); select({ type: 'ropept', Pr: sel.Pr, idx: i + 1 }); commit(); }));
+  if (n > 2) r2.appendChild(btn('删掉这个点', () => { ropeEdit(Pr, (pts, pins) => { pts.splice(i, 1); const sp = ropeShift(pins, i, -1); for (const k in pins) delete pins[k]; Object.assign(pins, sp); }); select({ type: 'prop', Pr }); commit(); }, 'danger'));
+  r2.appendChild(btn('回到整根绳子', () => select({ type: 'prop', Pr })));
+  el.appendChild(h('section', {}, [h('h3', { text: '点的数量' }), r2]));
+}
+function ropeInspector(el, Pr) {
+  const box = h('div', { class: 'sliders' }); box.appendChild(slider('粗细', 4, 40, 1, () => Math.round((Pr.d.r || .012) * 1000), v => { Pr.d.r = v / 1000; Pr.obj.userData.ropeKey = null; rebuildProp(Pr); ropeResolve(Pr, pmap()); req(); }, v => v + 'mm'));
+  el.appendChild(h('section', {}, [h('h3', { text: '粗细' }), box]));
+  const pins = Pr.d.pins || {}, mp = pmap(), who = {}; for (const k in pins) { const P = mp[pins[k].pid]; if (P) (who[P.d.name] = who[P.d.name] || new Set()).add(ROPEJ[pins[k].j] || pins[k].j); }
+  const st = Object.keys(who).map(n => n + '的' + [...who[n]].join('、')).join('；');
+  const row = h('div', { class: 'row' }), row2 = h('div', { class: 'row' });
+  row.appendChild(btn('末端延长一点', () => { ropeEdit(Pr, pts => { const a = new V3(...pts[pts.length - 1]), b = new V3(...pts[pts.length - 2]); pts.push(a.clone().add(a.clone().sub(b).setLength(.25)).toArray()); }); refreshRopeHandles(); commit(); }));
+  row.appendChild(btn('起头延长一点', () => { ropeEdit(Pr, (pts, pins2) => { const a = new V3(...pts[0]), b = new V3(...pts[1]); pts.unshift(a.clone().add(a.clone().sub(b).setLength(.25)).toArray()); const sp = ropeShift(pins2, 0, 1); for (const k in pins2) delete pins2[k]; Object.assign(pins2, sp); }); refreshRopeHandles(); commit(); }));
+  row2.appendChild(btn('所有点贴到身上（够得着的）', () => { let c = 0; for (let i = 0; i < ropeNow(Pr).length; i++) if (pinNearest(Pr, i, true)) c++; toast(c ? c + ' 个点贴到身上了' : '离人太远，没有点能贴上'); refreshRopeHandles(); renderInspector(); commit(); }));
+  row2.appendChild(btn('全部松开', () => { ropeEdit(Pr, (pts, pins2) => { for (const k in pins2) delete pins2[k]; }); refreshRopeHandles(); renderInspector(); commit(); }));
+  el.appendChild(h('section', {}, [h('h3', { text: '形状（点一下绳子上的小球，拖它；橙色＝自由点，绿色＝贴在身上）' }), row, row2,
+    h('div', { class: 'tip', text: (st ? '现在绑在 ' + st + '。' : '现在没有贴在谁身上。') + '想让绳子一头拴在柱子、门把上，就把那一头的点拖过去。每一帧可以不一样，播放时绳子是慢慢变过去的（点数要一样）。' })]));
+}
+const RINGS = (P, j) => ({ spine: [0, .08, 0, P.S.waistW / 2 + .02, .115], chest: [0, .12, 0, P.S.chestW / 2 + .02, .13], neck: [0, .04, 0, .062, .062], lWr: [0, .035, 0, .046, .046], rWr: [0, .035, 0, .046, .046], lAn: [0, .05, 0, .06, .06], rAn: [0, .05, 0, .06, .06], lSh: [0, -.1, 0, .058, .058], rSh: [0, -.1, 0, .058, .058], lKn: [0, .12, 0, .075, .075], rKn: [0, .12, 0, .075, .075] }[j]);
+const ROPEBINDS = [['左手腕', ['lWr']], ['右手腕', ['rWr']], ['双手手腕绑在一起', ['lWr', 'rWr']], ['左脚踝', ['lAn']], ['右脚踝', ['rAn']], ['双脚踝绑在一起', ['lAn', 'rAn']], ['腰', ['spine']], ['胸口（捆上身）', ['chest']], ['脖子', ['neck']], ['左上臂', ['lSh']], ['右上臂', ['rSh']], ['左膝盖', ['lKn']], ['右膝盖', ['rKn']]];
+function bindRope(P, joints) {
+  P.root.updateMatrixWorld(true); const pts = [], pins = {};
+  joints.forEach((j, ji) => { const [cx, cy, cz, rx, rz] = RINGS(P, j), J = P.joints[j], n = 13;
+    for (let k = 0; k < n; k++) { const a = k / (n - 1) * Math.PI * 2 * 1.15 + (ji % 2 ? Math.PI : 0), o = [cx + rx * Math.sin(a), cy + (k / (n - 1) - .5) * .03, cz + rz * Math.cos(a)]; pins[pts.length] = { pid: P.d.id, j, o: o.map(r5) }; pts.push(J.localToWorld(new V3(...o)).toArray().map(r5)); } });
+  if (joints.length === 1) { const l = new V3(...pts[pts.length - 1]); pts.push([l.x, l.y - .3, l.z + .03], [l.x + .05, l.y - .62, l.z + .06]); }
+  const Pr = addProp('rope', { extra: { pts, pins, r: .011 } }); select({ type: 'prop', Pr }); commit();
+  toast('绳子绑在' + P.d.name + '的' + joints.map(j => ROPEJ[j]).join('和') + '上了，人动它跟着动' + (joints.length === 1 ? '。垂下来的那一头可以拖到别处' : ''));
+}
+function setRopeDraw(on) {
+  if (!!on === !!ropeDraw) { if (!on) return; }
+  if (ropeDraw && ropeDraw.line) { stage.scene.remove(ropeDraw.line); ropeDraw.line.geometry.dispose(); }
+  ropeDraw = on ? { raw: [], on: false, ref: null, line: null } : null; document.body.classList.toggle('holing', !!on); $('#ropeDraw').classList.toggle('on', !!on);
+  $('#ropeDraw').textContent = on ? '✎ 正在画…（点这里取消）' : '✎ 画一根绳子'; orbit.enabled = !on && !topView;
+  if (on) { select(null); const P = people[0]; if (P) { P.root.updateMatrixWorld(true); ropeDraw.ref = P.joints.chest.getWorldPosition(new V3()); } toast('在画面上按住拖一笔。划过人身体的地方，绳子会贴在身上，人动它跟着动'); }
+}
+function ropeSample(e) {
+  const r = renderer.domElement.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); const cam = activeCam(); ray.setFromCamera(ndc, cam);
+  const targets = []; for (const P of people) P.root.traverse(m => { if (m.isMesh && m.userData.pick) targets.push(m); });
+  for (const Pr of props) { const c = PROPS[Pr.d.type].cat; if (Pr.d.type === 'rope' || Pr.d.attach || c === 'a' || c === 'k' || c === 'g' || Pr.d.type === 'photo') continue; Pr.obj.traverse(m => { if (m.isMesh && m.userData.pick) targets.push(m); }); }
+  const hit = ray.intersectObjects(targets, false).find(h => { let o = h.object; while (o) { if (!o.visible) return false; o = o.parent; } return true; });
+  let pt, rec = {};
+  if (hit) { const nr = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : new V3(); pt = hit.point.clone().addScaledVector(nr, .014); const u = hit.object.userData; if (u.pick === 'joint') rec = { pid: u.person, j: u.joint }; ropeDraw.ref = pt.clone(); }
+  else { const dir = new V3(); cam.getWorldDirection(dir); pt = new V3(); if (!ray.ray.intersectPlane(new THREE.Plane().setFromNormalAndCoplanarPoint(dir.clone().negate(), ropeDraw.ref || orbit.target), pt)) return; }
+  const last = ropeDraw.raw[ropeDraw.raw.length - 1]; if (last && last.p.distanceTo(pt) < .02) return;
+  ropeDraw.raw.push(Object.assign({ p: pt }, rec));
+  if (ropeDraw.line) { stage.scene.remove(ropeDraw.line); ropeDraw.line.geometry.dispose(); }
+  if (ropeDraw.raw.length > 1) { ropeDraw.line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(ropeDraw.raw.map(s => s.p)), new THREE.LineBasicMaterial({ color: '#F0A33C', depthTest: false })); ropeDraw.line.renderOrder = 998; stage.scene.add(ropeDraw.line); }
+  req();
+}
+function ropeFinish() {
+  const raw = ropeDraw.raw.slice(); setRopeDraw(false);
+  if (raw.length < 2) { toast('太短了，按住拖长一点'); return; }
+  const L = []; let acc = 0; raw.forEach((s, i) => { if (i) acc += s.p.distanceTo(raw[i - 1].p); L.push(acc); });
+  const n = Math.max(3, Math.min(36, Math.round(acc / .16) + 1)), idx = [];
+  for (let k = 0; k < n; k++) { let j = L.findIndex(v => v >= acc * k / (n - 1) - 1e-9); if (j < 0) j = raw.length - 1; if (!idx.length || idx[idx.length - 1] !== j) idx.push(j); }
+  const pts = [], pins = {}, mp = pmap(); for (const P of people) P.root.updateMatrixWorld(true);
+  idx.forEach((j, i) => { const s = raw[j]; pts.push(s.p.toArray().map(r5)); if (s.pid && mp[s.pid]) pins[i] = { pid: s.pid, j: s.j, o: mp[s.pid].joints[s.j].worldToLocal(s.p.clone()).toArray().map(r5) }; });
+  const Pr = addProp('rope', { extra: { pts, pins } }); select({ type: 'prop', Pr }); commit();
+  const np = Object.keys(pins).length; toast(np ? '画好了，其中 ' + np + ' 个点贴在人身上，人动它跟着动。点绳子上的小球可以再拖' : '画好了。点绳子上的小球可以拖；想贴到身上，选中小球点「贴到身上最近的部位」');
+}
+renderer.domElement.addEventListener('pointerdown', e => { if (!ropeDraw || e.button !== 0) return; ropeDraw.on = true; ropeDraw.raw = []; ropeSample(e); try { renderer.domElement.setPointerCapture(e.pointerId); } catch (_) { } e.preventDefault(); }, true);
+renderer.domElement.addEventListener('pointermove', e => { if (ropeDraw && ropeDraw.on) ropeSample(e); }, true);
+renderer.domElement.addEventListener('pointerup', e => { if (ropeDraw && ropeDraw.on) { ropeDraw.on = false; ropeFinish(); } }, true);
+
 /* ============ UI: left panel ============ */
 function fillAdd(el, cat) {
   el.innerHTML = '';
   for (const k in PROPS) if (PROPS[k].cat === cat) { const b = document.createElement('button'); b.textContent = PROPS[k].name; b.onclick = () => { const Pr = addProp(k); select({ type: 'prop', Pr }); commit(); }; el.appendChild(b); }
 }
 fillAdd($('#addWeapons'), 'w'); fillAdd($('#addDetail'), 'q'); fillAdd($('#addScene'), 's'); fillAdd($('#addFx'), 'f'); fillAdd($('#addLife'), 'o'); fillAdd($('#addBuild'), 'b'); fillAdd($('#addGu'), 'x'); fillAdd($('#addSkill'), 'k'); fillAdd($('#addGiant'), 'g'); fillAdd($('#addSky'), 'a'); fillAdd($('#addVehicle'), 'v'); fillAdd($('#addNature'), 'e');
+$('#ropeDraw').onclick = () => setRopeDraw(!ropeDraw);
+$('#ropeLine').onclick = () => { const t = orbit.target, base = [[-1, .9, 0], [-.6, .84, 0], [-.2, .8, 0], [.2, .8, 0], [.6, .84, 0], [1, .9, 0]]; const Pr = addProp('rope', { extra: { pts: base.map(p => [p[0] + t.x, p[1], p[2] + t.z]) } }); select({ type: 'prop', Pr }); commit(); };
 $('#addM').onclick = () => { const P = addPerson('m'); select({ type: 'joint', P, joint: 'root' }); commit(); };
 $('#addF').onclick = () => { const P = addPerson('f'); select({ type: 'joint', P, joint: 'root' }); commit(); };
 const propName = d => d.label || PROPS[d.type].name;
@@ -2044,9 +2220,10 @@ function renderInspector() {
       '1. 点人物身上任意部位，就选中那个关节，拖出现的彩色圆环转动它。<br>2. 点「整体」可以移动整个人、抬到空中、转方向、翻跟头。<br>3. 选中手或脚，切到「拉动」，直接拖手脚，整条胳膊或腿跟着走。<br>4. 摆好一帧，点下面「＋ 下一帧」复制一份接着改下一招。<br><br>快捷键：<kbd>R</kbd> 转动 <kbd>G</kbd> 移动/拉动 <kbd>S</kbd> 缩放道具 <kbd>M</kbd> 镜像 <kbd>Delete</kbd> 删除 <kbd>Ctrl+Z</kbd> 撤销 <kbd>F</kbd> 镜头对准选中 <kbd>A</kbd> 画箭头 <kbd>Esc</kbd> 取消选中'; return d; })()]));
     return;
   }
+  if (sel.type === 'ropept') { ropePtInspector(el); return; }
   if (sel.type === 'prop') {
     const Pr = sel.Pr, def = PROPS[Pr.d.type];
-    el.appendChild(h('div', { class: 'jt' }, [h('b', { text: propName(Pr.d) }), h('span', { class: 'muted', text: def.cat === 'f' ? '破坏 / 特效' : def.cat === 'k' ? '技能特效' : def.cat === 'g' ? '巨兽' : def.cat === 'w' ? '兵器' : def.cat === 'b' ? '搭建' : def.cat === 'p' ? '照片场景' : def.cat === 'a' ? '天空·氛围' : def.cat === 'v' ? '交通工具' : def.cat === 'e' ? '地形·自然' : '场景' })]));
+    el.appendChild(h('div', { class: 'jt' }, [h('b', { text: propName(Pr.d) }), h('span', { class: 'muted', text: def.cat === 'f' ? '破坏 / 特效' : def.cat === 'k' ? '技能特效' : def.cat === 'g' ? '巨兽' : def.cat === 'w' ? '兵器' : def.cat === 'b' ? '搭建' : def.cat === 'p' ? '照片场景' : def.cat === 'a' ? '天空·氛围' : def.cat === 'v' ? '交通工具' : def.cat === 'e' ? '地形·自然' : def.cat === 'r' ? '绳子' : '场景' })]));
     el.appendChild(h('div', { class: 'row' }, [btn('改名', () => ask('它在戏里叫什么？（和提示词、参考图的名字一字不差，比如「山门」「石柱」）', propName(Pr.d)).then(v => { if (v == null) return; if (v && v !== def.name) Pr.d.label = v; else delete Pr.d.label; renderOutline(); renderInspector(); commit(); }))]));
     el.appendChild(h('section', {}, [h('h3', { text: '拖动方式' }), modeRow([['move', '移动'], ['rotate', '转动'], ['scale', '缩放']])]));
     if (Pr.d.set) el.appendChild(h('section', {}, [h('h3', { text: '属于布景「' + Pr.d.set + '」（每一帧都一样）' }), h('div', { class: 'row' }, [
@@ -2055,6 +2232,8 @@ function renderInspector() {
     if (Pr.d.type === 'bwall') wallInspector(el, Pr);
     if (Pr.d.type === 'photo') photoInspector(el, Pr);
     if (def.cat === 'k' || def.cat === 'g' || def.cat === 'a' || def.cat === 'e' || def.cat === 'v' || def.pal || def.dims) fxInspector(el, Pr, def);
+    if (Pr.d.type === 'rope') ropeInspector(el, Pr);
+    if (def.cams) el.appendChild(h('section', {}, [h('h3', { text: '镜头进去看' }), h('div', { class: 'row' }, def.cams.map(([n, c, t]) => btn(n, () => { Pr.obj.updateMatrixWorld(true); if (topView) setTop(false); camMode = 'orbit'; syncCamMode(); persp.position.copy(Pr.obj.localToWorld(new V3(...c))); orbit.target.copy(Pr.obj.localToWorld(new V3(...t))); camF = /窗外/.test(n) ? 40 : 24; persp.setFocalLength(camF); persp.updateProjectionMatrix(); orbit.update(); syncCamUI(); req(); commit(); }))), def.tip ? h('div', { class: 'tip', text: def.tip }) : null].filter(Boolean)));
     if (Pr.d.type === 'slab' || Pr.d.type === 'bldg') {
       const box = h('div', { class: 'sliders' }), re = () => rebuildProp(Pr);
       box.appendChild(slider('宽', 1, 40, .1, () => Pr.d.w || (Pr.d.type === 'slab' ? 6 : 10), v => { Pr.d.w = v; re(); }, v => (+v).toFixed(1) + 'm'));
@@ -2170,6 +2349,7 @@ function renderInspector() {
   const seatRow = h('div', { class: 'row' });
   for (const Pr of props) { const df = PROPS[Pr.d.type]; if (!df.seats || Pr.d.attach) continue; for (const st of df.seats) seatRow.appendChild(btn(propName(Pr.d) + (st[0] ? '·' + st[0] : ''), () => { seatPerson(P, Pr, st); updSliders(); req(); commit(); })); }
   if (seatRow.children.length) el.appendChild(h('section', {}, [h('h3', { text: '坐上去 / 躺上去' }), seatRow]));
+  { const rb = h('div', { class: 'row' }); for (const [lab, js] of ROPEBINDS) rb.appendChild(btn(lab, () => bindRope(P, js))); el.appendChild(h('section', {}, [h('h3', { text: '绑绳子（一圈圈缠在身上，人动绳子跟着动）' }), rb])); }
   const cu = h('div', { class: 'row' }), jn = sel.joint;
   if (jn === 'root') for (const [j, n, low] of [['lAn', '左脚（贴地）', 1], ['rAn', '右脚（贴地）', 1], ['rWr', '右手', 0], ['lWr', '左手', 0], ['head', '脸', 0]]) cu.appendChild(btn('特写' + n, () => closeUp(P, j, !!low)));
   else { cu.appendChild(btn('特写' + JN[jn] + '（贴地低机位）', () => closeUp(P, jn, true))); cu.appendChild(btn('特写' + JN[jn] + '（平视）', () => closeUp(P, jn, false))); }
@@ -3516,6 +3696,7 @@ function describeShot(ppl, cam, f, prs) {
     else if (info.length && box.distanceToPoint(C) > far + .3) bits.push('在人物身后（背景）');
     const inXZ = (v, m) => v.x > box.min.x - m && v.x < box.max.x + m && v.z > box.min.z - m && v.z < box.max.z + m;
     const pdef = PROPS[Pr.d.type], seated = [];
+    if (Pr.d.type === 'rope' && Pr.d.pins) { const m = {}; for (const k in Pr.d.pins) { const pn = Pr.d.pins[k], who = info.find(a => a.P.d.id === pn.pid); if (who) (m[who.P.d.name] = m[who.P.d.name] || new Set()).add(ROPEJ[pn.j] || pn.j); } for (const n in m) bits.push('绑在' + n + '的' + [...m[n]].join('、') + '上'); }
     if (pdef.seats) for (const st of pdef.seats) {
       const w = Pr.obj.localToWorld(new V3(...st[1]));
       for (const a of info) { const r = a.P.root.position; if (Math.hypot(r.x - w.x, r.z - w.z) < .3 * a.s && Math.abs(r.y - w.y - (st[3] === 'lie' ? .13 : .09) * a.s) < .2) seated.push([a, st]); }
@@ -3532,7 +3713,7 @@ function describeShot(ppl, cam, f, prs) {
     }
     if (pdef.parts && pdef.parts.some(x => !x[3])) { const op = pdef.parts.filter(([k, , , u]) => !u && ((Pr.d.open && Pr.d.open[k]) || 0) > 15).map(([, n]) => n === '开门' ? '门' : n); if (op.length) bits.push(op.join('、') + '开着'); }
     for (const [a, st] of seated) bits.push(a.P.d.name + (st[3] === 'lie' ? '躺在上面' : /^(骑手|骑车|马背)$/.test(st[0]) ? '骑在' + name + '上' : st[0] ? '坐在' + st[0] + (/[座位头尾排]/.test(st[0].slice(-1)) ? '' : '位') : '坐在上面'));
-    if (box.min.y > .6 && !fxLike) {
+    if (box.min.y > .6 && !fxLike && Pr.d.type !== 'rope') {
       const over = info.filter(a => { const hp = a.P.joints.head.getWorldPosition(new V3()); return ctr.y > hp.y + .2 && Math.hypot(ctr.x - hp.x, ctr.z - hp.z) < 1.2; });
       bits.push(over.length ? '悬在' + over.map(a => a.P.d.name).join('和') + '头顶上方' : '悬在半空');
     }
@@ -3723,6 +3904,12 @@ function buildSeg(A, B, clean) {
         for (const P of o.people) { const a = aP[P.d.id], b = bP[P.d.id]; if (!a || !b || (!a.grab && !b.grab)) continue;
           for (const hs of ['l', 'r']) { const ga = a.grab && a.grab[hs], gb = b.grab && b.grab[hs]; if (!ga && !gb) continue;
             if (ga && gb) applyGrab1(P, hs, t < .5 ? ga : gb, allPr, 1); else if (ga) applyGrab1(P, hs, ga, allPr, 1 - e); else applyGrab1(P, hs, gb, allPr, e); } } }
+      for (const Pr of o.props) if (Pr.d.type === 'rope') {
+        const a = aPr[Pr.d.id], b = bPr[Pr.d.id]; if (!a || !b || !a.pts || !b.pts) { ropeResolve(Pr, ppl); continue; }
+        const same = a.pts.length === b.pts.length, useB = !same && t >= .5, src = useB ? b : a;
+        const pts = same ? a.pts.map((p, i) => p.map((v, k) => v + (b.pts[i][k] - v) * e)) : src.pts;
+        ropeResolve(Pr, ppl, pts, same ? (t >= .5 ? b.pins : a.pins) : src.pins);
+      }
       for (const o2 of early) o2.visible = !late;
       for (const P of lateP) P.root.visible = late;
       for (const Pr of lateProps) Pr.obj.visible = late;
@@ -3886,6 +4073,8 @@ document.addEventListener('keydown', e => {
     moveCam(v); clearTimeout(wheelT); wheelT = setTimeout(commit, 400); return;
   }
   if (!sel) return;
+  if (sel.type === 'ropept' && (k === 'delete' || k === 'backspace')) { e.preventDefault(); const Pr = sel.Pr, i = sel.idx; if (ropeNow(Pr).length > 2) { ropeEdit(Pr, (pts, pins) => { pts.splice(i, 1); const sp = ropeShift(pins, i, -1); for (const q in pins) delete pins[q]; Object.assign(pins, sp); }); select({ type: 'prop', Pr }); commit(); } return; }
+  if (sel.type === 'ropept' && k === 'f') return;
   if (k === 'delete' || k === 'backspace') { e.preventDefault(); if (sel.type === 'prop') deleteProp(sel.Pr); else deletePerson(sel.P); select(null); commit(); return; }
   if (k === 'r') { mode = 'rotate'; attachGizmo(); renderInspector(); }
   if (k === 'g' || k === 'w') { if (sel.type === 'prop' || sel.joint === 'root') mode = 'move'; else if (ENDS[sel.joint]) mode = 'ik'; attachGizmo(); renderInspector(); }
