@@ -208,7 +208,7 @@ body.playing #left,body.playing #right,body.playing #cambar,body.playing .facts,
   <aside class="panel" id="left">
     <section><h3>添加人物</h3><div class="addgrid"><button id="addM">＋ 男</button><button id="addF">＋ 女</button></div></section>
     <section><h3>兵器（先选中人物，会直接握在右手）</h3><div class="addgrid three" id="addWeapons"></div></section>
-    <section><h3>细节动作（拔剑、按键：先选中人物再点，手会自己去握、去按）</h3><div class="addgrid three" id="addDetail"></div></section>
+    <section><h3>细节动作（拔剑、按键、扣扳机、握杯、插钥匙：先选中人物再点；手会自己去握、去按）</h3><div class="addgrid three" id="addDetail"></div></section>
     <section><h3>场景</h3><div class="addgrid three" id="addScene"></div></section>
     <section><h3>一键布景·现代（整个场景的每一帧都换上）</h3><div class="addgrid" id="addSets"></div></section>
     <section><h3>参考图描摹（把想要的姿势图叠在画面上，照着摆）</h3><div class="row"><button class="btn" id="refBtn">导入参考图…</button><button class="btn" id="refTog" hidden>隐藏</button><button class="btn" id="refDel" hidden>删掉</button><button class="btn" id="kpBtn" title="在画面上依次点头、臀、手、脚，人物自动摆过去">点关键点摆姿势</button><input type="file" id="refIn" accept="image/*" hidden></div><div class="sliders" id="refSl"></div></section>
@@ -339,7 +339,7 @@ function mat(c, extra) { return new THREE.MeshStandardMaterial(Object.assign({ c
 const FNG = [{ z: .037, y: -.03, L: [.032, .026], r: .0115 }, { z: .0285, y: -.088, L: [.036, .024, .018], r: .0097 }, { z: .0095, y: -.09, L: [.04, .027, .019], r: .0098 }, { z: -.0095, y: -.088, L: [.036, .025, .018], r: .0092 }, { z: -.0275, y: -.084, L: [.028, .019, .015], r: .0084 }];
 const FCURL = [[38, 58], [80, 98, 62], [82, 102, 62], [84, 102, 62], [86, 100, 60]];
 const HAND_OPEN = [0, 0, 0, 0, 0], HAND_FIST = [.85, 1, 1, 1, 1];
-const HAND_POSES = [['张开', HAND_OPEN], ['握拳', HAND_FIST], ['握柄', [.5, .74, .8, .86, .88]], ['食指指', [.9, 0, 1, 1, 1]], ['食指按', [.9, .3, 1, 1, 1]], ['捏', [.55, .55, .18, .22, .28]], ['剑指', [.9, 0, 0, 1, 1]], ['放松', [.25, .2, .28, .34, .4]]];
+const HAND_POSES = [['张开', HAND_OPEN], ['握拳', HAND_FIST], ['握柄', [.5, .74, .8, .86, .88]], ['食指指', [.9, 0, 1, 1, 1]], ['食指按', [.9, .3, 1, 1, 1]], ['捏', [.65, .68, .2, .25, .3]], ['剑指', [.9, 0, 0, 1, 1]], ['放松', [.25, .2, .28, .34, .4]], ['握杯', [.42, .52, .58, .6, .62]], ['持枪', [.55, .15, .9, .92, .92]]];
 const FNAMES = ['拇指', '食指', '中指', '无名指', '小指'];
 function buildHand(wr, s, M, add) {
   const palm = add(wr, new THREE.BoxGeometry(.028, .082, .085), M, 0, -.05, 0), fac = s === 'r' ? 1 : -1, fingers = [];
@@ -354,11 +354,12 @@ function buildHand(wr, s, M, add) {
     fingers.push(segs);
   });
   const tip = new THREE.Object3D(); tip.position.set(0, -FNG[1].L[2], 0); fingers[1][2].add(tip);
-  return { palm, fingers, fac, tip };
+  const tipT = new THREE.Object3D(); tipT.position.set(0, -FNG[0].L[1], 0); fingers[0][1].add(tipT);
+  return { palm, fingers, fac, tip, tipT };
 }
 function showHand(P, s, c) {
   const H = P.hands[s]; if (!H) return;
-  H.fingers.forEach((segs, i) => { const v = Math.max(0, Math.min(1, c[i] || 0)); segs.forEach((j, k) => { j.rotation.z = H.fac * v * FCURL[i][k] * D; }); if (i === 0) segs[0].rotation.x = -34 * D; });
+  H.fingers.forEach((segs, i) => { const v = Math.max(0, Math.min(1, c[i] || 0)); segs.forEach((j, k) => { j.rotation.z = H.fac * v * FCURL[i][k] * D; }); if (i === 0) segs[0].rotation.x = (-34 + 48 * v) * D; });
 }
 function handCurls(d, s) { return (d.fing && d.fing[s]) || (d.fist && d.fist[s] ? HAND_FIST : HAND_OPEN); }
 function setHand(P, s, c) {
@@ -540,6 +541,7 @@ const PROPS = {
     const gu = new THREE.Mesh(new THREE.BoxGeometry(.15, .025, .03), steel()); gu.position.z = .1; g.add(gu);
     const bl = new THREE.Mesh(new THREE.BoxGeometry(.04, .008, .72), steel()); bl.position.z = .47; g.add(bl);
     const tp = new THREE.Mesh(new THREE.ConeGeometry(.02, .07, 4), steel()); tp.rotation.x = Math.PI / 2; tp.position.z = .865; tp.scale.set(1, .2, 1); g.add(tp);
+    g.userData.grab = { hilt: { p: new V3(0, 0, .04), dir: new V3(0, 0, 1), kind: 'hold', label: '剑柄（上半）' }, hilt2: { p: new V3(0, 0, -.06), dir: new V3(0, 0, 1), kind: 'hold', label: '剑柄（末端，双手握剑用）' } };
   } },
   dao: { name: '刀', cat: 'w', build(g) {
     const gr = new THREE.Mesh(new THREE.CylinderGeometry(.016, .016, .24, 10), dark()); gr.rotation.x = Math.PI / 2; gr.position.z = -.02; g.add(gr);
@@ -610,8 +612,11 @@ const PROPS = {
         g.userData.parts[k] = { o: pv, sign: -sx };
       }
     } },
-  phone: { name: '手机', cat: 'o', hold: true, grip: [.024, -.1, .012], build(g) {
+  phone: { name: '手机', cat: 'o', hold: true, initOpen: { tx: 50, ty: 50 }, grip: [.024, -.1, .012], parts: [['tx', '点屏幕·左右位置', 100, '%'], ['ty', '点屏幕·上下位置', 100, '%'], ['tap', '手指按下去（0 悬着，100 按到屏幕）', 100, '%']], partsTitle: '点手机屏幕（先在下面「手去按」选哪只手去点；每一帧可以不一样，手指滑到哪、按下去）', grabText(d, k, hw) { return ((d.open && d.open.tap) || 0) >= 50 ? hw + '食指点按在手机屏幕上' : hw + '食指悬在手机屏幕上方，马上要点下去'; }, build(g) {
     bx(g, .009, .152, .072, 0, 0, 0, mat('#222428')); bx(g, .002, .138, .064, -.0052, 0, 0, mat('#4A78B0', { emissive: '#4A78B0', emissiveIntensity: .55 }));
+    // a fingertip can touch the screen: tx / ty = where on the screen, tap = pressing in
+    const st = { tx: 50, ty: 50, tap: 0 }, gr = { screen: { p: new V3(-.0062, 0, 0), dir: new V3(1, 0, 0), kind: 'press', label: '屏幕' } }, ref = () => gr.screen.p.set(-.0062 + st.tap / 100 * .003, (50 - st.ty) / 50 * .06, (st.tx - 50) / 50 * .028);
+    g.userData.grab = gr; g.userData.parts = { tx: { fn: v => { st.tx = v; ref(); } }, ty: { fn: v => { st.ty = v; ref(); } }, tap: { fn: v => { st.tap = v; ref(); } } };
   } },
   train: { name: '火车', cat: 'o', build(g) {
     const W = mat('#D5D9DE'), S = mat('#B23A3A'), K = mat('#2E3238'), Gw = mat('#3A4654', { roughness: .2 }), Hl = mat('#FFF6D8', { emissive: '#FFF6D8', emissiveIntensity: .9 }), L = 20;
@@ -640,11 +645,14 @@ const PROPS = {
     bx(g, 1.6, .3, 2.1, 0, .15, 0, mat('#8C7358')); bx(g, 1.5, .22, 2, 0, .41, 0, mat('#E8E4DC')); bx(g, .65, .1, .36, 0, .57, -.78, mat('#F4F2EE'));
     bx(g, 1.4, .06, 1.2, 0, .55, .35, mat('#AFC3D6')); bx(g, 1.6, .95, .08, 0, .48, -1.07, mat('#8C7358'));
   } },
-  door2: { name: '门', cat: 'o', parts: [['a', '开门', 100]], build(g) {
+  door2: { name: '门', cat: 'o', parts: [['a', '开门', 100], ['turn', '压下把手（0 不动，100 压到底）', 100, '%']], partsTitle: '开门、压把手（每一帧可以不一样，播放时先压把手、门再慢慢开）', grabText(d, k, hw) { const a = (d.open && d.open.a) || 0, t = (d.open && d.open.turn) || 0; return hw + '握着门把手' + (t >= 40 ? '压下去' : '') + (a >= 80 ? '，门已经完全推开' : a >= 40 ? '，把门推开了一半' : a >= 5 ? '，把门推开一道缝' : '，门还关着'); }, build(g) {
     const M = mat('#8C7358'); for (const x of [-.5, .5]) bx(g, .1, 2.15, .14, x, 1.075, 0, M); bx(g, 1.1, .12, .14, 0, 2.2, 0, M);
     const pv = new THREE.Group(); pv.position.set(-.45, 0, 0); g.add(pv);
-    bx(pv, .9, 2.08, .045, .45, 1.05, 0, mat('#A88A68')); bx(pv, .03, .03, .12, .8, 1.0, .05, mat('#C9A227')); bx(pv, .03, .03, .12, .8, 1.0, -.05, mat('#C9A227'));
-    g.userData.parts = { a: { o: pv, sign: 1 } };
+    bx(pv, .9, 2.08, .045, .45, 1.05, 0, mat('#A88A68')); const GM = mat('#C9A227', { metalness: .6, roughness: .35 }); bx(pv, .03, .03, .12, .8, 1.0, -.05, GM);
+    // lever handle on the front (+z) face: the rose on the door, the lever turns down about the spindle (z)
+    const lv = new THREE.Group(); lv.position.set(.8, 1.0, .0225); pv.add(lv); bx(lv, .05, .05, .014, 0, 0, .007, GM); bx(lv, .018, .018, .05, 0, 0, .03, GM); bx(lv, .13, .018, .018, -.055, 0, .05, GM);
+    g.userData.parts = { a: { o: pv, sign: 1 }, turn: { fn: v => { lv.rotation.z = -Math.max(0, Math.min(1, v / 100)) * .62; } } };
+    g.userData.grab = { handle: { o: lv, p: new V3(-.06, 0, .05), dir: new V3(-1, 0, 0), kind: 'hold', label: '门把手', palm: .028 } };
   } },
   /* building pieces (cat 'b'). Walls: width along local x, front is +z, d.holes = [{ x: centre from wall centre, y: bottom, w, h, k: 'w' window | 'd' door }] */
   bwall: { name: '墙（可开窗）', cat: 'b', build(g, d) {
@@ -1054,16 +1062,20 @@ function keyLabelTex(ch) {
 }
 const KEYS = [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], ['*', '0', '#']];
 const pedestal = (g, top) => { const p = new THREE.Mesh(new THREE.CylinderGeometry(.035, .04, 1.6, 12), mat('#555B63', { metalness: .4, roughness: .5 })); p.position.y = top - .8; g.add(p); };
-function buildSheathed(g) {
+function scabGeo(g) {
   const lac = mat('#2A1D18', { roughness: .32, metalness: .12 }), gold = mat('#B8923C', { metalness: .7, roughness: .32 });
-  const box = (w, hh, l, m, z, y) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, hh, l), m); b.position.set(0, y || 0, z); g.add(b); return b; };
+  const box = (w, hh, l, m, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, hh, l), m); b.position.set(0, 0, z); g.add(b); };
   box(.058, .028, .80, lac, .40); box(.07, .036, .07, gold, .04); box(.064, .033, .03, gold, .24); box(.052, .03, .07, gold, .775);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(.018, .004, 6, 14), gold); ring.position.set(0, .026, .24); ring.rotation.y = Math.PI / 2; g.add(ring);
-  const sw = new THREE.Group(); PROPS.sword.build(sw); g.add(sw);
+}
+// sword + scabbard in one prop. draw = how far the blade has come out (relative to the scabbard); back = how much of that is the scabbard
+// pulling back (left hand) instead of the sword pulling forward (right hand): the hilt then stays put and only the scabbard retreats
+function buildSheathed(g) {
+  const sc = new THREE.Group(), sw = new THREE.Group(); scabGeo(sc); g.add(sc); PROPS.sword.build(sw); g.add(sw);
   const gr = { hilt: { p: new V3(0, 0, -.1), dir: new V3(0, 0, 1), kind: 'hold', label: '剑柄' }, scab: { p: new V3(0, 0, .17), dir: new V3(0, 0, 1), kind: 'hold', label: '剑鞘' } };
-  g.userData.grab = gr;
-  const upd = v => { const z = -.1 - Math.max(0, Math.min(1, v / 100)) * .8; sw.position.z = z; gr.hilt.p.z = z; };
-  upd(0); g.userData.parts = { draw: { fn: upd } };
+  const st = { d: 0, b: 0 }; g.userData.grab = gr; g.userData.sw = sw; g.userData.sc = sc;
+  const upd = () => { const run = st.d * .8; sw.position.z = -.1 - run * (1 - st.b); sc.position.z = run * st.b; gr.hilt.p.z = sw.position.z; gr.scab.p.z = .17 + sc.position.z; };
+  upd(); g.userData.parts = { draw: { fn: v => { st.d = Math.max(0, Math.min(1, v / 100)); upd(); } }, back: { fn: v => { st.b = Math.max(0, Math.min(1, v / 100)); upd(); } } };
 }
 function buildKeypad(g) {
   const plate = new THREE.Mesh(new THREE.BoxGeometry(.24, .33, .024), mat('#4B5159', { metalness: .45, roughness: .45 })); g.add(plate); pedestal(g, -.165);
@@ -1087,14 +1099,52 @@ function buildPanelBtn(g) {
   const gr = { btn: { p: new V3(0, 0, .039), dir: new V3(0, 0, -1), kind: 'press', label: '按钮' } };
   g.userData.grab = gr; const upd = v => { const d = Math.max(0, Math.min(1, v / 100)) * .016; bt.position.z = .027 - d; gr.btn.p.z = .039 - d; }; upd(0); g.userData.parts = { press: { fn: upd } };
 }
+
+function buildCup(g) {
+  const W = mat('#E9E4DA', { roughness: .45 }), cyl = (r0, r1, h, m, z) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, 24), m); c.rotation.x = Math.PI / 2; c.position.z = z; g.add(c); return c; };
+  cyl(.04, .034, .09, W, 0); cyl(.034, .034, .004, mat('#5A3A24', { roughness: .3 }), .044); // the drink inside
+  const h = new THREE.Mesh(new THREE.TorusGeometry(.026, .006, 8, 18), W); h.rotation.x = Math.PI / 2; h.position.set(.062, 0, 0); g.add(h);
+  g.userData.grab = { body: { p: new V3(0, 0, 0), dir: new V3(0, 0, 1), kind: 'hold', label: '杯身', palm: .045, pose: '握杯' }, handle: { p: new V3(.088, 0, 0), dir: new V3(0, 0, 1), kind: 'hold', label: '杯把', palm: .03 } };
+}
+// key: shaft along +z, the bow (ring) at -z; the pinch point is where thumb and index hold it
+function buildKey(g) {
+  const B = mat('#C9A227', { metalness: .7, roughness: .3 }), ring = new THREE.Mesh(new THREE.TorusGeometry(.02, .0045, 8, 18), B); ring.position.z = -.03; g.add(ring);
+  const sh = new THREE.Mesh(new THREE.CylinderGeometry(.0045, .0045, .075, 8), B); sh.rotation.x = Math.PI / 2; sh.position.z = .032; g.add(sh);
+  for (const [z, w] of [[.056, .014], [.064, .01], [.07, .016]]) { const t = new THREE.Mesh(new THREE.BoxGeometry(.003, w, .004), B); t.position.set(0, -w / 2 - .002, z); g.add(t); }
+}
+function buildKeyGrab(g) { g.userData.grab = { pinch: { p: new V3(0, 0, 0), dir: new V3(0, 0, 1), kind: 'pinch', label: '钥匙' } }; }
+function buildKeyLock(g) {
+  const pl = new THREE.Mesh(new THREE.BoxGeometry(.13, .22, .024), mat('#4B5159', { metalness: .45, roughness: .45 })); g.add(pl); pedestal(g, -.11);
+  const hole = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, .006, 14), mat('#0C0D0F')); hole.rotation.x = Math.PI / 2; hole.position.z = .013; g.add(hole);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(.024, .005, 8, 20), mat('#B8923C', { metalness: .7, roughness: .3 })); rim.position.z = .013; g.add(rim);
+  const kg = new THREE.Group(), key = new THREE.Group(); buildKey(key); kg.add(key); g.add(kg);
+  const st = { i: 0, t: 0 }, upd = () => { kg.position.set(0, 0, .036 + (1 - st.i) * .09); kg.rotation.set(Math.PI, 0, st.t * Math.PI / 2); }; // shaft points into the plate; the key turns about its shaft
+  upd(); g.userData.grab = { key: { o: kg, p: new V3(0, 0, 0), dir: new V3(0, 0, 1), kind: 'pinch', label: '钥匙' } };
+  g.userData.parts = { insert: { fn: v => { st.i = Math.max(0, Math.min(1, v / 100)); upd(); } }, turn: { fn: v => { st.t = Math.max(0, Math.min(1, v / 100)); upd(); } } };
+}
+// pistol in the wrist frame: grip along z (thumb side), muzzle along -y (the way the fingers point), so it points forward when the arm reaches out
+function buildPistol2(g) {
+  const K = mat('#2B2D31', { metalness: .4, roughness: .4 }), G = mat('#4A4D54', { roughness: .6 });
+  bx(g, .03, .05, .11, 0, 0, -.005, G); bx(g, .03, .22, .034, 0, -.09, .07, K); bx(g, .026, .17, .022, 0, -.065, .042, G);
+  const tr = bx(g, .008, .012, .028, 0, -.054, .03, K); bx(g, .004, .05, .004, 0, -.075, .012, K); bx(g, .004, .004, .03, 0, -.1, .028, K);
+  const gr = { grip: { p: new V3(0, 0, 0), dir: new V3(0, 0, 1), kind: 'hold', label: '枪柄（食指搭在扳机上）', pose: '持枪' } };
+  g.userData.grab = gr; g.userData.parts = { trigger: { fn: v => { tr.position.y = -.054 + Math.max(0, Math.min(1, v / 100)) * .008; } } };
+}
 const keyName = d => KEYS[Math.max(0, Math.min(3, Math.round((d.open && d.open.row) || 0)))][Math.max(0, Math.min(2, Math.round((d.open && d.open.col) || 0)))];
 Object.assign(PROPS, {
-  jianqiao: { name: '剑和鞘', cat: 'q', carry: true, grip: [.024, -.058, -.17], parts: [['draw', '拔剑（0 在鞘里，100 完全拔出）', 100, '%']], partsTitle: '拔剑（每一帧可以不一样，播放时剑一点点从鞘里抽出来）', build(g) { buildSheathed(g); },
-    grabText(d, k, hw) { const v = (d.open && d.open.draw) || 0; return k === 'scab' ? hw + '握着剑鞘' : v < 6 ? hw + '握在剑柄上（剑还在鞘里，准备拔剑）' : v < 35 ? hw + '握着剑柄，把剑从鞘里拔出一小截' : v < 70 ? hw + '握着剑柄，把剑从鞘里拔出一半左右' : v < 95 ? hw + '握着剑柄，剑身大半已经拔出鞘' : hw + '握着剑柄，剑已完全拔出（剑身离开了剑鞘）'; } },
+  jianqiao: { name: '剑和鞘', cat: 'q', carry: true, grip: [.03, -.105, -.17], parts: [['draw', '拔剑（0 在鞘里，100 完全拔出）', 100, '%'], ['back', '鞘后撤（0 只有剑往外抽；100 剑不动、全靠鞘往后退；左手拉鞘时用）', 100, '%']], partsTitle: '拔剑（每一帧可以不一样，播放时剑一点点从鞘里抽出来）', build(g) { buildSheathed(g); },
+    grabText(d, k, hw) { const v = (d.open && d.open.draw) || 0, b = (d.open && d.open.back) || 0; return k === 'scab' ? hw + '握着剑鞘' + (v >= 10 && b >= 30 ? '往后拉，让剑鞘退离剑身' : '') : v < 6 ? hw + '握在剑柄上（剑还在鞘里，准备拔剑）' : v < 35 ? hw + '握着剑柄，把剑从鞘里拔出一小截' : v < 70 ? hw + '握着剑柄，把剑从鞘里拔出一半左右' : v < 95 ? hw + '握着剑柄，剑身大半已经拔出鞘' : hw + '握着剑柄，剑已完全拔出（剑身离开了剑鞘）'; } },
   keypad: { name: '密码键盘', cat: 'q', at: 1.2, parts: [['press', '按下（0 弹起，100 按到底）', 100, '%']], partsTitle: '按键（每一帧可以不一样，手指滑到那个键再按下去）', build(g) { buildKeypad(g); },
     grabText(d, k, hw) { const v = (d.open && d.open.press) || 0; return v >= 50 ? hw + '食指按下密码键盘上的「' + keyName(d) + '」键' : hw + '食指停在密码键盘「' + keyName(d) + '」键上方，马上要按下去'; } },
   jiguan: { name: '机关按钮', cat: 'q', at: 1.15, parts: [['press', '按下（0 弹起，100 按到底）', 100, '%']], partsTitle: '按钮（每一帧可以不一样，播放时按钮慢慢按下去）', build(g) { buildPanelBtn(g); },
     grabText(d, k, hw) { return ((d.open && d.open.press) || 0) >= 50 ? hw + '食指按下机关按钮' : hw + '食指指向机关按钮，马上要按下去'; } },
+  scabbard: { name: '剑鞘', cat: 'q', carry: true, grip: [.03, -.105, -.17], build(g) { scabGeo(g); g.userData.grab = { scab: { p: new V3(0, 0, .17), dir: new V3(0, 0, 1), kind: 'hold', label: '剑鞘' } }; }, grabText(d, k, hw) { return hw + '握着剑鞘'; } },
+  cup: { name: '杯子', cat: 'q', carry: 'hand', grip: [.045, -.105, 0], pose: '握杯', rest: { lift: .045, rx: -Math.PI / 2 }, build(g) { buildCup(g); }, grabText(d, k, hw) { return k === 'handle' ? hw + '捏着杯子的把手' : hw + '握着杯子'; } },
+  pistol2: { name: '手枪（扳机）', cat: 'q', carry: 'hand', grip: [.03, -.105, 0], pose: '持枪', parts: [['trigger', '扣扳机（0 没扣，100 扣到底）', 100, '%']], partsTitle: '扳机（每一帧可以不一样，播放时扳机慢慢扣下去）', rest: { lift: .1, rx: -Math.PI / 2 }, build(g) { buildPistol2(g); },
+    grabText(d, k, hw) { return ((d.open && d.open.trigger) || 0) >= 50 ? hw + '握着手枪，食指扣下扳机（开火的瞬间）' : hw + '握着手枪，食指搭在扳机上'; } },
+  key: { name: '钥匙', cat: 'q', carry: 'hand', grip: [.05, -.077, .035], attachRot: [Math.PI / 2, 0, 0], pose: '捏', rest: { lift: .01 }, build(g) { buildKey(g); buildKeyGrab(g); }, grabText(d, k, hw) { return hw + '拇指和食指捏着钥匙'; } },
+  keylock: { name: '钥匙和锁', cat: 'q', at: 1.15, parts: [['insert', '插入（0 钥匙在锁孔外，100 完全插进去）', 100, '%'], ['turn', '转动钥匙（0 不转，100 转 90 度）', 100, '%']], partsTitle: '插钥匙、转钥匙（每一帧可以不一样，播放时钥匙慢慢插进去再转）', build(g) { buildKeyLock(g); },
+    grabText(d, k, hw) { const i = (d.open && d.open.insert) || 0, t = (d.open && d.open.turn) || 0; return i < 6 ? hw + '拇指和食指捏着钥匙，对准锁孔' : i < 95 ? hw + '捏着钥匙往锁孔里插' : t < 6 ? hw + '捏着钥匙，已完全插进锁孔' : hw + '捏着插在锁孔里的钥匙，把它转动了约 ' + Math.round(t * .9) + ' 度'; } },
 });
 // clean = the plain version for the video model: glow/atmosphere props are left out, the light bow becomes a plain bow
 const CLEAN_CATS = { a: 1, k: 1 }, cleanHides = d => { const def = PROPS[d.type]; return !!(def && CLEAN_CATS[def.cat] && d.type !== 'guanggong'); };
@@ -1344,6 +1394,7 @@ function addProp(type, opts) {
   if (def.col && !d.col) d.col = def.col;
   const Pr = buildProp(d), t = orbit.target; props.push(Pr);
   const P = sel && sel.type === 'joint' ? sel.P : null;
+  if (def.carry === 'hand' && P && !(opts && opts.ground)) { const busy = hd => props.some(x => x !== Pr && x.d.attach && x.d.attach.person === P.d.id && x.d.attach.hand === hd); attachTo(Pr, P, busy('r') && !busy('l') ? 'l' : 'r'); return Pr; }
   if (def.carry && P && !(opts && opts.ground)) { attachHip(Pr, P, 'hl'); return Pr; }
   if ((def.cat === 'w' || def.hold) && P && !(opts && opts.ground)) {
     const busy = hd => props.some(x => x !== Pr && x.d.attach && x.d.attach.person === P.d.id && x.d.attach.hand === hd);
@@ -1355,6 +1406,7 @@ function addProp(type, opts) {
     else { Pr.obj.position.set(t.x, def.at, t.z); Pr.obj.rotation.set(0, Math.atan2(persp.position.x - t.x, persp.position.z - t.z), 0); }
     return Pr;
   }
+  if (def.rest) { Pr.obj.position.set(t.x, def.rest.lift, t.z); if (def.rest.rx) Pr.obj.rotation.x = def.rest.rx; return Pr; }
   if (def.cat === 'k' || def.cat === 'g') { placeFx(Pr, P); return Pr; }
   if (def.sky) { const v = new V3().subVectors(t, persp.position).setY(0); if (v.lengthSq() < 1e-6) v.set(0, 0, -1); v.normalize(); const cp = persp.position; Pr.obj.position.set(def.sky[0] ? t.x + v.x * def.sky[0] : cp.x, def.sky[0] ? def.sky[1] : cp.y, def.sky[0] ? t.z + v.z * def.sky[0] : cp.z); return Pr; }
   if (type === 'mount') { const v = new V3().subVectors(t, persp.position).setY(0).normalize(); Pr.obj.position.set(t.x + v.x * 150, -20, t.z + v.z * 150); return Pr; }
@@ -1408,12 +1460,16 @@ function attachHip(Pr, P, hand) {
    P.d.grab = { l: { prop, pt }, r: { ... } } — kept per frame, so one frame holds the hilt and the next frame has let go. */
 function grabWorld(Pr, key) {
   const gp = Pr.obj.userData.grab && Pr.obj.userData.grab[key]; if (!gp) return null;
-  Pr.obj.updateWorldMatrix(true, false);
-  return { p: Pr.obj.localToWorld(gp.p.clone()), dir: gp.dir.clone().transformDirection(Pr.obj.matrixWorld).normalize(), kind: gp.kind || 'hold' };
+  const o = gp.o || Pr.obj; o.updateWorldMatrix(true, false); // gp.o: a part that moves (door leaf, key, lever)
+  return { p: o.localToWorld(gp.p.clone()), dir: gp.dir.clone().transformDirection(o.matrixWorld).normalize(), kind: gp.kind || 'hold', palm: gp.palm, py: gp.py };
 }
 function handQ(P, s, T, wr, el) {
   const f = wr.getWorldPosition(new V3()).sub(el.getWorldPosition(new V3())).normalize(); // forearm direction
   if (T.kind === 'press') { const qc = wr.getWorldQuaternion(new Q()), yc = new V3(0, 1, 0).applyQuaternion(qc); return new Q().setFromUnitVectors(yc, T.dir.clone().negate()).multiply(qc); }
+  if (T.kind === 'pinch') { // the held thing points the way the fingers point; thumb on top
+    const y = T.dir.clone().negate(), z = new V3(0, 1, 0).addScaledVector(y, -y.y); if (z.lengthSq() < 1e-3) z.copy(f).addScaledVector(y, -f.dot(y));
+    z.normalize(); return new Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new V3().crossVectors(y, z).normalize(), y, z));
+  }
   const z = T.dir.clone(), y = f.clone().negate(); y.addScaledVector(z, -y.dot(z)); // thumb side along the handle, fingers carry on from the forearm
   if (y.lengthSq() < 1e-3) { y.set(0, 1, 0); y.addScaledVector(z, -z.y); } if (y.lengthSq() < 1e-3) y.set(1, 0, 0);
   y.normalize(); return new Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new V3().crossVectors(y, z).normalize(), y, z));
@@ -1421,7 +1477,7 @@ function handQ(P, s, T, wr, el) {
 function solveGrab(P, s, T) {
   const E = s + 'Wr', wr = P.joints[E], el = P.joints[s + 'El'], sc = P.S.s, fac = s === 'r' ? 1 : -1, H = P.hands[s];
   P.root.updateMatrixWorld(true);
-  const tip = T.kind === 'press' ? wr.worldToLocal(H.tip.getWorldPosition(new V3())) : new V3(fac * .022, -.06, 0);
+  const tip = T.kind === 'press' ? wr.worldToLocal(H.tip.getWorldPosition(new V3())) : T.kind === 'pinch' ? wr.worldToLocal(H.tip.getWorldPosition(new V3())).add(wr.worldToLocal(H.tipT.getWorldPosition(new V3()))).multiplyScalar(.5) : new V3(fac * (T.palm || .03), T.py || -.105, 0);
   const goal = T.kind === 'press' ? T.p.clone().addScaledVector(T.dir, -.009) : T.p; // a fingertip stops its own radius short of the surface
   for (let it = 0; it < 3; it++) {
     const q = handQ(P, s, T, wr, el); solveIK(P, E, goal.clone().sub(tip.clone().multiplyScalar(sc).applyQuaternion(q))); P.root.updateMatrixWorld(true);
@@ -1442,7 +1498,8 @@ function applyGrab1(P, s, g, prlist, w) {
 const anyGrab = () => people.some(P => P.d.grab && Object.keys(P.d.grab).length);
 function applyGrabsEditor() { for (const P of people) { const G = P.d.grab; if (G) for (const s of ['l', 'r']) if (G[s]) applyGrab1(P, s, G[s], props, 1); } }
 function setGrab(P, s, Pr, key) {
-  const gp = Pr.obj.userData.grab[key], pose = gp.pose || (gp.kind === 'press' ? '食指按' : '握柄');
+  const idf = PROPS[Pr.d.type].initOpen; if (idf) { Pr.d.open = Object.assign({}, idf, Pr.d.open); applyParts(Pr.obj, Pr.d); }
+  const gp = Pr.obj.userData.grab[key], pose = gp.pose || (gp.kind === 'press' ? '食指按' : gp.kind === 'pinch' ? '捏' : '握柄');
   P.d.grab = P.d.grab || {}; P.d.grab[s] = { prop: Pr.d.id, pt: key }; setHand(P, s, HAND_POSES.find(x => x[0] === pose)[1]); applyGrabsEditor(); req(); commit();
 }
 function releaseGrab(P, s) { if (!P.d.grab) return; delete P.d.grab[s]; if (!Object.keys(P.d.grab).length) delete P.d.grab; }
@@ -1454,9 +1511,9 @@ function grabSection(P, s, t) {
 }
 function attachTo(Pr, P, hand) {
   const wr = P.joints[hand + 'Wr']; if (Pr.obj.parent) Pr.obj.parent.remove(Pr.obj);
-  const def = PROPS[Pr.d.type], gp = def.grip || [.024, -.058, 0];
-  wr.add(Pr.obj); Pr.obj.position.set(hand === 'l' ? -gp[0] : gp[0], gp[1], gp[2]); Pr.obj.quaternion.identity(); Pr.obj.scale.set(1, 1, 1);
-  Pr.d.attach = { person: P.d.id, hand }; if (def.hold) setHand(P, hand, HAND_OPEN); else setHand(P, hand, HAND_POSES[2][1]);
+  const def = PROPS[Pr.d.type], gp = def.grip || [.03, -.105, 0];
+  wr.add(Pr.obj); Pr.obj.position.set(hand === 'l' ? -gp[0] : gp[0], gp[1], gp[2]); Pr.obj.quaternion.identity(); if (def.attachRot) Pr.obj.rotation.set(...def.attachRot); Pr.obj.scale.set(1, 1, 1);
+  Pr.d.attach = { person: P.d.id, hand }; setHand(P, hand, def.pose ? HAND_POSES.find(x => x[0] === def.pose)[1] : def.hold ? HAND_OPEN : HAND_POSES[2][1]);
 }
 function detach(Pr) { stage.scene.attach(Pr.obj); Pr.d.attach = null; }
 const fxColWord = c => (FXCOL.find(x => x[1] === c) || [colorWord(c)])[0];
@@ -1621,7 +1678,7 @@ function renderInspector() {
       const target = P || (people[0] || null);
       if (target) { row.appendChild(btn(`放到${target.d.name}右手`, () => { attachTo(Pr, target, 'r'); attachGizmo(); renderOutline(); renderInspector(); req(); commit(); }));
         row.appendChild(btn(`放到${target.d.name}左手`, () => { attachTo(Pr, target, 'l'); attachGizmo(); renderOutline(); renderInspector(); req(); commit(); })); }
-      if (def.carry && target) for (const [hd, t2] of [['hl', '左腰'], ['hr', '右腰']]) row.appendChild(btn(`挂在${target.d.name}${t2}`, () => { attachHip(Pr, target, hd); attachGizmo(); renderOutline(); renderInspector(); applyGrabsEditor(); req(); commit(); }));
+      if (def.carry === true && target) for (const [hd, t2] of [['hl', '左腰'], ['hr', '右腰']]) row.appendChild(btn(`挂在${target.d.name}${t2}`, () => { attachHip(Pr, target, hd); attachGizmo(); renderOutline(); renderInspector(); applyGrabsEditor(); req(); commit(); }));
       if (Pr.d.attach) row.appendChild(btn('放下（离手）', () => { detach(Pr); attachGizmo(); renderOutline(); renderInspector(); req(); commit(); }));
       el.appendChild(h('section', {}, [h('h3', { text: '握在手里' }), row, h('div', { class: 'tip', text: '握在手里后，转手腕、挥胳膊，兵器会跟着动。想让剑换个握法，切到「转动」直接转它。' })]));
     }
@@ -1730,6 +1787,23 @@ function renderInspector() {
   }
 }
 
+// after the draw: turn the one prop into a separate sword and a separate scabbard, kept at exactly the same place in the world.
+// The hand that held the hilt keeps the sword, the hand that held the scabbard keeps the scabbard (they now move with the hands).
+function splitSheath(Pr) {
+  const sw = Pr.obj.userData.sw, sc = Pr.obj.userData.sc; if (!sw) return;
+  Pr.obj.updateMatrixWorld(true); snap();
+  const holder = key => { for (const P of people) for (const s of ['r', 'l']) { const g = P.d.grab && P.d.grab[s]; if (g && g.prop === Pr.d.id && g.pt === key) return { P, s }; } return null; };
+  const hh = holder('hilt'), hs = holder('scab'), hip = Pr.d.attach && Pr.d.attach.hand.length === 2 ? Pr.d.attach : null;
+  const make = (type, src) => {
+    const d = { id: uid(), type, p: [0, 0, 0], q: [0, 0, 0, 1], s: [1, 1, 1], attach: null }, N = buildProp(d), m = src.matrixWorld.clone();
+    stage.scene.add(N.obj); m.decompose(N.obj.position, N.obj.quaternion, N.obj.scale); N.obj.scale.set(1, 1, 1); props.push(N); N.obj.updateMatrixWorld(true); return N;
+  };
+  const hold = (N, h) => { releaseGrab(h.P, h.s); h.P.joints[h.s + 'Wr'].attach(N.obj); N.d.attach = { person: h.P.d.id, hand: h.s }; };
+  const A = make('sword', sw), B = make('scabbard', sc);
+  if (hh) hold(A, hh); if (hs) hold(B, hs); else if (hip) { const P = people.find(x => x.d.id === hip.person); if (P) { P.joints.root.attach(B.obj); B.d.attach = { person: P.d.id, hand: hip.hand }; } }
+  deleteProp(Pr); select({ type: 'prop', Pr: A }); renderOutline(); commit();
+  toast('分开了：现在是一把「剑」和一个「剑鞘」，各自跟着拿它的手走' + (hh || hs ? '' : '（没有手拿着它们，先放在原处）'));
+}
 // pick a key on the keypad, and tell a hand to go and hold / press a point on this prop
 function detailInspector(el, Pr, def) {
   if (def.type === 'keypad' || Pr.d.type === 'keypad') {
@@ -1737,6 +1811,7 @@ function detailInspector(el, Pr, def) {
     KEYS.forEach((row, r) => row.forEach((k, c) => grid.appendChild(btn(k, () => { Pr.d.open = Object.assign({}, Pr.d.open, { col: c, row: r }); applyParts(Pr.obj, Pr.d); applyGrabsEditor(); renderInspector(); req(); commit(); }, c === cc && r === rr ? 'on' : ''))));
     el.appendChild(h('section', {}, [h('h3', { text: '按哪个键（每一帧可以不一样，播放时手指从上一个键滑过来）' }), grid]));
   }
+  if (Pr.d.type === 'jianqiao') el.appendChild(h('section', {}, [h('h3', { text: '拔出来以后' }), h('div', { class: 'row' }, [btn('分开成「剑」和「剑鞘」（一只手拿剑、一只手拿鞘）', () => splitSheath(Pr))]), h('div', { class: 'tip', text: '先让右手去握剑柄、左手去握剑鞘，把剑拔出来，再点这个。分开后剑和鞘各自跟着拿着它的手走，可以挥剑、收鞘。之后复制出来的帧都保持分开。' })]));
   const gr = Pr.obj.userData.grab; if (!gr || !people.length) return;
   const box = h('div', {});
   for (const key in gr) {
@@ -2944,6 +3019,7 @@ const bodyRight = P => new V3().crossVectors(bodyFwd(P), new V3(0, 1, 0)).normal
 function bowState(d) {
   if (d.type === 'jianqiao') { const v = (d.open && d.open.draw) || 0; return v >= 95 ? '（剑已完全拔出）' : v >= 60 ? '（剑拔出大半）' : v >= 25 ? '（剑拔出一截）' : '（剑在鞘里）'; }
   if (d.type === 'keypad') return ((d.open && d.open.press) || 0) >= 50 ? '（「' + keyName(d) + '」键被按下）' : '';
+  if (d.type === 'pistol2') return ((d.open && d.open.trigger) || 0) >= 50 ? '（扳机被扣下）' : '';
   if (d.type === 'jiguan') return ((d.open && d.open.press) || 0) >= 50 ? '（按钮被按下）' : '';
   if (d.type !== 'bow' && d.type !== 'guanggong') return ''; const v = (d.open && d.open.draw) || 0; return v >= 60 ? '（弓拉满，箭搭在弦上）' : v >= 20 ? '（弓拉开了一半）' : ''; }
 function describeShot(ppl, cam, f, prs) {
@@ -3435,7 +3511,7 @@ ensureScenes(doc);
 syncAspect(); fit(); lastSnap = snap(); updUndo(); buildStrip(); renderOutline(); renderInspector(); persist();
 ensureModels(doc.frames).then(modelReady);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { snap(); store.set('pose3d.doc', doc); store.set('pose3d.cur', cur); flushProject(); } });
-window.__pose = { get people() { return people; }, solveIK, select, PRESETS, applyPose, addProp, addPerson, commit, get doc() { return doc; }, get props() { return props; }, get cur() { return cur; }, applyTemplate, TEMPLATES, persp, orbit, req, seatPerson, closeUp, PROPS, modelCache, deleteProp, rebuildProp, trailToggle, trailGet, frameInfo, bowState, HAND_POSES, setHand, showHand, handCurls, buildProp, attachTo, attachHip, setGrab, releaseGrab, applyGrabsEditor };
+window.__pose = { get people() { return people; }, solveIK, select, PRESETS, applyPose, addProp, addPerson, commit, get doc() { return doc; }, get props() { return props; }, get cur() { return cur; }, applyTemplate, TEMPLATES, persp, orbit, req, seatPerson, closeUp, PROPS, modelCache, deleteProp, rebuildProp, trailToggle, trailGet, frameInfo, bowState, HAND_POSES, setHand, showHand, handCurls, buildProp, attachTo, attachHip, setGrab, releaseGrab, applyGrabsEditor, splitSheath, grabWorld, applyPartsX: Pr => applyParts(Pr.obj, Pr.d) };
 loop();
 </script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}))</script>
