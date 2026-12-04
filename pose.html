@@ -219,7 +219,8 @@ body.playing #left,body.playing #right,body.playing #cambar,body.playing .facts,
     <section><h3>交通工具（摩托、敞篷车、三轮车、自行车、客机、直升机、高铁、公交、小船、马、马车；选中人物后在右边点「坐上去」，手会自己去握车把、方向盘）</h3><div class="addgrid three" id="addVehicle"></div></section>
     <section><h3>地形·自然（山坡、水、石头、草地、篝火、帐篷、倒木；雨雪在「天空·氛围」里）</h3><div class="addgrid three" id="addNature"></div></section>
     <section><h3>绳子（画一笔就行；划过人身体的地方，绳子会贴在身上，人动它跟着动。绑手腕、脚踝等：选中人物，在右边「绑绳子」里点）</h3><div class="row"><button class="btn" id="ropeDraw">✎ 画一根绳子</button><button class="btn" id="ropeLine">＋ 一根直绳</button></div></section>
-    <section><h3>古风修仙物件</h3><div class="addgrid three" id="addGu"></div></section>
+    <section><h3>动物（鸟、仙鹤、鱼、锦鲤、鱼群；翅膀开合、摆尾每一帧可以不一样，连起来就是飞和游）</h3><div class="addgrid three" id="addAnimal"></div></section>
+    <section><h3>古风修仙物件（木牌、匾额、悬空灯、孔明灯、古琴…）</h3><div class="addgrid three" id="addGu"></div></section>
     <section><h3>技能特效（先选中人物，就出现在他面前、朝他看的方向）</h3><div class="addgrid three" id="addSkill"></div></section>
     <section><h3>天空·氛围（月亮、星球、飘带、花瓣、云海；飘带选中人物会握在手里）</h3><div class="addgrid three" id="addSky"></div></section>
     <section><h3>破坏 / 特效（先选中人物，就落在他头上/脚下）</h3><div class="addgrid" id="addFx"></div></section>
@@ -1572,6 +1573,176 @@ Object.assign(PROPS, {
       g.userData.ropeSet = p => ropeFill(g, d.id, p, d.r || .012, M);
     } },
 });
+/* ============ 木牌 / 悬空灯 / 古琴 / 动物 ============ */
+const WOODPAL = [['原木', '#9A6B3F'], ['深木', '#5A3A22'], ['白木', '#C9A874'], ['黑漆', '#2A2420']];
+const LAMPPAL = [['朱红', '#D8442F'], ['暖黄', '#F2B63C'], ['月白', '#F1EBD8'], ['青碧', '#5CC6B8'], ['紫霞', '#9C7BE0'], ['冰蓝', '#7DB8F2']];
+const BIRDPAL = [['棕褐', '#8A6A48'], ['灰', '#8C9199'], ['白', '#F2F2F0'], ['黑', '#2A2A2E'], ['红', '#C0453A'], ['黄', '#E3B93C'], ['蓝', '#4C7FB5']];
+const FISHPAL = [['橙红', '#E8602C'], ['金黄', '#E8B73A'], ['银白', '#D9DEE3'], ['青灰', '#6E8A93'], ['墨黑', '#26292E'], ['靛蓝', '#3F63A8']];
+const QINPAL = [['黑漆', '#2A1F1A'], ['栗壳', '#5A3A22'], ['朱漆', '#7A2A22'], ['原木', '#9A6B3F']];
+const signTexC = new Map();
+// text on a board: vertical = columns read right to left (a new line starts the next column to the left), horizontal = one line left to right
+function signTex(txt, vertical, bg, fg) {
+  const key = [txt, vertical, bg, fg].join('|'); if (signTexC.has(key)) return signTexC.get(key);
+  const c = document.createElement('canvas'), W = vertical ? 256 : 768, H = vertical ? 640 : 256; c.width = W; c.height = H; const x = c.getContext('2d');
+  x.fillStyle = bg; x.fillRect(0, 0, W, H); x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle';
+  const FONT = '"Kaiti SC","STKaiti","KaiTi","Noto Serif CJK SC","Songti SC","WenQuanYi Zen Hei",serif', lines = String(txt || '').split('\n').filter(Boolean);
+  if (vertical) {
+    const nc = Math.max(1, lines.length), cw = W / nc, ml = Math.max(1, ...lines.map(l => [...l].length)), fs = Math.min(cw * .8, H * .86 / ml);
+    x.font = 'bold ' + fs + 'px ' + FONT;
+    lines.forEach((l, i) => { const cs = [...l], cx = W - (i + .5) * cw, y0 = H / 2 - cs.length * fs * 1.05 / 2; cs.forEach((ch, j) => x.fillText(ch, cx, y0 + (j + .5) * fs * 1.05)); });
+  } else {
+    const l = lines.join(' '), n = Math.max(1, [...l].length), fs = Math.min(H * .66, W * .84 / n); x.font = 'bold ' + fs + 'px ' + FONT; x.fillText(l, W / 2, H / 2 + fs * .04);
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; signTexC.set(key, t); return t;
+}
+const lum = c => { const n = parseInt(String(c).slice(1), 16); return (.3 * (n >> 16 & 255) + .59 * (n >> 8 & 255) + .11 * (n & 255)) / 255; };
+// a tapered tube, used for the crane's neck
+const tubeAt = (g, pts, r, m) => { const t = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new V3(...p))), 18, r, 8), m); g.add(t); return t; };
+// flap: left wing raises with +rot.z, the right one mirrors; v 0 folded/down … 58 level … 100 up
+function wingPair(g, mk, y, z, sweep) {
+  const L = new THREE.Group(), R = new THREE.Group(); L.position.set(.06, y, z); R.position.set(-.06, y, z); L.rotation.order = R.rotation.order = 'ZYX';
+  mk(L, 1); mk(R, -1); g.add(L); g.add(R);
+  return v => { const th = -1.4 + v / 100 * 2.4, f = v < 25 ? .55 + .45 * v / 25 : 1; L.rotation.z = th; R.rotation.z = -th; L.rotation.y = sweep * (1.25 - Math.min(1, v / 58)); R.rotation.y = -L.rotation.y; L.scale.x = R.scale.x = f; };
+}
+const ell = (g, sx, sy, sz, x, y, z, m, seg) => { const o = new THREE.Mesh(new THREE.SphereGeometry(1, seg || 16, 12), m); o.scale.set(sx, sy, sz); o.position.set(x, y, z); g.add(o); return o; };
+const finGeo = (pts, th) => { const s = new THREE.Shape(); pts.forEach((p, i) => i ? s.lineTo(p[0], p[1]) : s.moveTo(p[0], p[1])); const e = new THREE.ExtrudeGeometry(s, { depth: th, bevelEnabled: false }); e.translate(0, 0, -th / 2); e.rotateY(Math.PI / 2); return e; }; // shape x = backwards, y = up
+function fishBody(g, c, koi, tailOnly) {
+  const M = mat(c, { roughness: .45 }), Bw = mat(lite(c, .55), { roughness: .5 }), K = mat('#16181B');
+  if (!tailOnly) {
+    ell(g, .07, .085, .22, 0, 0, 0, M, 18); ell(g, .06, .05, .2, 0, -.035, .01, Bw, 14);
+    if (koi) for (const [z, r] of [[.1, .05], [-.02, .06], [-.12, .04]]) { const p = ell(g, r, .02, r * 1.5, 0, 0, z, mat('#E24A2A', { roughness: .5 })); p.position.y = .085 * Math.sqrt(1 - (z / .22) ** 2) * .97; }
+    for (const sx of [1, -1]) { ell(g, .012, .012, .012, sx * .057, .03, .15, K, 8); const f = new THREE.Mesh(finGeo([[0, 0], [.07, -.03], [.09, .01]], .006), M); f.position.set(sx * .065, -.045, .06); f.rotation.z = sx * .6; g.add(f); }
+    const df = new THREE.Mesh(finGeo([[-.08, 0], [.12, .0], [.04, .12]], .006), M); df.position.set(0, .075, -.02); g.add(df);
+  }
+  return M;
+}
+Object.assign(PROPS, {
+  sign: { name: '木牌（立牌）', cat: 'x', pal: WOODPAL, col: '#9A6B3F', text: true, tip: '点右边「改字」写牌子上的字；换行用「/」，竖排，右边一列先读。',
+    init(d) { if (d.txt == null) d.txt = '山门'; },
+    build(g, d) {
+      const c = d.col || '#9A6B3F', M = mat(c, { roughness: .85 }), dk = mat(new THREE.Color(c).multiplyScalar(.8).getStyle(), { roughness: .9 });
+      const bg = lite(c, .12), fg = lum(c) > .42 ? '#2A1A10' : '#F0E2C0', T = signTex(d.txt, true, bg, fg);
+      bx(g, .1, 1.7, .1, 0, .85, 0, mat(new THREE.Color(c).multiplyScalar(.75).getStyle(), { roughness: .9 }));
+      const lines = String(d.txt || '').split('\n').filter(Boolean).length || 1, w = Math.max(.32, .18 + .16 * lines), h = .92;
+      const B = new THREE.Mesh(new THREE.BoxGeometry(w, h, .05), [M, M, M, M, new THREE.MeshStandardMaterial({ map: T, roughness: .85 }), M]); B.position.set(0, 1.18, .08); g.add(B);
+      bx(g, w + .06, .035, .07, 0, 1.18 + h / 2 + .01, .08, dk); bx(g, .1, .12, .07, 0, 1.18 - h / 2 - .05, .08, dk);
+    } },
+  plaque: { name: '匾额', cat: 'x', pal: WOODPAL, col: '#2A2420', text: true, rest: { lift: 2.4 }, tip: '点右边「改字」写匾上的字，比如「天下第一宗」。',
+    init(d) { if (d.txt == null) d.txt = '青云宗'; },
+    build(g, d) {
+      const c = d.col || '#2A2420', M = mat(c, { roughness: .6 }), gold = mat('#D4A94A', { metalness: .5, roughness: .35 }), n = Math.max(2, [...String(d.txt || '').replace(/\n/g, '')].length), w = Math.min(3.4, .5 + .42 * n), h = .56;
+      const gt = lum(c) > .42 ? '#2A1A10' : '#E8C466', T = signTex(String(d.txt || '').replace(/\n/g, ' '), false, c, gt);
+      const B = new THREE.Mesh(new THREE.BoxGeometry(w, h, .06), [M, M, M, M, new THREE.MeshStandardMaterial({ map: T, roughness: .6 }), M]); g.add(B);
+      for (const [px, py, sw, sh] of [[0, h / 2, w + .05, .035], [0, -h / 2, w + .05, .035], [w / 2, 0, .035, h], [-w / 2, 0, .035, h]]) bx(g, sw, sh, .08, px, py, 0, gold);
+      for (const sx of [1, -1]) { const p = cyl(.008, 1.1, mat('#8A2A22'), 6); p.position.set(sx * w * .38, h / 2 + .55, -.02); p.rotation.z = sx * -.12; g.add(p); }
+    } },
+  lantern: { name: '悬空灯笼', cat: 'x', pal: LAMPPAL, col: '#D8442F', rest: { lift: 1.8 }, tip: '它自己飘在空中，没有绳。想要灯火更亮，在「天空·氛围」里再放个光晕。',
+    build(g, d) {
+      const c = d.col || '#D8442F', G = mat('#D4A94A', { metalness: .5, roughness: .35 }), E = mat(c, { emissive: c, emissiveIntensity: .75, roughness: .6 });
+      ell(g, .2, .17, .2, 0, 0, 0, E, 20); for (const y of [-.07, 0, .07]) { const r = new THREE.Mesh(new THREE.TorusGeometry(.19 * Math.sqrt(1 - (y / .17) ** 2), .004, 6, 28), G); r.rotation.x = Math.PI / 2; r.position.y = y; g.add(r); }
+      for (const y of [.17, -.17]) { const k = cyl(.09, .035, G, 16); k.position.y = y; g.add(k); }
+      const ts = mat('#C03A2A'); const t = cyl(.012, .22, ts, 6); t.position.y = -.3; g.add(t); const tp = new THREE.Mesh(new THREE.ConeGeometry(.045, .12, 10), ts); tp.position.y = -.42; tp.rotation.x = Math.PI; g.add(tp);
+      const h = new THREE.Mesh(new THREE.SphereGeometry(.42, 16, 12), glow(c, .07)); h.name = 'noShadow'; g.add(h);
+    } },
+  skylantern: { name: '孔明灯', cat: 'x', pal: LAMPPAL, col: '#F2B63C', rest: { lift: 2.2 }, tip: '纸灯里有一点火，往上飘。放一排缩小的，就是放灯的夜景。',
+    build(g, d) {
+      const c = d.col || '#F2B63C', P = new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: .55, roughness: .8, side: THREE.DoubleSide });
+      const bag = new THREE.Mesh(new THREE.CylinderGeometry(.24, .13, .6, 4, 1, true), P); bag.rotation.y = Math.PI / 4; bag.position.y = .3; g.add(bag);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(.13 * 1.414, .008, 6, 4), mat('#6A4A2A')); rim.rotation.set(Math.PI / 2, 0, Math.PI / 4); rim.position.y = 0; g.add(rim);
+      const cap = bx(g, .34, .01, .34, 0, .6, 0, P); cap.rotation.y = Math.PI / 4; cap.scale.set(.95, 1, .95);
+      const f = new THREE.Mesh(new THREE.ConeGeometry(.045, .14, 8), glow('#FFB347', .95)); f.position.y = .03; f.name = 'noShadow'; g.add(f);
+      const h = new THREE.Mesh(new THREE.SphereGeometry(.45, 14, 10), glow(lite(c, .3), .1)); h.position.y = .3; h.name = 'noShadow'; g.add(h);
+    } },
+  crystal: { name: '琉璃灯', cat: 'x', pal: LAMPPAL, col: '#5CC6B8', rest: { lift: 1.8 }, tip: '仙家法灯：一颗发光的琉璃，外面绕一圈光环，独自悬在空中。',
+    build(g, d) {
+      const c = d.col || '#5CC6B8', r = rng(7);
+      const core = new THREE.Mesh(new THREE.IcosahedronGeometry(.12, 0), new THREE.MeshStandardMaterial({ color: lite(c, .4), emissive: c, emissiveIntensity: 1, roughness: .2, flatShading: true })); core.scale.y = 1.35; g.add(core);
+      const shell = new THREE.Mesh(new THREE.IcosahedronGeometry(.19, 1), glow(c, .22)); shell.name = 'noShadow'; g.add(shell);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(.27, .006, 8, 40), glow(lite(c, .5), .8)); ring.rotation.x = Math.PI / 2 - .35; ring.name = 'noShadow'; g.add(ring);
+      for (let i = 0; i < 9; i++) { const a = r() * 6.28, rr = .22 + r() * .2, s = new THREE.Mesh(new THREE.OctahedronGeometry(.012 + r() * .014), glow('#FFFFFF', .9)); s.position.set(Math.cos(a) * rr, (r() - .5) * .5, Math.sin(a) * rr); s.name = 'noShadow'; g.add(s); }
+      const h = new THREE.Mesh(new THREE.SphereGeometry(.5, 16, 12), glow(c, .09)); h.name = 'noShadow'; g.add(h);
+    } },
+});
+// ---- 古琴: head (岳山) at +x = the player's right hand, strings 1..7 from the player's side (+z) away, 13 hui dots on the far edge
+const HUI = [1 / 8, 1 / 6, 1 / 5, 1 / 4, 1 / 3, 2 / 5, 1 / 2, 3 / 5, 2 / 3, 3 / 4, 4 / 5, 5 / 6, 7 / 8], QX0 = .52, QX1 = -.5, QTOP = .05;
+const qinX = f => QX0 + (QX1 - QX0) * f, qinZ = (k, x) => (3 - k) * (.0185 + (.012 - .0185) * (QX0 - x) / (QX0 - QX1));
+function buildQin(g, d, y0) {
+  const c = d.col || '#2A1F1A', B = mat(c, { roughness: .35, metalness: .08 }), W = mat('#EFE8D2', { roughness: .5 }), J = mat('#D8D2C0');
+  const s = new THREE.Shape(); s.moveTo(.6, -.11); s.lineTo(.3, -.11); s.quadraticCurveTo(.25, -.1, .2, -.09); s.lineTo(-.4, -.075); s.quadraticCurveTo(-.58, -.07, -.6, -.04); s.lineTo(-.6, .04); s.quadraticCurveTo(-.58, .07, -.4, .075); s.lineTo(.2, .09); s.quadraticCurveTo(.25, .1, .3, .11); s.lineTo(.6, .11); s.lineTo(.6, -.11);
+  const ge = new THREE.ExtrudeGeometry(s, { depth: QTOP, bevelEnabled: true, bevelSize: .008, bevelThickness: .008, bevelSegments: 2 }); ge.rotateX(-Math.PI / 2);
+  const body = new THREE.Mesh(ge, B); body.position.y = y0; g.add(body); const T = y0 + QTOP + .008;
+  bx(g, .035, .014, .2, QX0 + .012, T + .005, 0, J); bx(g, .03, .02, .14, QX1 - .01, T + .006, 0, J);
+  for (let k = 0; k < 7; k++) { const a = [QX0, T + .014, qinZ(k, QX0)], b = [QX1, T + .014, qinZ(k, QX1)]; beam(g, a, b, .0045 + (6 - k) * .0003, W); }
+  for (const f of HUI) { const m = new THREE.Mesh(new THREE.SphereGeometry(.0085, 10, 6), mat('#EFE8D2', { roughness: .4 })); m.scale.y = .45; m.position.set(qinX(f), T, -.088); g.add(m); }
+  for (const sx of [-.32, .3]) bx(g, .02, .01, .02, sx, T + .0, .09, mat('#D4A94A')); // 琴轸 hint at the tail side
+  return T;
+}
+function qinGrabs(g, d, T) {
+  const st = { ps: 3, pt: 0, sp: 40, ss: 3, st: 0 }, gr = { pluck: { p: new V3(), dir: new V3(0, 1, 0), kind: 'press', label: '右手拨弦（琴头一侧）' }, stop: { p: new V3(), dir: new V3(0, 1, 0), kind: 'press', label: '左手按弦（琴尾一侧）' } };
+  const ref = () => { const px = .4, sx = qinX(st.sp / 100); gr.pluck.p.set(px, T + .028 - st.pt / 100 * .02, qinZ(Math.round(st.ps), px)); gr.stop.p.set(sx, T + .028 - st.st / 100 * .02, qinZ(Math.round(st.ss), sx)); };
+  ref(); g.userData.grab = gr;
+  const o = k => ({ fn: v => { st[k] = v; ref(); } }); g.userData.parts = { ps: o('ps'), pt: o('pt'), sp: o('sp'), ss: o('ss'), st: o('st') };
+}
+const QINPARTS = [['ps', '右手拨哪一根弦（0 是第一弦，离人最近最粗；6 是第七弦）', 6, ''], ['pt', '右手拨下去（0 悬着，100 拨到弦上）', 100, '%'], ['sp', '左手按弦的位置（0 在琴头，100 在琴尾；七徽在 50）', 100, '%'], ['ss', '左手按哪一根弦', 6, ''], ['st', '左手按下去（0 悬着，100 按到弦上）', 100, '%']];
+const qinText = (d, k, hw) => { const o = d.open || {}; if (k === 'pluck') return hw + '指尖' + ((o.pt || 0) >= 50 ? '拨在' : '悬在') + '古琴第' + (Math.round(o.ps == null ? 3 : o.ps) + 1) + '弦上'; const f = (o.sp == null ? 40 : o.sp) / 100; let b = 0; HUI.forEach((h, i) => { if (Math.abs(h - f) < Math.abs(HUI[b] - f)) b = i; }); return hw + '指尖' + ((o.st || 0) >= 50 ? '按在' : '悬在') + '古琴第' + (Math.round(o.ss == null ? 3 : o.ss) + 1) + '弦的' + (Math.abs(HUI[b] - f) < .04 ? (b + 1) + '徽位' : '琴面') + '上'; };
+Object.assign(PROPS, {
+  guqin: { name: '古琴（带琴案）', cat: 'x', pal: QINPAL, col: '#2A1F1A', initOpen: { ps: 3, sp: 40, ss: 3, pt: 0, st: 0 }, parts: QINPARTS, partsTitle: '弹琴（先让人物「坐上去」，再在下面「手去按」：右手选拨弦，左手选按弦；每一帧可以不一样）', grabText: qinText,
+    seats: [['盘腿坐在琴案前', [0, .12, .36], 180, 'lotus', 0, null, 14]], tip: '人物坐在琴案前（点右边「坐上去」），琴头在他右手边。',
+    build(g, d) {
+      const W = mat('#4A3426', { roughness: .7 }); bx(g, 1.42, .035, .42, 0, .345, 0, W); for (const sx of [1, -1]) bx(g, .04, .33, .38, sx * .66, .165, 0, W);
+      const cu = cyl(.3, .12, mat('#A23B2E'), 20); cu.position.set(0, .06, .36); g.add(cu);
+      const T = buildQin(g, d, .36); qinGrabs(g, d, T);
+    } },
+  qinonly: { name: '古琴', cat: 'x', pal: QINPAL, col: '#2A1F1A', initOpen: { ps: 3, sp: 40, ss: 3, pt: 0, st: 0 }, parts: QINPARTS, partsTitle: '弹琴（先「手去按」：右手选拨弦，左手选按弦）', grabText: qinText, rest: { lift: .02 },
+    build(g, d) { const T = buildQin(g, d, 0); qinGrabs(g, d, T); for (const sx of [.3, -.4]) bx(g, .04, .02, .1, sx, -.0, 0, mat('#1A120E')); } },
+  bird: { name: '鸟', cat: 'n', pal: BIRDPAL, col: '#8A6A48', initOpen: { wing: 62 }, parts: [['wing', '翅膀（0 收拢，58 平展，100 高高举起）', 100, '%']], partsTitle: '翅膀（每一帧可以不一样，连起来就是扇翅膀）', rest: { lift: 2.2 },
+    build(g, d) {
+      const c = d.col || '#8A6A48', M = mat(c, { roughness: .8 }), Mb = mat(lite(c, .5), { roughness: .85 }), K = mat('#16181B'), O = mat('#E8A33A');
+      ell(g, .075, .07, .15, 0, 0, 0, M); ell(g, .06, .045, .11, 0, -.025, .01, Mb); ell(g, .05, .05, .05, 0, .05, .13, M); ell(g, .008, .008, .008, .04, .06, .15, K, 6); ell(g, .008, .008, .008, -.04, .06, .15, K, 6);
+      const b = new THREE.Mesh(new THREE.ConeGeometry(.014, .045, 8), O); b.rotation.x = Math.PI / 2; b.position.set(0, .045, .195); g.add(b);
+      const tl = bx(g, .07, .008, .14, 0, .01, -.2, M); tl.rotation.x = .15;
+      for (const sx of [1, -1]) { const l = cyl(.004, .08, O, 5); l.position.set(sx * .03, -.1, .0); g.add(l); }
+      const set = wingPair(g, (G, s) => { ell(G, .11, .006, .055, s * .11, 0, 0, M, 12); ell(G, .06, .005, .04, s * .2, 0, -.015, mat(new THREE.Color(c).multiplyScalar(.7).getStyle(), { roughness: .8 }), 10); }, .035, .02, .35);
+      g.userData.parts = { wing: { fn: set } };
+    } },
+  crane: { name: '仙鹤', cat: 'n', col: '#F4F2EC', initOpen: { wing: 3 }, parts: [['wing', '翅膀（0 收拢，58 平展，100 高高举起）', 100, '%']], partsTitle: '翅膀（0 是站着收翅膀，拉到 58 以上就是展翅）', rest: { lift: 0 },
+    seats: [['鹤背', [0, 1.02, -.04], 0, 0]], tip: '要骑鹤：先把鹤放大 2~3 倍，再抬高离地，让人物「坐上去」。',
+    build(g, d) {
+      const c = d.col || '#F4F2EC', M = mat(c, { roughness: .8 }), K = mat('#1E1F22'), Rd = mat('#C8302A'), Gr = mat('#4A4A4C');
+      ell(g, .12, .11, .27, 0, .9, 0, M); const tl = ell(g, .08, .03, .2, 0, .9, -.3, K); tl.rotation.x = -.15;
+      for (const sx of [1, -1]) { cylAt(g, [sx * .04, .84, -.02], [sx * .04, .42, .0], .011, Gr, 6); cylAt(g, [sx * .04, .42, 0], [sx * .04, .02, .03], .009, Gr, 6); bx(g, .04, .012, .1, sx * .04, .008, .07, Gr); }
+      tubeAt(g, [[0, .95, .22], [0, 1.1, .3], [0, 1.28, .26], [0, 1.45, .34], [0, 1.55, .4]], .022, M);
+      ell(g, .035, .035, .06, 0, 1.58, .42, M); ell(g, .032, .008, .03, 0, 1.615, .42, Rd, 8);
+      const bk = new THREE.Mesh(new THREE.ConeGeometry(.012, .2, 8), mat('#B9B3A2')); bk.rotation.x = Math.PI / 2; bk.position.set(0, 1.575, .57); g.add(bk);
+      const set = wingPair(g, (G, s) => { ell(G, .3, .012, .13, s * .3, 0, -.02, M, 14); ell(G, .14, .01, .11, s * .6, 0, -.04, K, 10); }, .98, -.02, .4);
+      g.userData.parts = { wing: { fn: set } };
+    } },
+  fish: { name: '鱼', cat: 'n', pal: FISHPAL, col: '#E8602C', initOpen: { swim: 50 }, parts: [['swim', '尾巴摆向（0 摆向左，50 正中，100 摆向右）', 100, '%']], partsTitle: '摆尾（每一帧可以不一样，连起来就是游动）', rest: { lift: .6 }, tip: '想让它在水里：先放「水」，再把鱼降到水面以下。',
+    build(g, d) {
+      const c = d.col || '#E8602C', M = fishBody(g, c, false), tp = new THREE.Group(); tp.position.z = -.2; g.add(tp);
+      tp.add(new THREE.Mesh(finGeo([[0, 0], [.17, .11], [.12, 0], [.17, -.11]], .008), M)); const ty = ell(tp, .03, .035, .08, 0, 0, -.03, M, 8);
+      g.userData.parts = { swim: { fn: v => { tp.rotation.y = (v - 50) / 50 * .6; } } };
+    } },
+  koi: { name: '锦鲤', cat: 'n', initOpen: { swim: 50 }, parts: [['swim', '尾巴摆向（0 摆向左，50 正中，100 摆向右）', 100, '%']], partsTitle: '摆尾', rest: { lift: .6 },
+    build(g, d) {
+      const M = fishBody(g, '#F2EEE6', true), tp = new THREE.Group(); tp.position.z = -.2; g.add(tp);
+      tp.add(new THREE.Mesh(finGeo([[0, 0], [.2, .08], [.15, 0], [.2, -.08]], .008), mat('#F8F4EC', { transparent: true, opacity: .9 })));
+      g.userData.parts = { swim: { fn: v => { tp.rotation.y = (v - 50) / 50 * .6; } } };
+    } },
+  fishschool: { name: '鱼群', cat: 'n', pal: FISHPAL, col: '#9FB4BD', seeded: true, len: ['鱼群范围', .4, 6, 1.4, 'm'], n: ['鱼的条数', 3, 60, 16, '条'], tip: '放在水面以下；整群一起挪、一起转，就是鱼群游过去。',
+    build(g, d) {
+      const c = d.col || '#9FB4BD', n = d.n || 16, R = d.len || 1.4, r = rng(d.seed || 5), M = mat(c, { roughness: .45 });
+      const bg = new THREE.SphereGeometry(1, 10, 8), tg = finGeo([[0, 0], [.1, .06], [.07, 0], [.1, -.06]], .006);
+      const bi = new THREE.InstancedMesh(bg, M, n), ti = new THREE.InstancedMesh(tg, M, n), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), mt = new THREE.Matrix4();
+      for (let i = 0; i < n; i++) {
+        const s = .45 + r() * .3, a = r() * 6.28, rr = Math.sqrt(r()) * R, p = new V3(Math.cos(a) * rr, (r() - .5) * R * .35, Math.sin(a) * rr * .8);
+        e.set(0, (r() - .5) * .6, 0); q.setFromEuler(e); m.compose(p, q, new V3(1, 1, 1));
+        bi.setMatrixAt(i, m.clone().multiply(mt.compose(new V3(), new THREE.Quaternion(), new V3(.04 * s * 2, .055 * s * 2, .13 * s * 2))));
+        ti.setMatrixAt(i, m.clone().multiply(mt.compose(new V3(0, 0, -.12 * s * 2), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, (r() - .5) * .5, 0)), new V3(s * 2, s * 2, s * 2))));
+      }
+      bi.castShadow = ti.castShadow = false; bi.name = ti.name = 'noShadow'; g.add(bi); g.add(ti);
+    } },
+});
 // clean = the plain version for the video model: glow/atmosphere props are left out, the light bow becomes a plain bow
 const CLEAN_CATS = { a: 1, k: 1 }, cleanHides = d => { const def = PROPS[d.type]; return !!(def && CLEAN_CATS[def.cat] && d.type !== 'guanggong'); };
 function buildProp(d, clean) {
@@ -2161,12 +2332,12 @@ function fillAdd(el, cat) {
   el.innerHTML = '';
   for (const k in PROPS) if (PROPS[k].cat === cat) { const b = document.createElement('button'); b.textContent = PROPS[k].name; b.onclick = () => { const Pr = addProp(k); select({ type: 'prop', Pr }); commit(); }; el.appendChild(b); }
 }
-fillAdd($('#addWeapons'), 'w'); fillAdd($('#addDetail'), 'q'); fillAdd($('#addScene'), 's'); fillAdd($('#addFx'), 'f'); fillAdd($('#addLife'), 'o'); fillAdd($('#addBuild'), 'b'); fillAdd($('#addGu'), 'x'); fillAdd($('#addSkill'), 'k'); fillAdd($('#addGiant'), 'g'); fillAdd($('#addSky'), 'a'); fillAdd($('#addVehicle'), 'v'); fillAdd($('#addNature'), 'e');
+fillAdd($('#addWeapons'), 'w'); fillAdd($('#addDetail'), 'q'); fillAdd($('#addScene'), 's'); fillAdd($('#addFx'), 'f'); fillAdd($('#addLife'), 'o'); fillAdd($('#addBuild'), 'b'); fillAdd($('#addGu'), 'x'); fillAdd($('#addSkill'), 'k'); fillAdd($('#addGiant'), 'g'); fillAdd($('#addSky'), 'a'); fillAdd($('#addVehicle'), 'v'); fillAdd($('#addNature'), 'e'); fillAdd($('#addAnimal'), 'n');
 $('#ropeDraw').onclick = () => setRopeDraw(!ropeDraw);
 $('#ropeLine').onclick = () => { const t = orbit.target, base = [[-1, .9, 0], [-.6, .84, 0], [-.2, .8, 0], [.2, .8, 0], [.6, .84, 0], [1, .9, 0]]; const Pr = addProp('rope', { extra: { pts: base.map(p => [p[0] + t.x, p[1], p[2] + t.z]) } }); select({ type: 'prop', Pr }); commit(); };
 $('#addM').onclick = () => { const P = addPerson('m'); select({ type: 'joint', P, joint: 'root' }); commit(); };
 $('#addF').onclick = () => { const P = addPerson('f'); select({ type: 'joint', P, joint: 'root' }); commit(); };
-const propName = d => d.label || PROPS[d.type].name;
+const propName = d => d.label || PROPS[d.type].name, textState = d => PROPS[d.type].text && d.txt ? '（上面写着「' + String(d.txt).replace(/\n/g, '」「') + '」）' : '';
 let openSet = null;
 function renderOutline() {
   const el = $('#outline'); el.innerHTML = '';
@@ -2223,7 +2394,7 @@ function renderInspector() {
   if (sel.type === 'ropept') { ropePtInspector(el); return; }
   if (sel.type === 'prop') {
     const Pr = sel.Pr, def = PROPS[Pr.d.type];
-    el.appendChild(h('div', { class: 'jt' }, [h('b', { text: propName(Pr.d) }), h('span', { class: 'muted', text: def.cat === 'f' ? '破坏 / 特效' : def.cat === 'k' ? '技能特效' : def.cat === 'g' ? '巨兽' : def.cat === 'w' ? '兵器' : def.cat === 'b' ? '搭建' : def.cat === 'p' ? '照片场景' : def.cat === 'a' ? '天空·氛围' : def.cat === 'v' ? '交通工具' : def.cat === 'e' ? '地形·自然' : def.cat === 'r' ? '绳子' : '场景' })]));
+    el.appendChild(h('div', { class: 'jt' }, [h('b', { text: propName(Pr.d) }), h('span', { class: 'muted', text: def.cat === 'f' ? '破坏 / 特效' : def.cat === 'k' ? '技能特效' : def.cat === 'g' ? '巨兽' : def.cat === 'w' ? '兵器' : def.cat === 'b' ? '搭建' : def.cat === 'p' ? '照片场景' : def.cat === 'a' ? '天空·氛围' : def.cat === 'v' ? '交通工具' : def.cat === 'n' ? '动物' : def.cat === 'e' ? '地形·自然' : def.cat === 'r' ? '绳子' : '场景' })]));
     el.appendChild(h('div', { class: 'row' }, [btn('改名', () => ask('它在戏里叫什么？（和提示词、参考图的名字一字不差，比如「山门」「石柱」）', propName(Pr.d)).then(v => { if (v == null) return; if (v && v !== def.name) Pr.d.label = v; else delete Pr.d.label; renderOutline(); renderInspector(); commit(); }))]));
     el.appendChild(h('section', {}, [h('h3', { text: '拖动方式' }), modeRow([['move', '移动'], ['rotate', '转动'], ['scale', '缩放']])]));
     if (Pr.d.set) el.appendChild(h('section', {}, [h('h3', { text: '属于布景「' + Pr.d.set + '」（每一帧都一样）' }), h('div', { class: 'row' }, [
@@ -2233,6 +2404,8 @@ function renderInspector() {
     if (Pr.d.type === 'photo') photoInspector(el, Pr);
     if (def.cat === 'k' || def.cat === 'g' || def.cat === 'a' || def.cat === 'e' || def.cat === 'v' || def.pal || def.dims) fxInspector(el, Pr, def);
     if (Pr.d.type === 'rope') ropeInspector(el, Pr);
+    if (def.text) el.appendChild(h('section', {}, [h('h3', { text: '牌上的字（现在写着「' + String(Pr.d.txt || '').replace(/\n/g, '」「') + '」）' }), h('div', { class: 'row' }, [btn('改字', () => ask('牌上写什么？（想分几列，中间用 / 隔开，比如「青云/山门」，右边一列先读）', String(Pr.d.txt || '').replace(/\n/g, '/')).then(v => { if (v == null) return; Pr.d.txt = v.replace(/[\/／]/g, '\n') || ' '; rebuildProp(Pr); renderInspector(); commit(); }))]),
+      h('div', { class: 'tip', text: '字会写进镜头描述（「上面写着…」），提示词里不用再单独交代。' })]));
     if (def.cams) el.appendChild(h('section', {}, [h('h3', { text: '镜头进去看' }), h('div', { class: 'row' }, def.cams.map(([n, c, t]) => btn(n, () => { Pr.obj.updateMatrixWorld(true); if (topView) setTop(false); camMode = 'orbit'; syncCamMode(); persp.position.copy(Pr.obj.localToWorld(new V3(...c))); orbit.target.copy(Pr.obj.localToWorld(new V3(...t))); camF = /窗外/.test(n) ? 40 : 24; persp.setFocalLength(camF); persp.updateProjectionMatrix(); orbit.update(); syncCamUI(); req(); commit(); }))), def.tip ? h('div', { class: 'tip', text: def.tip }) : null].filter(Boolean)));
     if (Pr.d.type === 'slab' || Pr.d.type === 'bldg') {
       const box = h('div', { class: 'sliders' }), re = () => rebuildProp(Pr);
@@ -3689,7 +3862,7 @@ function describeShot(ppl, cam, f, prs) {
     const fr = cs.filter(v => v.z < 1); if (!fr.length) continue;
     const x0 = Math.max(-1, Math.min(...fr.map(v => v.x))), x1 = Math.min(1, Math.max(...fr.map(v => v.x))), y0 = Math.max(-1, Math.min(...fr.map(v => v.y))), y1 = Math.min(1, Math.max(...fr.map(v => v.y)));
     if (x0 >= x1 || y0 >= y1) continue; // off screen
-    const mx = (x0 + x1) / 2, ctr = box.getCenter(new V3()), dist = ctr.distanceTo(C), name = ((PROPS[Pr.d.type].cat === 'k' || (PROPS[Pr.d.type].cat === 'a' && Pr.d.col !== PROPS[Pr.d.type].col)) && !Pr.d.label && Pr.d.col && Pr.d.col !== '#8E877C' ? fxColWord(Pr.d.col) + '色' : '') + propName(Pr.d) + bowState(Pr.d), bits = [];
+    const mx = (x0 + x1) / 2, ctr = box.getCenter(new V3()), dist = ctr.distanceTo(C), name = ((PROPS[Pr.d.type].cat === 'k' || (PROPS[Pr.d.type].cat === 'a' && Pr.d.col !== PROPS[Pr.d.type].col)) && !Pr.d.label && Pr.d.col && Pr.d.col !== '#8E877C' ? fxColWord(Pr.d.col) + '色' : '') + propName(Pr.d) + textState(Pr.d) + bowState(Pr.d), bits = [];
     const wide = x1 - x0 > 1.4;
     bits.push(wide ? '横贯画面' : mx < -.28 ? '在画面左侧' : mx > .28 ? '在画面右侧' : '在画面中间');
     if (info.length && dist < near - .4 && box.distanceToPoint(C) < near - .3) bits.push('挡在人物前面（前景）');
@@ -3712,7 +3885,7 @@ function describeShot(ppl, cam, f, prs) {
         if (t > .25 && t < .75 && off < .4 && tall && !around && !on.length) bits.push('隔在' + info[0].P.d.name + '和' + info[1].P.d.name + '之间'); }
     }
     if (pdef.parts && pdef.parts.some(x => !x[3])) { const op = pdef.parts.filter(([k, , , u]) => !u && ((Pr.d.open && Pr.d.open[k]) || 0) > 15).map(([, n]) => n === '开门' ? '门' : n); if (op.length) bits.push(op.join('、') + '开着'); }
-    for (const [a, st] of seated) bits.push(a.P.d.name + (st[3] === 'lie' ? '躺在上面' : /^(骑手|骑车|马背)$/.test(st[0]) ? '骑在' + name + '上' : st[0] ? '坐在' + st[0] + (/[座位头尾排]/.test(st[0].slice(-1)) ? '' : '位') : '坐在上面'));
+    for (const [a, st] of seated) bits.push(a.P.d.name + (st[3] === 'lie' ? '躺在上面' : st[3] === 'lotus' ? (/前$/.test(st[0]) ? st[0] : '盘腿坐在' + name + '上') : /^(骑手|骑车|马背|鹤背)$/.test(st[0]) ? '骑在' + name + '上' : st[0] ? '坐在' + st[0] + (/[座位头尾排]/.test(st[0].slice(-1)) ? '' : '位') : '坐在上面'));
     if (box.min.y > .6 && !fxLike && Pr.d.type !== 'rope') {
       const over = info.filter(a => { const hp = a.P.joints.head.getWorldPosition(new V3()); return ctr.y > hp.y + .2 && Math.hypot(ctr.x - hp.x, ctr.z - hp.z) < 1.2; });
       bits.push(over.length ? '悬在' + over.map(a => a.P.d.name).join('和') + '头顶上方' : '悬在半空');
@@ -3755,7 +3928,7 @@ function storyboardKey(frames) {
   const ppl = new Map(), things = [];
   for (const fr of frames) {
     for (const p of fr.people) { const k = p.name || '人物'; if (!ppl.has(k)) ppl.set(k, p); }
-    for (const d of fr.props) { const n = d.set || propName(d); if (!things.includes(n)) things.push(n); }
+    for (const d of fr.props) { const n = d.set || propName(d) + textState(d); if (!things.includes(n)) things.push(n); }
   }
   const lines = [...ppl.values()].map(p => colorWord(p.color) + '色人偶：' + (p.name || '人物') + '参考').concat(things.map(n => n + '参考'));
   const byCol = {}; for (const p of ppl.values()) (byCol[colorWord(p.color)] = byCol[colorWord(p.color)] || []).push(p.name);
