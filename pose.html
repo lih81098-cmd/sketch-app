@@ -2404,6 +2404,7 @@ let needs = true; const req = () => { needs = true; renderer.shadowMap.needsUpda
 renderer.shadowMap.autoUpdate = false;
 orbit.minDistance = .02; orbit.maxDistance = 3000; orbitTop.minZoom = .02; orbitTop.maxZoom = 300;
 function clampCam() {
+  if (![persp.position.x, persp.position.y, persp.position.z, orbit.target.x, orbit.target.y, orbit.target.z].every(Number.isFinite)) { persp.position.set(.4, 1.45, 4.6); orbit.target.set(0, 1.05, 0); } // never get stuck in a broken (blank) view
   const d = persp.position.distanceTo(orbit.target), far = Math.max(400, d * 4), near = Math.max(.003, Math.min(.05, d * .3));
   if (far !== persp.far || near !== persp.near) { persp.far = far; persp.near = near; persp.updateProjectionMatrix(); }
 }
@@ -3149,7 +3150,7 @@ function moveCam(v) { persp.position.add(v); orbit.target.add(v); orbit.update()
 let wheelT = 0;
 renderer.domElement.addEventListener('wheel', e => {
   if (camMode !== 'look' || topView) return; e.preventDefault();
-  const dir = new V3().subVectors(orbit.target, persp.position).normalize(); moveCam(dir.multiplyScalar(-e.deltaY * .0025));
+  const dy = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 800 : 1), dir = new V3().subVectors(orbit.target, persp.position).normalize(); moveCam(dir.multiplyScalar(-Math.max(-.6, Math.min(.6, dy * .0025))));
   clearTimeout(wheelT); wheelT = setTimeout(commit, 400);
 }, { passive: false });
 

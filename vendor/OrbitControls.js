@@ -494,7 +494,8 @@ class OrbitControls extends EventDispatcher {
 
 		function getZoomScale( delta ) {
 
-			const normalized_delta = Math.abs( delta ) / ( 100 * ( window.devicePixelRatio | 0 ) );
+			// patched: with browser zoom below 100% devicePixelRatio | 0 is 0, the division gave Infinity and one wheel notch threw the camera to min/max distance (blank screen)
+			const normalized_delta = Math.min( 3, Math.abs( delta ) / ( 100 * Math.max( 1, window.devicePixelRatio | 0 ) ) );
 			return Math.pow( 0.95, scope.zoomSpeed * normalized_delta );
 
 		}
@@ -732,13 +733,16 @@ class OrbitControls extends EventDispatcher {
 
 			updateZoomParameters( event.clientX, event.clientY );
 
-			if ( event.deltaY < 0 ) {
+			// patched: wheels that report in lines / pages (Firefox) count like pixels
+			const dy = event.deltaY * ( event.deltaMode === 1 ? 33 : event.deltaMode === 2 ? 800 : 1 );
 
-				dollyIn( getZoomScale( event.deltaY ) );
+			if ( dy < 0 ) {
 
-			} else if ( event.deltaY > 0 ) {
+				dollyIn( getZoomScale( dy ) );
 
-				dollyOut( getZoomScale( event.deltaY ) );
+			} else if ( dy > 0 ) {
+
+				dollyOut( getZoomScale( dy ) );
 
 			}
 
