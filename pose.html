@@ -580,7 +580,6 @@ const PROPS = {
   mstaff: { name: '法杖', cat: 'w', build(g, d) { rod(g, -.6, 1.15, .02, mat('#5E4634')); const o = new THREE.Mesh(new THREE.SphereGeometry(.07, 16, 12), mat('#7FC8FF', { emissive: '#7FC8FF', emissiveIntensity: .8 })); o.position.z = 1.24; g.add(o); const r = new THREE.Mesh(new THREE.TorusGeometry(.1, .012, 8, 20), mat('#C9A227')); r.position.z = 1.24; g.add(r); } },
   flute: { name: '笛子', cat: 'w', build(g) { rod(g, -.1, .5, .012, mat('#B8A06A')); for (let i = 0; i < 6; i++) bx(g, .006, .004, .01, 0, .012, .12 + i * .05, dark()); } },
   gourd: { name: '葫芦', cat: 'w', build(g) { const M = mat('#C9A040'); const a = new THREE.Mesh(new THREE.SphereGeometry(.06, 14, 10), M); a.position.z = -.1; g.add(a); const b = new THREE.Mesh(new THREE.SphereGeometry(.095, 14, 10), M); b.position.z = -.24; g.add(b); rod(g, -.05, .03, .02, mat('#B04A3A')); } },
-  umbrella: { name: '伞', cat: 'w', build(g) { rod(g, -.12, .82, .012, mat('#6B4A32')); const c = new THREE.Mesh(new THREE.ConeGeometry(.55, .22, 16, 1, true), mat('#D9C79E', { side: THREE.DoubleSide })); c.rotation.x = Math.PI / 2; c.position.z = .74; g.add(c); } },
   scythe: { name: '镰刀', cat: 'w', build(g) { rod(g, -.4, 1.3, .018, mat('#3A3330')); blade(g, [[0, 1.26], [.05, 1.3], [.3, 1.22], [.55, 1.02], [.62, .88], [.4, 1.06], [.1, 1.2], [0, 1.2]], steel(), .01); } },
   token: { name: '令牌', cat: 'w', build(g) { bx(g, .02, .09, .14, 0, 0, .06, mat('#C9A227', { metalness: .4 })); bx(g, .022, .06, .09, 0, 0, .06, mat('#8C3A2E')); } },
   talisman: { name: '符纸', cat: 'w', build(g) { bx(g, .002, .07, .2, 0, 0, .12, mat('#E8C84A')); for (let i = 0; i < 3; i++) bx(g, .003, .008, .05, 0, -.015 + i * .015, .12, mat('#B0302A')); } },
@@ -592,7 +591,6 @@ const PROPS = {
   box: { name: '方块', cat: 's', s: [.6, .6, .6], build(g) { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat('#B8B2A7')); m.position.y = .5; g.add(m); } },
   cyl: { name: '柱子', cat: 's', s: [.35, 2.8, .35], build(g) { const m = new THREE.Mesh(new THREE.CylinderGeometry(.5, .5, 1, 24), mat('#B8B2A7')); m.position.y = .5; g.add(m); } },
   wall: { name: '墙', cat: 's', s: [3, 2.6, .15], build(g) { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat('#C9C3B8')); m.position.y = .5; g.add(m); } },
-  steps: { name: '台阶', cat: 's', build(g) { for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(1.6, .18 * (i + 1), .32), mat('#B8B2A7')); m.position.set(0, .09 * (i + 1), .48 - i * .32); g.add(m); } } },
   door: { name: '门框', cat: 's', build(g) {
     const M = mat('#8C7358'); for (const x of [-.55, .55]) { const p = new THREE.Mesh(new THREE.BoxGeometry(.12, 2.3, .14), M); p.position.set(x, 1.15, 0); g.add(p); }
     const t = new THREE.Mesh(new THREE.BoxGeometry(1.34, .14, .14), M); t.position.y = 2.3; g.add(t);
@@ -2277,16 +2275,16 @@ function buildProp(d, clean) {
 function serProp(Pr) { const o = Pr.obj, d = Pr.d; return Object.assign({}, d, { p: o.position.toArray().map(r5), q: o.quaternion.toArray().map(r5), s: o.scale.toArray().map(r5) }); }
 
 /* ============ stage ============ */
-function makeStage(grid) {
+function makeStage(grid, sm) {
   const scene = new THREE.Scene(); scene.background = new THREE.Color('#E9EBEE');
   scene.add(new THREE.HemisphereLight('#ffffff', '#8A8478', 1.15));
-  const sun = new THREE.DirectionalLight('#ffffff', 2.3); sun.position.set(4, 9, 5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+  const sun = new THREE.DirectionalLight('#ffffff', 2.3); sun.position.set(4, 9, 5); sun.castShadow = true; sun.shadow.mapSize.set(sm || 2048, sm || 2048);
   Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: .5, far: 60 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .02; scene.add(sun);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ color: '#D9D5CD', roughness: .95 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.name = 'ground'; scene.add(ground);
   const gridH = new THREE.GridHelper(40, 40, '#A7A296', '#C5C0B6'); gridH.position.y = .002; gridH.name = 'grid'; gridH.visible = !!grid; scene.add(gridH);
   return { scene, gridH, ground };
 }
-function dispose(o) { o.traverse(m => { if (m.userData && m.userData.shared) return; if (m.geometry) m.geometry.dispose(); if (m.material) (Array.isArray(m.material) ? m.material : [m.material]).forEach(x => x.dispose()); }); }
+function dispose(o) { o.traverse(m => { if (m.userData && m.userData.shared) return; if (m.geometry) m.geometry.dispose(); }); } // materials stay undisposed on purpose: disposing them threw away their compiled shaders, so every thumbnail / frame switch compiled them all again (the hitch after each edit)
 function populate(scene, fr, clean) {
   const ppl = {}, out = { people: [], props: [] }; photoLook(scene, fr.props.find(d => d.type === 'photo'));
   for (const pd of fr.people) { const P = buildPerson(clone(pd)); scene.add(P.root); ppl[pd.id] = P; out.people.push(P); }
@@ -2401,8 +2399,10 @@ const tc = new TransformControls(persp, renderer.domElement); tc.setSize(.85); s
 const ikProxy = new THREE.Object3D(); stage.scene.add(ikProxy);
 let ropeHandles = [], ropeDraw = null; const ropeProxy = new THREE.Object3D(); stage.scene.add(ropeProxy);
 let people = [], props = [], sel = null, mode = 'rotate', camF = 35, camRoll = 0, topView = false, showNames = store.get('pose3d.names', true);
-let needs = true; const req = () => { needs = true; };
-orbit.addEventListener('change', req); orbitTop.addEventListener('change', req);
+let needs = true; const req = () => { needs = true; renderer.shadowMap.needsUpdate = true; };
+// turning / zooming / panning only moves the camera: shadows stay the same, so the shadow map is redrawn only when something in the scene changed
+renderer.shadowMap.autoUpdate = false; const camMoved = () => { needs = true; };
+orbit.addEventListener('change', camMoved); orbitTop.addEventListener('change', camMoved);
 
 function activeCam() { return topView ? ortho : persp; }
 function fit() {
@@ -3248,8 +3248,9 @@ function syncAspect() { document.querySelectorAll('#aspectSeg button').forEach(b
 let xr = null;
 function offRenderer() { if (!xr) { xr = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); xr.shadowMap.enabled = true; xr.shadowMap.type = THREE.PCFSoftShadowMap; } return xr; }
 function renderFrameCanvas(fr, w, hgt, opt) {
-  const st = makeStage(opt.grid), o = populate(st.scene, fr, opt.clean), cam = new THREE.PerspectiveCamera(40, w / hgt, .05, 400);
+  const st = makeStage(opt.grid, opt.sm), o = populate(st.scene, fr, opt.clean), cam = new THREE.PerspectiveCamera(40, w / hgt, .05, 400);
   applyCam(cam, fr.cam, w / hgt);
+  if (opt.info) { st.scene.updateMatrixWorld(true); const a = doc.aspect === '9:16' ? 9 / 16 : 16 / 9, ic = new THREE.PerspectiveCamera(40, a, .05, 400); applyCam(ic, fr.cam, a); opt.info.v = describeShot(o.people, ic, fr.cam.f || 35, o.props); } // same as frameInfo(), without building the frame a second time
   if (opt.trails && (doc.trails || []).length) { const fi = doc.frames.indexOf(fr), g = new THREE.Group(); for (const t of trailGet()) { const m = trailTube(t.pts, t.col, .014, .014, .7); if (m) g.add(m); t.kf.forEach((k, i) => g.add(trailDot(t.pts[k], i === fi ? '#FFFFFF' : t.col, i === fi ? .06 : .035))); } st.scene.add(g); }
   // render bigger and shrink (supersampling) so edges come out smooth; keep the buffer within what GPUs allow
   const r = offRenderer(), mt = r.capabilities.maxTextureSize || 4096, ss = opt.ss ? Math.max(1, Math.min(opt.ss, mt / Math.max(w, hgt), 8192 / Math.max(w, hgt))) : 1;
@@ -3268,8 +3269,8 @@ const thumbs = {}; const thumbT = {};
 function thumbSize() { return doc.aspect === '9:16' ? [68, 120] : [120, 68]; }
 function drawThumb(i) {
   const fr = doc.frames[i]; if (!fr) return; const [w, hh] = thumbSize();
-  thumbs[i] = renderFrameCanvas(fr, w * 2, hh * 2, { grid: doc.grid !== false }).toDataURL('image/jpeg', .8);
-  frameInfos[i] = frameInfo(fr); refreshShotUI();
+  const inf = {}; thumbs[i] = renderFrameCanvas(fr, w * 2, hh * 2, { grid: doc.grid !== false, sm: 1024, info: inf }).toDataURL('image/jpeg', .8);
+  frameInfos[i] = inf.v; refreshShotUI();
   const img = document.querySelector(`.fr[data-i="${i}"] img`); if (img) img.src = thumbs[i];
 }
 function thumbSoon(i) { clearTimeout(thumbT[i]); thumbT[i] = setTimeout(() => drawThumb(i), 350); }
@@ -3282,7 +3283,7 @@ function buildStrip() {
   doc.frames.forEach((_, i) => thumbSoon(i)); frameInfos.length = doc.frames.length; refreshShotUI(); syncSceneUI();
   const c = s.querySelector('[aria-current="true"]'); if (c) c.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
-function goFrame(i) { if (i === cur) return; snap(); cur = i; store.set('pose3d.cur', cur); loadFrame(); document.querySelectorAll('.fr').forEach(b => b.setAttribute('aria-current', String(+b.dataset.i === cur))); }
+function goFrame(i) { if (i === cur) return; snap(); cur = i; store.set('pose3d.cur', cur); loadFrame(); document.querySelectorAll('.fr').forEach(b => b.setAttribute('aria-current', String(+b.dataset.i === cur))); if (!frameInfos[cur]) frameInfos[cur] = frameInfo(doc.frames[cur]); refreshShotUI(); }
 $('#dupFrame').onclick = () => { snap(); const c = clone(doc.frames[cur]); delete c.arrows; delete c.note; doc.frames.splice(cur + 1, 0, c); cur++; loadFrame(); buildStrip(); commit(); toast('第 ' + (cur + 1) + ' 帧：接着改下一个动作'); };
 $('#delFrame').onclick = e => {
   const b = e.currentTarget; if (!b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = '再点一次'; setTimeout(() => { b.classList.remove('armed'); b.textContent = '删除本帧'; }, 2500); return; }
@@ -4779,7 +4780,7 @@ function tickPlay() {
   if (T > play.total + .7) { if ($('#loopChk').checked) { play.t0 = performance.now(); T = 0; } else { stopPlay(); return; } }
   const r = play.player.show(Math.min(T, play.total)), shown = r.t >= .5 && T < play.total ? r.i + 1 : (T >= play.total ? doc.frames.length - 1 : r.i);
   if (shown !== play.lastI) { play.lastI = shown; document.querySelectorAll('.fr').forEach(b => b.setAttribute('aria-current', String(+b.dataset.i === shown))); }
-  applyCam(persp, r.cam, persp.aspect); renderer.render(play.st.scene, persp);
+  applyCam(persp, r.cam, persp.aspect); renderer.shadowMap.needsUpdate = true; renderer.render(play.st.scene, persp);
 }
 $('#playBtn').onclick = () => play ? stopPlay() : startPlay();
 $('#noteIn').onchange = e => { snap(); const v = e.target.value.trim(); if (v) doc.frames[cur].note = v; else delete doc.frames[cur].note; commit(); };
