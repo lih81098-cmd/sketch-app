@@ -2731,13 +2731,16 @@ renderer.domElement.addEventListener('pointerup', e => {
   ray.setFromCamera(ndc, activeCam());
   if (ropeHandles.length) { const hh = ray.intersectObjects(ropeHandles, false)[0], Pr0 = hh && props.find(x => x.d.id === hh.object.userData.prop); if (Pr0) { select({ type: 'ropept', Pr: Pr0, idx: hh.object.userData.idx }); return; } }
   const targets = []; for (const P of people) P.root.traverse(m => { if (m.isMesh && m.userData.pick) targets.push(m); }); for (const Pr of props) Pr.obj.traverse(m => { if (m.isMesh && m.userData.pick) targets.push(m); });
-  const hit = ray.intersectObjects(targets, false).find(h => { let o = h.object; while (o) { if (!o.visible) return false; o = o.parent; } return true; });
+  const hits = ray.intersectObjects(targets, false).filter(h => { let o = h.object; while (o) { if (!o.visible) return false; o = o.parent; } return true; });
+  let hit = hits[0];
   if (holeMode) {
     const Pr = hit && props.find(x => x.d.id === hit.object.userData.prop), m = holeMode; setHoleMode(null);
     if (!Pr || Pr.d.id !== m.id) { toast('要点在这面墙上。再点一次「开窗」重来'); return; }
     Pr.obj.updateMatrixWorld(true); addHoleAt(Pr, Pr.obj.worldToLocal(hit.point.clone()), m.k); return;
   }
   if (!hit) { select(null); return; }
+  // people come first: a person behind a wall, inside a room / plane / car is picked through it (a prop held by someone still picks as itself)
+  if (hit.object.userData.pick !== 'joint') { const Pr0 = props.find(x => x.d.id === hit.object.userData.prop), ph = hits.find(h => h.object.userData.pick === 'joint'); if (ph && !(Pr0 && Pr0.d.attach)) hit = ph; }
   const u = hit.object.userData;
   if (u.pick === 'joint') { const P = people.find(x => x.d.id === u.person); if (P) select({ type: 'joint', P, joint: topView ? 'root' : u.joint }); }
   else { const Pr = props.find(x => x.d.id === u.prop); if (Pr) select({ type: 'prop', Pr }); }
