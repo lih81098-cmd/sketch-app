@@ -2400,12 +2400,12 @@ const ikProxy = new THREE.Object3D(); stage.scene.add(ikProxy);
 let ropeHandles = [], ropeDraw = null; const ropeProxy = new THREE.Object3D(); stage.scene.add(ropeProxy);
 let people = [], props = [], sel = null, mode = 'rotate', camF = 35, camRoll = 0, topView = false, showNames = store.get('pose3d.names', true);
 let needs = true; const req = () => { needs = true; renderer.shadowMap.needsUpdate = true; };
-// camera-only moves (orbit / zoom / pan) don't redraw the shadow map; and the camera can't be zoomed or panned off into the empty sky
+// camera-only moves (orbit / zoom / pan) don't redraw the shadow map. No movement limits; instead near/far planes follow the distance, so far away or very close never clips everything (that was the blank screen)
 renderer.shadowMap.autoUpdate = false;
-orbit.minDistance = .4; orbit.maxDistance = 100; orbitTop.minZoom = .25; orbitTop.maxZoom = 8;
+orbit.minDistance = .02; orbit.maxDistance = 3000; orbitTop.minZoom = .02; orbitTop.maxZoom = 300;
 function clampCam() {
-  const t = orbit.target, x = Math.max(-60, Math.min(60, t.x)), y = Math.max(-5, Math.min(40, t.y)), z = Math.max(-60, Math.min(60, t.z));
-  if (x !== t.x || y !== t.y || z !== t.z) { persp.position.add(new V3(x - t.x, y - t.y, z - t.z)); t.set(x, y, z); }
+  const d = persp.position.distanceTo(orbit.target), far = Math.max(400, d * 4), near = Math.max(.003, Math.min(.05, d * .3));
+  if (far !== persp.far || near !== persp.near) { persp.far = far; persp.near = near; persp.updateProjectionMatrix(); }
 }
 const camMoved = () => { clampCam(); needs = true; };
 orbit.addEventListener('change', camMoved); orbitTop.addEventListener('change', () => { needs = true; });
@@ -3145,7 +3145,7 @@ function homeView() {
 }
 $('#homeCam').onclick = homeView;
 document.querySelectorAll('#camModeSeg button').forEach(b => b.onclick = () => { if (b.dataset.c !== camMode) { setCamMode(b.dataset.c); commit(); } });
-function moveCam(v) { persp.position.add(v); orbit.target.add(v); clampCam(); orbit.update(); needs = true; }
+function moveCam(v) { persp.position.add(v); orbit.target.add(v); orbit.update(); needs = true; }
 let wheelT = 0;
 renderer.domElement.addEventListener('wheel', e => {
   if (camMode !== 'look' || topView) return; e.preventDefault();
