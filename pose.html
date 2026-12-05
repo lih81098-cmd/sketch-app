@@ -238,6 +238,7 @@ body.playing #left,body.playing #right,body.playing #cambar,body.playing .facts,
     <div id="cambar">
       <label class="rng" title="焦段越大越像特写，越小越广">焦段 <input type="range" id="focal" min="14" max="135" step="1"><output id="focalO"></output></label>
       <label class="rng" title="镜头左右倾斜（荷兰角）">倾斜 <input type="range" id="roll" min="-35" max="35" step="1"><output id="rollO"></output></label>
+      <button class="btn" id="homeCam" title="视角跑丢了，点这里回到能看见所有人物的位置">🎯 回到画面</button>
       <div class="seg" id="camModeSeg" title="自由视角：围着人物转；原地转头：镜头不动，只转方向（方向键挪位置，滚轮前后推）"><button data-c="orbit">自由视角</button><button data-c="look">原地转头</button></div>
       <label class="chk"><input type="checkbox" id="gridChk"> 地面网格</label>
       <label class="chk" title="关掉后没有地面，人可以在天上、云里（空中打戏用）"><input type="checkbox" id="groundChk" checked> 地面</label>
@@ -3124,6 +3125,19 @@ function setCamMode(m) {
   }
   orbit.update(); syncCamMode(); req();
 }
+// back to a view that shows everything: front view, pulled back far enough to fit the people and props
+function homeView() {
+  if (play) return; if (topView) setTop(false);
+  const pts = []; for (const P of people) pts.push(P.joints.root.getWorldPosition(new V3()), headCenter(P));
+  for (const Pr of props) if (!Pr.d.set && !Pr.d.attach) { const b = new THREE.Box3().setFromObject(Pr.obj); if (!b.isEmpty()) pts.push(b.min.clone(), b.max.clone()); }
+  const box = new THREE.Box3(); pts.forEach(p => box.expandByPoint(p));
+  let c = new V3(0, 1.05, 0), r = 1.8; if (!box.isEmpty()) { c = box.getCenter(new V3()); r = Math.max(1.2, box.getSize(new V3()).length() / 2); }
+  camMode = 'orbit'; orbit.enableZoom = true; orbit.rotateSpeed = 1; camRoll = 0;
+  const dist = Math.min(95, Math.max(3.4, r / Math.tan(persp.fov * D / 2 * Math.min(1, persp.aspect)) * 1.12));
+  persp.position.copy(c).addScaledVector(new V3(.12, .16, 1).normalize(), dist); orbit.target.copy(c); orbit.update(); syncCamMode(); syncCamUI(); req(); commit();
+  toast('回到画面了');
+}
+$('#homeCam').onclick = homeView;
 document.querySelectorAll('#camModeSeg button').forEach(b => b.onclick = () => { if (b.dataset.c !== camMode) { setCamMode(b.dataset.c); commit(); } });
 function moveCam(v) { persp.position.add(v); orbit.target.add(v); orbit.update(); req(); }
 let wheelT = 0;
