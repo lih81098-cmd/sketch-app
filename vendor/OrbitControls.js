@@ -494,7 +494,7 @@ class OrbitControls extends EventDispatcher {
 
 		function getZoomScale( delta ) {
 
-			const normalized_delta = Math.abs( delta ) / ( 100 * ( window.devicePixelRatio | 0 ) );
+			const normalized_delta = Math.abs( delta ) / ( 100 * Math.max( 1, window.devicePixelRatio | 0 ) ); // patched: below 100% browser/display zoom this was a division by 0 and one wheel notch broke the camera (frozen / blank view)
 			return Math.pow( 0.95, scope.zoomSpeed * normalized_delta );
 
 		}
