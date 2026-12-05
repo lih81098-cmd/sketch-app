@@ -238,6 +238,7 @@ body.playing #left,body.playing #right,body.playing #cambar,body.playing .facts,
     <div id="cambar">
       <label class="rng" title="焦段越大越像特写，越小越广">焦段 <input type="range" id="focal" min="14" max="135" step="1"><output id="focalO"></output></label>
       <label class="rng" title="镜头左右倾斜（荷兰角）">倾斜 <input type="range" id="roll" min="-35" max="35" step="1"><output id="rollO"></output></label>
+      <button class="btn" id="homeCam" title="视角跑丢了、画面空白时，点这里回到能看见所有人物的位置（H）">🎯 回到画面</button>
       <div class="seg" id="camModeSeg" title="自由视角：围着人物转；原地转头：镜头不动，只转方向（方向键挪位置，滚轮前后推）"><button data-c="orbit">自由视角</button><button data-c="look">原地转头</button></div>
       <label class="chk"><input type="checkbox" id="gridChk"> 地面网格</label>
       <label class="chk" title="关掉后没有地面，人可以在天上、云里（空中打戏用）"><input type="checkbox" id="groundChk" checked> 地面</label>
@@ -579,7 +580,6 @@ const PROPS = {
   mstaff: { name: '法杖', cat: 'w', build(g, d) { rod(g, -.6, 1.15, .02, mat('#5E4634')); const o = new THREE.Mesh(new THREE.SphereGeometry(.07, 16, 12), mat('#7FC8FF', { emissive: '#7FC8FF', emissiveIntensity: .8 })); o.position.z = 1.24; g.add(o); const r = new THREE.Mesh(new THREE.TorusGeometry(.1, .012, 8, 20), mat('#C9A227')); r.position.z = 1.24; g.add(r); } },
   flute: { name: '笛子', cat: 'w', build(g) { rod(g, -.1, .5, .012, mat('#B8A06A')); for (let i = 0; i < 6; i++) bx(g, .006, .004, .01, 0, .012, .12 + i * .05, dark()); } },
   gourd: { name: '葫芦', cat: 'w', build(g) { const M = mat('#C9A040'); const a = new THREE.Mesh(new THREE.SphereGeometry(.06, 14, 10), M); a.position.z = -.1; g.add(a); const b = new THREE.Mesh(new THREE.SphereGeometry(.095, 14, 10), M); b.position.z = -.24; g.add(b); rod(g, -.05, .03, .02, mat('#B04A3A')); } },
-  umbrella: { name: '伞', cat: 'w', build(g) { rod(g, -.12, .82, .012, mat('#6B4A32')); const c = new THREE.Mesh(new THREE.ConeGeometry(.55, .22, 16, 1, true), mat('#D9C79E', { side: THREE.DoubleSide })); c.rotation.x = Math.PI / 2; c.position.z = .74; g.add(c); } },
   scythe: { name: '镰刀', cat: 'w', build(g) { rod(g, -.4, 1.3, .018, mat('#3A3330')); blade(g, [[0, 1.26], [.05, 1.3], [.3, 1.22], [.55, 1.02], [.62, .88], [.4, 1.06], [.1, 1.2], [0, 1.2]], steel(), .01); } },
   token: { name: '令牌', cat: 'w', build(g) { bx(g, .02, .09, .14, 0, 0, .06, mat('#C9A227', { metalness: .4 })); bx(g, .022, .06, .09, 0, 0, .06, mat('#8C3A2E')); } },
   talisman: { name: '符纸', cat: 'w', build(g) { bx(g, .002, .07, .2, 0, 0, .12, mat('#E8C84A')); for (let i = 0; i < 3; i++) bx(g, .003, .008, .05, 0, -.015 + i * .015, .12, mat('#B0302A')); } },
@@ -591,7 +591,6 @@ const PROPS = {
   box: { name: '方块', cat: 's', s: [.6, .6, .6], build(g) { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat('#B8B2A7')); m.position.y = .5; g.add(m); } },
   cyl: { name: '柱子', cat: 's', s: [.35, 2.8, .35], build(g) { const m = new THREE.Mesh(new THREE.CylinderGeometry(.5, .5, 1, 24), mat('#B8B2A7')); m.position.y = .5; g.add(m); } },
   wall: { name: '墙', cat: 's', s: [3, 2.6, .15], build(g) { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat('#C9C3B8')); m.position.y = .5; g.add(m); } },
-  steps: { name: '台阶', cat: 's', build(g) { for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(1.6, .18 * (i + 1), .32), mat('#B8B2A7')); m.position.set(0, .09 * (i + 1), .48 - i * .32); g.add(m); } } },
   door: { name: '门框', cat: 's', build(g) {
     const M = mat('#8C7358'); for (const x of [-.55, .55]) { const p = new THREE.Mesh(new THREE.BoxGeometry(.12, 2.3, .14), M); p.position.set(x, 1.15, 0); g.add(p); }
     const t = new THREE.Mesh(new THREE.BoxGeometry(1.34, .14, .14), M); t.position.y = 2.3; g.add(t);
@@ -2400,8 +2399,16 @@ const tc = new TransformControls(persp, renderer.domElement); tc.setSize(.85); s
 const ikProxy = new THREE.Object3D(); stage.scene.add(ikProxy);
 let ropeHandles = [], ropeDraw = null; const ropeProxy = new THREE.Object3D(); stage.scene.add(ropeProxy);
 let people = [], props = [], sel = null, mode = 'rotate', camF = 35, camRoll = 0, topView = false, showNames = store.get('pose3d.names', true);
-let needs = true; const req = () => { needs = true; };
-orbit.addEventListener('change', req); orbitTop.addEventListener('change', req);
+let needs = true; const req = () => { needs = true; renderer.shadowMap.needsUpdate = true; };
+// camera-only moves (orbit / zoom / pan) don't redraw the shadow map; and the camera can't be zoomed or panned off into the empty sky
+renderer.shadowMap.autoUpdate = false;
+orbit.minDistance = .4; orbit.maxDistance = 100; orbitTop.minZoom = .25; orbitTop.maxZoom = 8;
+function clampCam() {
+  const t = orbit.target, x = Math.max(-60, Math.min(60, t.x)), y = Math.max(-5, Math.min(40, t.y)), z = Math.max(-60, Math.min(60, t.z));
+  if (x !== t.x || y !== t.y || z !== t.z) { persp.position.add(new V3(x - t.x, y - t.y, z - t.z)); t.set(x, y, z); }
+}
+const camMoved = () => { clampCam(); needs = true; };
+orbit.addEventListener('change', camMoved); orbitTop.addEventListener('change', () => { needs = true; });
 
 function activeCam() { return topView ? ortho : persp; }
 function fit() {
@@ -3124,8 +3131,21 @@ function setCamMode(m) {
   }
   orbit.update(); syncCamMode(); req();
 }
+// back to a view that shows everything: the default front view, pulled back far enough to fit the people and props
+function homeView() {
+  if (play) return; if (topView) setTop(false);
+  const pts = []; for (const P of people) pts.push(P.joints.root.getWorldPosition(new V3()), headCenter(P));
+  for (const Pr of props) if (!Pr.d.set && !Pr.d.attach) { const b = new THREE.Box3().setFromObject(Pr.obj); if (!b.isEmpty()) pts.push(b.min.clone(), b.max.clone()); }
+  const box = new THREE.Box3(); pts.forEach(p => box.expandByPoint(p));
+  let c = new V3(0, 1.05, 0), r = 1.8; if (!box.isEmpty()) { c = box.getCenter(new V3()); r = Math.max(1.2, box.getSize(new V3()).length() / 2); }
+  camMode = 'orbit'; orbit.enableZoom = true; orbit.rotateSpeed = 1; camRoll = 0; camF = 35; persp.setFocalLength(camF); persp.updateProjectionMatrix();
+  const dist = Math.min(95, Math.max(3.4, r / Math.tan(persp.fov * D / 2 * Math.min(1, persp.aspect)) * 1.12));
+  persp.position.copy(c).addScaledVector(new V3(.12, .16, 1).normalize(), dist); orbit.target.copy(c); orbit.update(); syncCamMode(); syncCamUI(); req(); commit();
+  toast('回到画面了');
+}
+$('#homeCam').onclick = homeView;
 document.querySelectorAll('#camModeSeg button').forEach(b => b.onclick = () => { if (b.dataset.c !== camMode) { setCamMode(b.dataset.c); commit(); } });
-function moveCam(v) { persp.position.add(v); orbit.target.add(v); orbit.update(); req(); }
+function moveCam(v) { persp.position.add(v); orbit.target.add(v); clampCam(); orbit.update(); needs = true; }
 let wheelT = 0;
 renderer.domElement.addEventListener('wheel', e => {
   if (camMode !== 'look' || topView) return; e.preventDefault();
@@ -4765,7 +4785,7 @@ function tickPlay() {
   if (T > play.total + .7) { if ($('#loopChk').checked) { play.t0 = performance.now(); T = 0; } else { stopPlay(); return; } }
   const r = play.player.show(Math.min(T, play.total)), shown = r.t >= .5 && T < play.total ? r.i + 1 : (T >= play.total ? doc.frames.length - 1 : r.i);
   if (shown !== play.lastI) { play.lastI = shown; document.querySelectorAll('.fr').forEach(b => b.setAttribute('aria-current', String(+b.dataset.i === shown))); }
-  applyCam(persp, r.cam, persp.aspect); renderer.render(play.st.scene, persp);
+  applyCam(persp, r.cam, persp.aspect); renderer.shadowMap.needsUpdate = true; renderer.render(play.st.scene, persp);
 }
 $('#playBtn').onclick = () => play ? stopPlay() : startPlay();
 $('#noteIn').onchange = e => { snap(); const v = e.target.value.trim(); if (v) doc.frames[cur].note = v; else delete doc.frames[cur].note; commit(); };
@@ -4870,7 +4890,7 @@ document.querySelectorAll('.modal').forEach(m => m.addEventListener('pointerdown
 
 /* ============ keyboard ============ */
 document.addEventListener('keydown', e => {
-  const t = e.target.tagName; if (t === 'INPUT' && e.target.type === 'text') return;
+  const t = e.target.tagName; if ((t === 'INPUT' && e.target.type === 'text') || t === 'TEXTAREA') return;
   if (document.querySelector('.modal:not([hidden])')) { if (e.key === 'Escape') { const m = $('#proj'); if (!m.hidden) m.hidden = true; } return; }
   const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
   if (play) { if (k === 'escape') stopPlay(); return; }
@@ -4887,6 +4907,7 @@ document.addEventListener('keydown', e => {
     const v = k === 'arrowup' ? f.multiplyScalar(st) : k === 'arrowdown' ? f.multiplyScalar(-st) : k === 'arrowright' ? r.multiplyScalar(st) : k === 'arrowleft' ? r.multiplyScalar(-st) : new V3(0, k === 'pageup' ? st : -st, 0);
     moveCam(v); clearTimeout(wheelT); wheelT = setTimeout(commit, 400); return;
   }
+  if (k === 'h' && !e.ctrlKey && !e.metaKey) { homeView(); return; }
   if (!sel) return;
   if (sel.type === 'ropept' && (k === 'delete' || k === 'backspace')) { e.preventDefault(); const Pr = sel.Pr, i = sel.idx; if (ropeNow(Pr).length > 2) { ropeEdit(Pr, (pts, pins) => { pts.splice(i, 1); const sp = ropeShift(pins, i, -1); for (const q in pins) delete pins[q]; Object.assign(pins, sp); }); select({ type: 'prop', Pr }); commit(); } return; }
   if (sel.type === 'ropept' && k === 'f') return;
