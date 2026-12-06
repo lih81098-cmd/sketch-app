@@ -291,6 +291,7 @@ body.playing #left,body.playing #right,body.playing #cambar,body.playing .facts,
       <label class="chk"><input type="checkbox" id="expGrid"> 带地面网格</label>
       <label class="chk"><input type="checkbox" id="expName"> 带名字</label>
       <label class="chk" title="给即梦/Seedance 当参考用：视频模型会把画面里看到的发光箭、花瓣、月亮、轨迹点、箭头都当成要生成的东西抄进去。勾上后这些全部不画，光弓变成一把素色弓，只剩人偶姿态、镜头和实体道具。被去掉的东西仍然写在下面的镜头说明里，放进提示词用文字描述"><input type="checkbox" id="expClean"> <b>干净版：给生成视频用</b>（去掉特效/氛围/轨迹/箭头/网格/名字）</label>
+      <label class="chk" title="道具、场景、地面全部画成灰白色（深浅保留），只有人偶保留各自颜色。故事板里的颜色就不会被视频模型抄进去，样子和颜色全交给参考图。只影响导出的图和视频，软件里编辑时颜色不变"><input type="checkbox" id="expGray"> <b>灰白版</b>（道具场景灰白，人偶保留颜色）</label>
       <label class="chk" title="手、脚、兵器划过的路线（在右边人物面板里选）。给 Gemini 看的视频建议开；给生成视频用的故事板图建议关"><input type="checkbox" id="expTrail" checked> 画出动作轨迹</label>
       <label class="chk" title="带上你在画面上画的箭头"><input type="checkbox" id="expArrow" checked> 带箭头</label>
       <label class="chk" title="每一帧自动写一句景别、机位、人物左右站位"><input type="checkbox" id="expDesc" checked> 附镜头说明</label>
@@ -2275,6 +2276,22 @@ function buildProp(d, clean) {
 function serProp(Pr) { const o = Pr.obj, d = Pr.d; return Object.assign({}, d, { p: o.position.toArray().map(r5), q: o.quaternion.toArray().map(r5), s: o.scale.toArray().map(r5) }); }
 
 /* ============ stage ============ */
+// 灰白版 export: every prop / set piece becomes gray (keeping how light or dark it was), the ground and sky go gray-white; people keep their colors
+function grayOut(root, st) {
+  const memo = new Map();
+  root.traverse(m => {
+    if (!m.isMesh || !m.userData || m.userData.pick !== 'prop') return;
+    if (m.isInstancedMesh && m.instanceColor) m.instanceColor = null;
+    const one = x => {
+      if (!x || x.isShadowMaterial) return x; if (memo.has(x)) return memo.get(x);
+      const c = x.color || new THREE.Color('#ffffff'), l = Math.pow(.2126 * c.r + .7152 * c.g + .0722 * c.b, 1 / 2.2), v = Math.round((x.map ? .92 : .42 + .5 * l) * 255);
+      const g = new THREE.MeshStandardMaterial({ color: `rgb(${v},${v},${v})`, roughness: .85, metalness: 0, map: x.map || null, transparent: !!x.transparent, opacity: x.opacity == null ? 1 : x.opacity, side: x.side, depthWrite: x.depthWrite !== false, alphaTest: x.alphaTest || 0 });
+      memo.set(x, g); return g;
+    };
+    m.material = Array.isArray(m.material) ? m.material.map(one) : one(m.material);
+  });
+  if (st) { st.scene.background = new THREE.Color('#F3F3F3'); if (st.ground) st.ground.material.color.set('#D6D6D6'); }
+}
 function makeStage(grid, sm) {
   const scene = new THREE.Scene(); scene.background = new THREE.Color('#E9EBEE');
   scene.add(new THREE.HemisphereLight('#ffffff', '#8A8478', 1.15));
@@ -3252,6 +3269,7 @@ let xr = null;
 function offRenderer() { if (!xr) { xr = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); xr.shadowMap.enabled = true; xr.shadowMap.type = THREE.PCFSoftShadowMap; } return xr; }
 function renderFrameCanvas(fr, w, hgt, opt) {
   const st = makeStage(opt.grid, opt.sm), o = populate(st.scene, fr, opt.clean), cam = new THREE.PerspectiveCamera(40, w / hgt, .05, 400);
+  if (opt.gray) grayOut(st.scene, st);
   applyCam(cam, fr.cam, w / hgt);
   if (opt.info) { st.scene.updateMatrixWorld(true); const a = doc.aspect === '9:16' ? 9 / 16 : 16 / 9, ic = new THREE.PerspectiveCamera(40, a, .05, 400); applyCam(ic, fr.cam, a); opt.info.v = describeShot(o.people, ic, fr.cam.f || 35, o.props); } // same as frameInfo(), without building the frame a second time
   if (opt.trails && (doc.trails || []).length) { const fi = doc.frames.indexOf(fr), g = new THREE.Group(); for (const t of trailGet()) { const m = trailTube(t.pts, t.col, .014, .014, .7); if (m) g.add(m); t.kf.forEach((k, i) => g.add(trailDot(t.pts[k], i === fi ? '#FFFFFF' : t.col, i === fi ? .06 : .035))); } st.scene.add(g); }
@@ -4751,12 +4769,12 @@ function buildSeg(A, B, clean) {
   };
 }
 // a reusable player: give it a scene, it shows time T (seconds) of the whole sequence
-function makePlayer(scene, trails, clean) {
+function makePlayer(scene, trails, clean, gray) {
   let seg = null, segI = -1, tg = null; const tracks = trails && (doc.trails || []).length ? trailGet() : [];
   return {
     show(T) {
       const [i, t] = segAt(T);
-      if (i !== segI) { if (seg) { scene.remove(seg.group); dispose(seg.group); } seg = buildSeg(doc.frames[i], doc.frames[i + 1], clean); scene.add(seg.group); segI = i; photoLook(scene, doc.frames[i].props.find(d => d.type === 'photo')); }
+      if (i !== segI) { if (seg) { scene.remove(seg.group); dispose(seg.group); } seg = buildSeg(doc.frames[i], doc.frames[i + 1], clean); scene.add(seg.group); segI = i; photoLook(scene, doc.frames[i].props.find(d => d.type === 'photo')); if (gray) grayOut(seg.group, { scene, ground: scene.userData.ground }); }
       const cam = seg.set(t);
       if (tg) { scene.remove(tg); dispose(tg); tg = null; } if (tracks.length) { let T0 = 0; for (let k = 0; k < i; k++) T0 += frameDur(k); tg = trailSwoosh(tracks, T0 + t * frameDur(i), doc.trailLen || .6); scene.add(tg); }
       return { cam, i, t };
@@ -4801,7 +4819,7 @@ async function exportVideo(q, opt, onProg) {
   let err = null;
   const enc = new VideoEncoder({ output: (ch, meta) => muxer.addVideoChunk(ch, meta), error: e => { err = e; } });
   enc.configure({ codec, width: W, height: H, bitrate: 12e6, framerate: fps, avc: { format: 'avc' } });
-  const st = makeStage(opt.grid), player = makePlayer(st.scene, opt.trails, opt.clean), cam = new THREE.PerspectiveCamera(40, W / H, .05, 400);
+  const st = makeStage(opt.grid), player = makePlayer(st.scene, opt.trails, opt.clean, opt.gray), cam = new THREE.PerspectiveCamera(40, W / H, .05, 400); if (opt.gray) grayOut(st.scene, st);
   const r = offRenderer();
   const c2 = document.createElement('canvas'); c2.width = W; c2.height = H; const ctx = c2.getContext('2d'); ctx.imageSmoothingQuality = 'high';
   const total = totalDur() + .5, n = Math.ceil(total * fps);
@@ -4839,10 +4857,12 @@ function showExpText(withTime, onlyCur) {
 $('#copyExpText').onclick = () => copyText($('#expText').value);
 function expOpt() {
   const cl = $('#expClean').checked;
-  return cl ? { clean: true, grid: false, names: false, arrows: false, trails: false } : { grid: $('#expGrid').checked, names: $('#expName').checked, arrows: $('#expArrow').checked, trails: $('#expTrail').checked };
+  const gray = $('#expGray').checked;
+  return cl ? { clean: true, gray, grid: false, names: false, arrows: false, trails: false } : { gray, grid: $('#expGrid').checked, names: $('#expName').checked, arrows: $('#expArrow').checked, trails: $('#expTrail').checked };
 }
 function syncClean() { const cl = $('#expClean').checked; for (const id of ['expGrid', 'expName', 'expTrail', 'expArrow']) { $('#' + id).disabled = cl; $('#' + id).parentElement.style.opacity = cl ? .4 : 1; } store.set('pose3d.expclean', cl ? '1' : '0'); }
 $('#expClean').checked = store.get('pose3d.expclean', '0') === '1'; $('#expClean').onchange = syncClean; syncClean();
+$('#expGray').checked = store.get('pose3d.expgray', '0') === '1'; $('#expGray').onchange = () => store.set('pose3d.expgray', $('#expGray').checked ? '1' : '0');
 async function runExport() {
   snap(); await ensureModels(doc.frames); doc.frames.forEach((fr, i) => { frameInfos[i] = frameInfo(fr); });
   if ($('#expClean').checked) { const hid = [...new Set(doc.frames.flatMap(f => f.props.filter(cleanHides).map(d => PROPS[d.type].name)))]; if (hid.length) toast('干净版：没画 ' + hid.join('、') + '（镜头说明里仍有文字）'); }
