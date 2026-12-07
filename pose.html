@@ -111,6 +111,9 @@ body.arrowing #camHint{display:none}
 #arrowBar .sw{width:18px;height:18px;border-radius:50%;border:2px solid var(--raise);box-shadow:0 0 0 1px var(--line);padding:0}
 #arrowBar .sw[aria-pressed="true"]{box-shadow:0 0 0 2px var(--ink)}
 #arrowBar .btn{padding:2px 8px;font-size:11px}
+#rigTag{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:5;background:#F0A33C;color:#1C1F24;padding:4px 6px 4px 10px;border-radius:8px;font-size:12px;display:flex;gap:8px;align-items:center;white-space:nowrap}
+#rigTag button{font:inherit;border:0;border-radius:6px;padding:2px 8px;background:#1C1F24;color:#fff;cursor:pointer}
+body.rigview #pipBox{display:none}
 #topTag{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:var(--ink);color:var(--desk);padding:4px 10px;border-radius:8px;font-size:12px}
 #shotLine{display:flex;align-items:center;gap:8px;font-size:12px;min-height:22px;padding:0 4px;flex-wrap:wrap;justify-content:center}
 #shotLine .tag{color:var(--muted);flex:none}
@@ -237,11 +240,11 @@ body.playing #left,body.playing #right,body.playing #cambar,body.playing .facts,
   </aside>
 
   <section id="mid">
-    <div id="view"><img id="refImg" alt="" hidden><div id="kpLayer" hidden></div><div id="kpBar" hidden><div class="r"><b id="kpMsg"></b></div><div class="r"><button id="kpSkip">跳过这个点</button><button id="kpUndo">撤回上一点</button><label>转向 <input type="range" id="kpYaw" min="-180" max="180" step="5" value="0"><output id="kpYawO">0°</output></label><label>大小 <input type="range" id="kpK" min="50" max="170" step="2" value="100"><output id="kpKO">100%</output></label><button id="kpFlip" title="人物的左右手反了就点这个">左右互换</button><button class="ok" id="kpOk">确定</button><button id="kpNo">取消</button></div></div><div id="labels"></div><div id="pipBox" hidden><span id="pipTag">机位预览</span></div><canvas id="arrowLayer"></canvas><div id="topTag" hidden>俯视站位：拖动平移，滚轮缩放。再点「俯视站位」回到机位</div></div>
+    <div id="view"><img id="refImg" alt="" hidden><div id="kpLayer" hidden></div><div id="kpBar" hidden><div class="r"><b id="kpMsg"></b></div><div class="r"><button id="kpSkip">跳过这个点</button><button id="kpUndo">撤回上一点</button><label>转向 <input type="range" id="kpYaw" min="-180" max="180" step="5" value="0"><output id="kpYawO">0°</output></label><label>大小 <input type="range" id="kpK" min="50" max="170" step="2" value="100"><output id="kpKO">100%</output></label><button id="kpFlip" title="人物的左右手反了就点这个">左右互换</button><button class="ok" id="kpOk">确定</button><button id="kpNo">取消</button></div></div><div id="labels"></div><div id="pipBox" hidden><span id="pipTag">机位预览</span></div><canvas id="arrowLayer"></canvas><div id="rigTag" hidden>🎥 机位视角：现在鼠标动的是机位（左键转、右键平移、滚轮推拉）<button id="rigOut">✓ 退出机位视角</button></div><div id="topTag" hidden>俯视站位：拖动平移，滚轮缩放。再点「俯视站位」回到机位</div></div>
     <div id="cambar">
       <label class="rng" title="焦段越大越像特写，越小越广">焦段 <input type="range" id="focal" min="14" max="135" step="1"><output id="focalO"></output></label>
       <label class="rng" title="镜头左右倾斜（荷兰角）">倾斜 <input type="range" id="roll" min="-35" max="35" step="1"><output id="rollO"></output></label>
-      <button class="btn" id="homeCam" title="视角跑丢了，点这里回到能看见所有人物的位置">🎯 回到画面</button>
+      <button class="btn" id="rigBtn" title="加一个独立的机位（相机）：可以固定不动、锁定跟着人物一起动、或原地转头盯人；导出动作视频用它拍">🎥 机位</button><button class="btn" id="homeCam" title="视角跑丢了，点这里回到能看见所有人物的位置">🎯 回到画面</button>
       <div class="seg" id="camModeSeg" title="自由视角：围着人物转；原地转头：镜头不动，只转方向（方向键挪位置，滚轮前后推）"><button data-c="orbit">自由视角</button><button data-c="look">原地转头</button></div>
       <label class="chk"><input type="checkbox" id="gridChk"> 地面网格</label>
       <label class="chk" title="关掉后没有地面，人可以在天上、云里（空中打戏用）"><input type="checkbox" id="groundChk" checked> 地面</label>
@@ -2452,8 +2455,9 @@ function updLabels(cam) {
 }
 function loop() {
   requestAnimationFrame(loop); if (play) { tickPlay(); return; } if (!needs) return; needs = false;
+  if (rigView && camRig && camRig.f !== camF) camRig.f = camF;
   if (!topView) { persp.up.set(0, 1, 0); persp.lookAt(orbit.target); persp.rotateZ(camRoll * D); persp.updateMatrixWorld(); }
-  ropeLive(); const ph = props.find(Pr => Pr.d.type === 'photo'); photoLook(stage.scene, ph && ph.d); const fc = runViz(); if (runG && runG.userData.cam) runG.userData.cam.visible = topView || persp.position.distanceTo(runG.userData.cam.position) > .7; /* standing at the camera: don't look out through its own icon */ renderer.render(stage.scene, activeCam()); updLabels(activeCam()); pipRender(stage.scene, fc, true);
+  ropeLive(); const ph = props.find(Pr => Pr.d.type === 'photo'); photoLook(stage.scene, ph && ph.d); const fc = runViz(); if (runG && runG.userData.cam) runG.userData.cam.visible = topView || persp.position.distanceTo(runG.userData.cam.position) > .7; /* standing at the camera: don't look out through its own icon */ renderer.render(stage.scene, activeCam()); updLabels(activeCam()); pipRender(stage.scene, rigView ? null : fc, true);
 }
 
 /* selection highlight */
@@ -2467,7 +2471,8 @@ function setHighlight() {
   }
 }
 function attachGizmo() {
-  tc.detach(); if (runDraw) { req(); return; } // drawing a route: clicks drop points, no arrows to grab by mistake
+  tc.detach(); if (runDraw) { req(); return; }
+  if (sel && sel.type === 'rig') { const c = !rigView && editorRig(); if (c) { rigProxy.position.fromArray(c.p); tc.setMode('translate'); tc.setSpace('world'); tc.showY = true; tc.attach(rigProxy); } req(); return; } // drawing a route: clicks drop points, no arrows to grab by mistake
   if (!sel || (topView && sel.type === 'joint' && sel.joint !== 'root')) { req(); return; }
   if (sel.type === 'joint') {
     const j = sel.P.joints[sel.joint];
@@ -2493,8 +2498,9 @@ function select(s) {
 /* ============ history & persistence ============ */
 let undoS = [], redoS = [], lastSnap = null, saveT = 0;
 function serFrame() {
-  const fr = { people: people.map(serPerson), props: props.map(serProp), cam: { p: persp.position.toArray().map(r5), t: orbit.target.toArray().map(r5), f: camF, roll: camRoll, mode: camMode } };
-  if (camFollow) fr.cam.follow = clone(camFollow);
+  const mv = rigView || { p: persp.position.toArray(), t: orbit.target.toArray(), f: camF, roll: camRoll, mode: camMode }; // standing in the camera: the frame keeps the main view it had
+  const fr = { people: people.map(serPerson), props: props.map(serProp), cam: { p: mv.p.map(r5), t: mv.t.map(r5), f: mv.f, roll: mv.roll, mode: mv.mode } };
+  if (camRig) fr.cam.rig = clone(camRig);
   const old = doc.frames[cur]; if (old && old.dur) fr.dur = old.dur; if (old && old.arrows && old.arrows.length) fr.arrows = old.arrows; if (old && old.note) fr.note = old.note; return fr;
 }
 function snap() { doc.frames[cur] = serFrame(); syncSet(); return JSON.stringify(doc); }
@@ -2517,11 +2523,12 @@ function clearScene() {
   people = []; props = [];
 }
 function loadFrame() {
+  if (rigView) rigViewExit(true);
   clearScene();
   const fr = doc.frames[cur], o = populate(stage.scene, fr); people = o.people; props = o.props;
   camF = fr.cam.f || 35; camRoll = fr.cam.roll || 0; persp.position.fromArray(fr.cam.p); orbit.target.fromArray(fr.cam.t);
   camMode = fr.cam.mode === 'look' ? 'look' : 'orbit'; orbit.enableZoom = camMode !== 'look'; orbit.rotateSpeed = camMode === 'look' ? -.5 : 1; orbit.update(); syncCamMode();
-  camFollow = fr.cam.follow ? clone(fr.cam.follow) : null; runDraw = null; document.body.classList.remove('rundraw');
+  camRig = rigFromFrame(fr.cam); runDraw = null; document.body.classList.remove('rundraw');
   arrowSel = -1; syncCamUI(); fit(); select(null); syncDurIn(); $('#noteIn').value = fr.note || ''; trailSoon();
 }
 
@@ -2730,6 +2737,7 @@ tc.addEventListener('dragging-changed', e => {
   } else if (!e.value) rideRef = null;
 });
 tc.addEventListener('objectChange', () => {
+  if (sel && sel.type === 'rig') { rigMoveTo(rigProxy.position); req(); return; }
   if (sel && sel.type === 'ropept') {
     const Pr = sel.Pr, i = sel.idx, w = ropeProxy.position.clone(), l = Pr.obj.worldToLocal(w.clone()), pts = ropeNow(Pr).map(p => p.slice());
     pts[i] = [l.x, l.y, l.z]; Pr.d.pts = pts.map(p => p.map(r5));
@@ -2757,6 +2765,7 @@ renderer.domElement.addEventListener('pointerup', e => {
   if (runDraw) { runAddPoint(ray); return; }
   if (ropeHandles.length) { const hh = ray.intersectObjects(ropeHandles, false)[0], Pr0 = hh && props.find(x => x.d.id === hh.object.userData.prop); if (Pr0) { select({ type: 'ropept', Pr: Pr0, idx: hh.object.userData.idx }); return; } }
   const targets = []; for (const P of people) P.root.traverse(m => { if (m.isMesh && m.userData.pick) targets.push(m); }); for (const Pr of props) Pr.obj.traverse(m => { if (m.isMesh && m.userData.pick) targets.push(m); });
+  if (runG && runG.userData.cam && runG.userData.cam.visible) runG.userData.cam.traverse(m => { if (m.isMesh && m.userData.pick) targets.push(m); });
   const hits = ray.intersectObjects(targets, false).filter(h => { let o = h.object; while (o) { if (!o.visible) return false; o = o.parent; } return true; });
   let hit = hits[0];
   if (holeMode) {
@@ -2766,6 +2775,7 @@ renderer.domElement.addEventListener('pointerup', e => {
   }
   if (!hit) { select(null); return; }
   // people come first: a person behind a wall, inside a room / plane / car is picked through it (a prop held by someone still picks as itself)
+  if (hit.object.userData.pick === 'rig') { select({ type: 'rig' }); return; }
   if (hit.object.userData.pick !== 'joint') { const Pr0 = props.find(x => x.d.id === hit.object.userData.prop), ph = hits.find(h => h.object.userData.pick === 'joint'); if (ph && !(Pr0 && Pr0.d.attach)) hit = ph; }
   const u = hit.object.userData;
   if (u.pick === 'joint') { const P = people.find(x => x.d.id === u.person); if (P) select({ type: 'joint', P, joint: topView ? 'root' : u.joint }); }
@@ -2942,6 +2952,7 @@ function renderInspector() {
     return;
   }
   if (sel.type === 'ropept') { ropePtInspector(el); return; }
+  if (sel.type === 'rig') { rigInspector(el); return; }
   if (sel.type === 'prop') {
     const Pr = sel.Pr, def = PROPS[Pr.d.type];
     el.appendChild(h('div', { class: 'jt' }, [h('b', { text: propName(Pr.d) }), h('span', { class: 'muted', text: def.cat === 'f' ? '破坏 / 特效' : def.cat === 'k' ? '技能特效' : def.cat === 'g' ? '巨兽' : def.cat === 'w' ? '兵器' : def.cat === 'b' ? '搭建' : def.cat === 'p' ? '照片场景' : def.cat === 'a' ? '天空·氛围' : def.cat === 'v' ? '交通工具' : def.cat === 'n' ? '动物' : def.cat === 'y' ? '古代宫廷' : def.cat === 'e' ? '地形·自然' : def.cat === 'r' ? '绳子' : '场景' })]));
@@ -3168,6 +3179,8 @@ function homeView() {
   toast('回到画面了');
 }
 $('#homeCam').onclick = homeView;
+$('#rigBtn').onclick = () => { if (!camRig) { addRig(); commit(); } select({ type: 'rig' }); };
+$('#rigOut').onclick = () => rigViewExit();
 document.querySelectorAll('#camModeSeg button').forEach(b => b.onclick = () => { if (b.dataset.c !== camMode) { setCamMode(b.dataset.c); commit(); } });
 function moveCam(v) { persp.position.add(v); orbit.target.add(v); orbit.update(); req(); }
 let wheelT = 0;
@@ -3315,7 +3328,7 @@ function buildStrip() {
   const c = s.querySelector('[aria-current="true"]'); if (c) c.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 function goFrame(i) { if (i === cur) return; snap(); cur = i; store.set('pose3d.cur', cur); loadFrame(); document.querySelectorAll('.fr').forEach(b => b.setAttribute('aria-current', String(+b.dataset.i === cur))); if (!frameInfos[cur]) frameInfos[cur] = frameInfo(doc.frames[cur]); refreshShotUI(); }
-$('#dupFrame').onclick = () => { snap(); const c = clone(doc.frames[cur]); delete c.arrows; delete c.note; for (const p of c.people) if (p.run) { if (p.run.pts && p.run.pts.length) p.root = runEnd(p); delete p.run; } doc.frames.splice(cur + 1, 0, c); cur++; loadFrame(); buildStrip(); commit(); toast('第 ' + (cur + 1) + ' 帧：接着改下一个动作'); };
+$('#dupFrame').onclick = () => { snap(); const c = clone(doc.frames[cur]); delete c.arrows; delete c.note; for (const p of c.people) if (p.run) { if (p.run.pts && p.run.pts.length) { const e = runEnd(p); p.root = e.root; if (e.joints) p.joints = e.joints; } delete p.run; } doc.frames.splice(cur + 1, 0, c); cur++; loadFrame(); buildStrip(); commit(); toast('第 ' + (cur + 1) + ' 帧：接着改下一个动作'); };
 $('#delFrame').onclick = e => {
   const b = e.currentTarget; if (!b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = '再点一次'; setTimeout(() => { b.classList.remove('armed'); b.textContent = '删除本帧'; }, 2500); return; }
   b.classList.remove('armed'); b.textContent = '删除本帧'; snap();
@@ -4718,27 +4731,48 @@ $('#arrowClear').onclick = () => { if (!curArrows().length) return; snap(); doc.
   });
 }
 
-/* ============ 走位 + 跟拍机位：人物沿地上画的路线跑/走（脚步自动生成），机位跟着他拍，角上小窗实时看机位画面 ============ */
-const Y_UP = new V3(0, 1, 0), LEG_J = new Set(['lHip', 'lKn', 'lAn', 'rHip', 'rKn', 'rAn']);
-const RUNM = { run: { v: 4, stride: 2.3, ta: .35, name: '跑' }, walk: { v: 1.4, stride: 1.45, ta: .3, name: '走' } };
+/* ============ 走位 + 机位：人物沿地上画的路线跑 / 走 / 飞（动作自动生成，可以跑到终点摔一跤）；机位是场景里独立的相机，可固定、跟着人一起动、或原地转头盯人；角上小窗实时看机位画面 ============ */
+const Y_UP = new V3(0, 1, 0), X_AX = new V3(1, 0, 0), LEG_J = new Set(['lHip', 'lKn', 'lAn', 'rHip', 'rKn', 'rAn']);
+const RUNM = {
+  run: { v: 4, stride: 2.3, ta: .35, name: '跑', max: 10 }, walk: { v: 1.4, stride: 1.45, ta: .3, name: '走', max: 3 },
+  fly: { v: 6, ta: .9, name: '立飞', max: 40, fly: 1 }, flat: { v: 9, ta: .9, name: '平飞', max: 40, fly: 1 }
+};
+const FALL_T = 1.1, SLIDE_T = .9;
+// flying: 立飞 = upright, leaning a little, legs together, arms out like gliding (仙侠踏空 / 御风); 平飞 = body flat, one fist forward
+const FLYP = {
+  fly: { pitch: 12, j: { spine: [4, 0, 0], chest: [2, 0, 0], head: [-8, 0, 0], lHip: [-6, 0, 3], lKn: [14, 0, 0], lAn: [40, 0, 0], rHip: [8, 0, -3], rKn: [30, 0, 0], rAn: [45, 0, 0], lSh: [22, 0, 24], rSh: [22, 0, -24], lEl: [-14, 0, 0], rEl: [-14, 0, 0] } },
+  flat: { pitch: 78, j: { spine: [-6, 0, 0], chest: [-4, 0, 0], neck: [-10, 0, 0], head: [-55, 0, 0], lHip: [0, 0, 3], lKn: [8, 0, 0], lAn: [45, 0, 0], rHip: [2, 0, -3], rKn: [22, 0, 0], rAn: [45, 0, 0], rSh: [-172, 0, -6], rEl: [-4, 0, 0], lSh: [10, 0, 12], lEl: [-12, 0, 0] } }
+};
+// lying face down after the fall, hands out where they caught him, face lifted
+const FALLP = { spine: [-8, 0, 0], chest: [-6, 0, 0], neck: [-10, 0, 0], head: [-35, 0, 0], lSh: [-150, 0, 28], rSh: [-150, 0, -28], lEl: [-28, 0, 0], rEl: [-28, 0, 0], lHip: [-4, 0, 5], lKn: [22, 0, 0], lAn: [30, 0, 0], rHip: [-14, 0, -5], rKn: [55, 0, 0], rAn: [30, 0, 0] };
 const FOLLOW_ANG = { front: 0, back: 180, left: 90, right: -90, fl: 40, fr: -40 };
 const FOLLOW_N = [['front', '正前'], ['fl', '左前'], ['fr', '右前'], ['left', '左侧'], ['right', '右侧'], ['back', '正后']];
 const pScale = pd => (SEX[pd.sex] || SEX.m).s * (pd.big > 1 ? pd.big : 1);
+const ss01 = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 const runPathC = new Map();
 // the route: from where the person stands, through the clicked points, as a smooth curve on the ground
 function runPath(x0, z0, r, sc) {
-  const m = RUNM[r.mode] || RUNM.run, key = JSON.stringify([x0.toFixed(4), z0.toFixed(4), r.pts, r.mode, r.v, sc]);
+  const mode = RUNM[r.mode] ? r.mode : 'run', m = RUNM[mode], key = JSON.stringify([x0.toFixed(4), z0.toFixed(4), r.pts, mode, r.v, sc, !!r.fall]);
   let c = runPathC.get(key); if (c) return c;
   const pts = [new V3(x0, 0, z0)]; for (const q of r.pts) { const v = new V3(q[0], 0, q[1]); if (v.distanceTo(pts[pts.length - 1]) > .05) pts.push(v); }
   if (pts.length < 2) pts.push(pts[0].clone().add(new V3(0, 0, .01)));
   const curve = pts.length === 2 ? new THREE.LineCurve3(pts[0], pts[1]) : new THREE.CatmullRomCurve3(pts, false, 'centripetal', .5);
-  const L = curve.getLength(), v = Math.max(.2, +r.v || m.v * sc), ta = Math.min(m.ta, L / v);
-  c = { curve, L, v, ta, T: L / v + ta, stride: m.stride * sc, mode: r.mode === 'walk' ? 'walk' : 'run' };
+  const L = curve.getLength(), v = Math.max(.2, +r.v || m.v * sc), fly = !!m.fly, fall = !!r.fall && !fly;
+  let ta = Math.min(m.ta, L / v), T, slide = 0, Lr = L, tr = 0;
+  if (fall) { // runs at full speed into the trip, then slides along the ground to the route's end
+    slide = Math.min(v * SLIDE_T / 2, L * .45); Lr = L - slide; ta = Math.min(m.ta, 2 * Lr / v);
+    tr = ta < 1e-4 ? 0 : Lr >= v * ta / 2 ? ta + (Lr - v * ta / 2) / v : Math.sqrt(2 * Lr * ta / v); T = tr + FALL_T;
+  } else T = L / v + ta;
+  c = { curve, L, v, ta, T, stride: (m.stride || 2) * sc, mode, fly, fall, slide, Lr, tr };
   if (runPathC.size > 60) runPathC.clear(); runPathC.set(key, c); return c;
 }
 // speed up at the start, slow down at the end; distance along the route at time t
-function runDist(p, t) { if (t <= 0) return 0; if (t >= p.T) return p.L; const { v, ta, T } = p; if (t < ta) return v * t * t / (2 * ta); if (t > T - ta) { const r = T - t; return p.L - v * r * r / (2 * ta); } return v * ta / 2 + v * (t - ta); }
-const runAmp = (p, t) => p.ta < 1e-4 ? 0 : Math.max(0, Math.min(1, t / p.ta, (p.T - t) / p.ta));
+function runDist(p, t) {
+  if (t <= 0) return 0; if (t >= p.T) return p.L; const { v, ta } = p;
+  if (p.fall) { if (t < p.tr) return t < ta ? v * t * t / (2 * ta) : v * ta / 2 + v * (t - ta); const u = Math.min(1, (t - p.tr) / SLIDE_T); return p.Lr + p.slide * (1 - (1 - u) * (1 - u)); }
+  const T = p.T; if (t < ta) return v * t * t / (2 * ta); if (t > T - ta) { const r = T - t; return p.L - v * r * r / (2 * ta); } return v * ta / 2 + v * (t - ta);
+}
+const runAmp = (p, t) => p.ta < 1e-4 ? 0 : Math.max(0, Math.min(1, t / p.ta, p.fall ? 1 : (p.T - t) / p.ta));
 function frameRunT(fr) { let T = 0; for (const p of fr.people) if (p.run && p.run.pts && p.run.pts.length) T = Math.max(T, runPath(p.root.p[0], p.root.p[2], p.run, pScale(p)).T); return T; }
 function liveRunT() { let T = 0; for (const P of people) if (P.d.run && P.d.run.pts && P.d.run.pts.length) T = Math.max(T, runPath(P.root.position.x, P.root.position.z, P.d.run, P.S.s).T); return T; }
 function syncDurIn() { const T = liveRunT(), el = $('#durIn'); el.disabled = !!T; el.value = T ? T.toFixed(1) : frameDur(cur); el.title = T ? '这一帧有人走位：时长按路线长短和速度自动算（' + T.toFixed(1) + ' 秒）' : ''; }
@@ -4759,71 +4793,197 @@ function gait(mode, ph) {
   };
 }
 const _qr = new Q(), _eu = new THREE.Euler();
-function smoothYaw(p, d, sc) { const w = 1.1 * sc, a = p.curve.getPointAt(Math.max(0, Math.min(1, (d - w) / p.L))), b = p.curve.getPointAt(Math.max(0, Math.min(1, (d + w) / p.L))); if (a.distanceToSquared(b) < 1e-6) { const tg = p.curve.getTangentAt(Math.min(1, d / p.L)); return Math.atan2(tg.x, tg.z); } return Math.atan2(b.x - a.x, b.z - a.z); }
-// pose P (already set to the frame's in-between) at time t of its run; returns the stride amount 0..1, fills info with where the camera should follow
+const toQ = v => _qr.setFromEuler(_eu.set(v[0] * D, v[1] * D, v[2] * D, 'XYZ'));
+function smoothYaw(p, d, sc) { if (p.L < 1e-4) return 0; const w = 1.1 * sc, a = p.curve.getPointAt(Math.max(0, Math.min(1, (d - w) / p.L))), b = p.curve.getPointAt(Math.max(0, Math.min(1, (d + w) / p.L))); if (a.distanceToSquared(b) < 1e-6) { const tg = p.curve.getTangentAt(Math.min(1, d / p.L)); return Math.atan2(tg.x, tg.z); } return Math.atan2(b.x - a.x, b.z - a.z); }
+const flyLift = (p, r, t) => { const lt = Math.min(1.1, p.T * .35); return ss01(Math.min(t / lt, r.land === false ? 1 : (p.T - t) / lt)); };
+const flyAlt = (r, sc) => r.alt == null ? 2.5 * sc : +r.alt;
+// pose P (already holding its frame pose) at time t of its route; fills info with where the camera should follow; returns how much the hands should make fists
 function runApply(P, r, p, t, info) {
-  const d = runDist(p, t), amp = runAmp(p, t), u = p.L > 1e-6 ? d / p.L : 0, pt = p.curve.getPointAt(u), tg = p.curve.getTangentAt(u), yaw = Math.atan2(tg.x, tg.z), sc = P.S.s;
-  const G = gait(p.mode, 2 * Math.PI * d / p.stride), y0 = P.root.position.y;
-  P.root.position.set(pt.x, y0 + G.y * sc * amp, pt.z);
+  const d = runDist(p, t), u = p.L > 1e-6 ? d / p.L : 0, pt = p.curve.getPointAt(u), tg = p.curve.getTangentAt(u), yaw = Math.atan2(tg.x, tg.z), sc = P.S.s;
+  const y0 = P.root.position.y, gy = y0 - BASE_Y * sc;
   const ey = new THREE.Euler().setFromQuaternion(P.root.quaternion, 'YXZ').y, turned = P.root.quaternion.clone().premultiply(_qr.setFromAxisAngle(Y_UP, yaw - ey));
   P.root.quaternion.slerp(turned, Math.min(1, t / .25));
-  for (const n in G.j) if (!r.keep || LEG_J.has(n)) { const v = G.j[n]; P.joints[n].quaternion.slerp(_qr.setFromEuler(_eu.set(v[0] * D, v[1] * D, v[2] * D)), amp); }
-  info.g = new V3(pt.x, y0 - BASE_Y * sc, pt.z); info.yaw = smoothYaw(p, d, sc);
-  return amp;
+  info.yaw = smoothYaw(p, d, sc);
+  if (p.fly) {
+    const a = flyLift(p, r, t), alt = flyAlt(r, sc), F = FLYP[p.mode], w = t * 2 * Math.PI * .6;
+    P.root.position.set(pt.x, y0 + alt * a + .05 * sc * Math.sin(w) * a, pt.z);
+    let dy = smoothYaw(p, Math.min(p.L, d + 1.5 * sc), sc) - info.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); // lean into the turns
+    const roll = Math.max(-.5, Math.min(.5, -dy * 1.2)) * a * (p.mode === 'flat' ? 1 : .5);
+    P.root.quaternion.multiply(_qr.setFromAxisAngle(X_AX, F.pitch * D * a)).premultiply(new Q().setFromAxisAngle(new V3(Math.sin(yaw), 0, Math.cos(yaw)), roll));
+    for (const n in F.j) { if (r.keep && !LEG_J.has(n)) continue; let v = F.j[n]; if (p.mode === 'fly' && (n === 'lSh' || n === 'rSh' || n === 'lKn')) v = [v[0] + 5 * Math.sin(w + (n === 'rSh' ? 2 : n === 'lKn' ? 1 : 0)), v[1], v[2]]; P.joints[n].quaternion.slerp(toQ(v), a); }
+    info.g = new V3(pt.x, gy + alt * a, pt.z);
+    return { amp: r.keep ? 0 : a, hands: p.mode === 'flat' ? 'r' : '' };
+  }
+  const amp = runAmp(p, t), G = gait(p.mode, 2 * Math.PI * d / p.stride);
+  let gw = 1, fw = 0, th = 0;
+  if (p.fall && t > p.tr) { const k = t - p.tr, q = Math.min(1, k / .55); gw = 1 - ss01(k / .35); fw = ss01(k / .45); th = 90 * q * q; } // trips: the stride dies, he pitches forward and lands flat
+  const yStand = y0 + G.y * sc * amp * gw, yLie = gy + .147 * sc;
+  P.root.position.set(pt.x, yLie + (yStand - yLie) * Math.cos(th * D), pt.z);
+  if (th) P.root.quaternion.multiply(_qr.setFromAxisAngle(X_AX, th * D));
+  for (const n in G.j) if (!r.keep || LEG_J.has(n)) P.joints[n].quaternion.slerp(toQ(G.j[n]), amp * gw);
+  if (fw) for (const n in FALLP) P.joints[n].quaternion.slerp(toQ(FALLP[n]), fw);
+  info.g = new V3(pt.x, gy, pt.z);
+  return { amp: p.mode === 'run' && !r.keep ? amp * gw : 0, hands: 'lr' };
 }
-// where the run ends: for the next frame
+// how the route leaves him: for the next frame (lying after a fall, still in the air if he didn't land)
 function runEnd(pd) {
-  const p = runPath(pd.root.p[0], pd.root.p[2], pd.run, pScale(pd)), pt = p.curve.getPointAt(1), tg = p.curve.getTangentAt(1), q = new Q().fromArray(pd.root.q);
+  const r = pd.run, sc = pScale(pd), p = runPath(pd.root.p[0], pd.root.p[2], r, sc), pt = p.curve.getPointAt(1), tg = p.curve.getTangentAt(1), q = new Q().fromArray(pd.root.q);
   const ey = new THREE.Euler().setFromQuaternion(q, 'YXZ').y; q.premultiply(new Q().setFromAxisAngle(Y_UP, Math.atan2(tg.x, tg.z) - ey));
-  return { p: [pt.x, pd.root.p[1], pt.z].map(r5), q: q.toArray().map(r5) };
+  const gy = pd.root.p[1] - BASE_Y * sc, jq = (src, legsOnly) => { const o = Object.assign({}, pd.joints); for (const n in src) if (!legsOnly || LEG_J.has(n)) o[n] = new Q().setFromEuler(new THREE.Euler(src[n][0] * D, src[n][1] * D, src[n][2] * D)).toArray().map(r5); return o; };
+  let y = pd.root.p[1], joints = null;
+  if (p.fall) { y = gy + .147 * sc; q.multiply(new Q().setFromAxisAngle(X_AX, Math.PI / 2)); joints = jq(FALLP); }
+  else if (p.fly && r.land === false) { const F = FLYP[p.mode]; y += flyAlt(r, sc); q.multiply(new Q().setFromAxisAngle(X_AX, F.pitch * D)); joints = jq(F.j, r.keep); }
+  return { root: { p: [pt.x, y, pt.z].map(r5), q: q.toArray().map(r5) }, joints };
 }
 const groundOf = P => new V3(P.root.position.x, P.root.position.y - BASE_Y * P.S.s, P.root.position.z);
 const yawOf = P => new THREE.Euler().setFromQuaternion(P.root.quaternion, 'YXZ').y;
-// the follow camera: an offset in the person's own frame (forward = where the route goes)
+// an offset in the person's own frame (forward = where the route goes)
 function followPose(fl, g, yaw, sc) {
   let off, look;
-  if (fl.dir === 'keep' && fl.off) { off = new V3().fromArray(fl.off); look = new V3().fromArray(fl.look); }
+  if (fl.off) { off = new V3().fromArray(fl.off); look = new V3().fromArray(fl.look); }
   else { const a = (FOLLOW_ANG[fl.dir] || 0) * D, dd = fl.dist || 4 * sc; off = new V3(Math.sin(a) * dd, fl.h == null ? 1.4 * sc : fl.h, Math.cos(a) * dd); look = new V3(0, .95 * sc, 0); }
   return { p: off.applyAxisAngle(Y_UP, yaw).add(g).toArray(), t: look.applyAxisAngle(Y_UP, yaw).add(g).toArray(), f: fl.f || 35, roll: 0 };
 }
-let camFollow = null, runDraw = null, runG = null, runKey = '', pipRect = { x: 0, y: 0, w: 0, h: 0 };
-const pipCam = new THREE.PerspectiveCamera(40, 16 / 9, .05, 400);
+
+/* the camera (机位): an object of its own in the frame (fr.cam.rig)
+   mode 'fixed'  = stays where it was put, looks where it was pointed (things run into / fly through the shot)
+   mode 'follow' = locked to a person: keeps the distance and angle it had when locked, moves along with him
+   mode 'look'   = stays put, turns to keep a person in the shot */
+let camRig = null, rigView = null, runDraw = null, runG = null, runKey = '', pipRect = { x: 0, y: 0, w: 0, h: 0 };
+const pipCam = new THREE.PerspectiveCamera(40, 16 / 9, .05, 400), rigProxy = new THREE.Object3D(); stage.scene.add(rigProxy);
+const RIGM = [['fixed', '固定不动'], ['follow', '锁定跟着人一起动'], ['look', '位置不动，转头盯着人']];
+const chestOf = P => { P.root.updateMatrixWorld(true); return P.joints.chest.getWorldPosition(new V3()); };
 function editorFollowBase(P) { const g = groundOf(P); if (P.d.run && P.d.run.pts && P.d.run.pts.length) return { g, yaw: smoothYaw(runPath(P.root.position.x, P.root.position.z, P.d.run, P.S.s), 0, P.S.s) }; return { g, yaw: yawOf(P) }; }
-function editorFollow() { if (!camFollow) return null; const P = people.find(x => x.d.id === camFollow.id); if (!P) return null; const b = editorFollowBase(P); return followPose(camFollow, b.g, b.yaw, P.S.s); }
+function rigPoseWith(rig, P, base) {
+  if (rig.mode === 'follow' && P && rig.off) return followPose({ off: rig.off, look: rig.look, f: rig.f }, base.g, base.yaw, P.S.s);
+  if (rig.mode === 'look' && P) return { p: rig.p.slice(), t: chestOf(P).toArray(), f: rig.f || 35, roll: 0 };
+  return { p: rig.p.slice(), t: rig.t.slice(), f: rig.f || 35, roll: 0 };
+}
+const rigTarget = () => camRig && camRig.id ? people.find(x => x.d.id === camRig.id) : null;
+function editorRig() { if (!camRig) return null; const P = rigTarget(); return rigPoseWith(camRig, P, P ? editorFollowBase(P) : null); }
+// older projects kept a follow camera on the frame: turn it into a locked camera
+function rigFromFrame(c) {
+  if (c.rig) return clone(c.rig); const f = c.follow; if (!f) return null;
+  const pose = followPose(f, new V3(), 0, 1); return { mode: 'follow', id: f.id, off: new V3().fromArray(pose.p).toArray().map(r5), look: new V3().fromArray(pose.t).toArray().map(r5), p: c.p.slice(), t: c.t.slice(), f: f.f || 35 };
+}
+function rigLockTo(P, c) { const b = editorFollowBase(P), inv = -b.yaw; camRig.off = new V3().fromArray(c.p).sub(b.g).applyAxisAngle(Y_UP, inv).toArray().map(r5); camRig.look = new V3().fromArray(c.t).sub(b.g).applyAxisAngle(Y_UP, inv).toArray().map(r5); }
+function addRig() { camRig = { mode: 'fixed', p: persp.position.toArray().map(r5), t: orbit.target.toArray().map(r5), f: camF }; toast('机位放在了现在的画面这里（橙色相机）。转开主画面就能看见它；拖箭头挪位置，或点「进入机位视角」用鼠标摆'); }
+function setRigMode(m, P) {
+  const c = editorRig(); if (!c) return;
+  P = P || rigTarget() || (sel && sel.P) || people[0];
+  if (m !== 'fixed' && !P) { toast('先加一个人物'); return; }
+  camRig.p = c.p.map(r5); camRig.t = c.t.map(r5); camRig.mode = m;
+  if (m !== 'fixed') { camRig.id = P.d.id; if (m === 'follow') rigLockTo(P, c); }
+  rigChanged(); commit();
+}
+// a slider / button changed the camera: when standing in it, move the view along
+function rigChanged() { if (rigView) rigApply(); attachGizmo(); renderInspector(); req(); }
+function rigApply() { const c = editorRig(); if (!c) return; persp.position.fromArray(c.p); orbit.target.fromArray(c.t); camF = c.f; camRoll = 0; persp.setFocalLength(camF); persp.updateProjectionMatrix(); orbit.update(); syncCamUI(); req(); }
+// standing in the camera: the mouse moves it, every change is written back
+function rigFromView() {
+  if (!rigView || !camRig) return; const p = persp.position, t = orbit.target, P = rigTarget();
+  if (camRig.mode === 'follow' && P) rigLockTo(P, { p: p.toArray(), t: t.toArray() });
+  else { camRig.p = p.toArray().map(r5); if (camRig.mode !== 'look' || !P) camRig.t = t.toArray().map(r5); }
+  camRig.f = camF; req();
+}
+orbit.addEventListener('change', () => { if (rigView) rigFromView(); });
+function rigViewEnter() {
+  if (!camRig || play) return; if (topView) setTop(false); runDrawEnd();
+  rigView = { p: persp.position.toArray(), t: orbit.target.toArray(), f: camF, roll: camRoll, mode: camMode };
+  camMode = 'orbit'; orbit.enableZoom = true; orbit.rotateSpeed = 1; syncCamMode(); rigApply();
+  document.body.classList.add('rigview'); $('#rigTag').hidden = false; attachGizmo(); renderInspector(); req();
+}
+function rigViewExit(keep) {
+  if (!rigView) return; const v = rigView; rigFromView(); rigView = null; document.body.classList.remove('rigview'); $('#rigTag').hidden = true;
+  if (keep) return;
+  persp.position.fromArray(v.p); orbit.target.fromArray(v.t); camF = v.f; camRoll = v.roll; camMode = v.mode; orbit.enableZoom = camMode !== 'look'; orbit.rotateSpeed = camMode === 'look' ? -.5 : 1;
+  persp.setFocalLength(camF); persp.updateProjectionMatrix(); orbit.update(); syncCamMode(); syncCamUI(); attachGizmo(); renderInspector(); req(); commit();
+}
+function rigDelete() { rigViewExit(); camRig = null; if (sel && sel.type === 'rig') select(null); req(); commit(); }
+// dragging the camera's arrows
+function rigMoveTo(w) {
+  const c = editorRig(); if (!c) return; const d = w.clone().sub(new V3().fromArray(c.p)), P = rigTarget();
+  if (camRig.mode === 'follow' && P) { const b = editorFollowBase(P); camRig.off = new V3().fromArray(camRig.off).add(d.applyAxisAngle(Y_UP, -b.yaw)).toArray().map(r5); }
+  else { camRig.p = new V3().fromArray(camRig.p).add(d).toArray().map(r5); if (camRig.mode === 'fixed') camRig.t = new V3().fromArray(camRig.t).add(d).toArray().map(r5); }
+}
+function rigInspector(el) {
+  const R = camRig; if (!R) { select(null); return; }
+  const P = rigTarget(), nm = x => x.d.name || (x.d.sex === 'f' ? '女' : '男');
+  el.appendChild(h('div', { class: 'jt' }, [h('b', { text: '🎥 机位' }), h('span', { class: 'muted', text: '导出动作视频用它拍' })]));
+  const ms = h('div', { class: 'seg' }); for (const [k, n] of RIGM) { const b = h('button', { text: n, 'aria-pressed': String(R.mode === k) }); b.onclick = () => setRigMode(k); ms.appendChild(b); }
+  const kids = [h('h3', { text: '机位怎么动' }), ms];
+  if (R.mode !== 'fixed' && people.length) {
+    const pr = h('div', { class: 'row' }); for (const x of people) pr.appendChild(btn(nm(x), () => setRigMode(R.mode, x), P === x ? 'on' : ''));
+    kids.push(h('h3', { text: R.mode === 'follow' ? '跟着谁' : '盯着谁' }), pr);
+  }
+  kids.push(h('div', { class: 'tip', text: R.mode === 'fixed' ? '机位放在那里不动：人跑进画面、从树后冒出来、从天上飞过，都用这个。'
+    : R.mode === 'follow' ? '先摆好距离和角度，机位就锁定这个相对位置，跟着他一起跑、一起飞。他转弯，机位跟着绕过去。'
+    : '机位位置不动，只转头，一直把他拍在画面里。' }));
+  el.appendChild(h('section', {}, kids));
+  const vr = h('div', { class: 'row' }, [rigView ? btn('✓ 退出机位视角', () => rigViewExit(), 'on') : btn('🎥 进入机位视角（用鼠标摆机位）', rigViewEnter)]);
+  const sl = h('div', { class: 'sliders' }), cur0 = () => editorRig();
+  const dist = () => { const c = cur0(); return new V3().fromArray(c.p).distanceTo(new V3().fromArray(c.t)); };
+  sl.appendChild(slider('拍摄距离', .3, 40, .1, dist, v => {
+    if (R.mode === 'follow' && R.off) { const lk = new V3().fromArray(R.look), o = new V3().fromArray(R.off).sub(lk); if (o.lengthSq() < 1e-8) o.set(0, 0, 1); R.off = lk.add(o.setLength(v)).toArray().map(r5); }
+    else { const c = cur0(), t = new V3().fromArray(c.t), o = new V3().fromArray(c.p).sub(t); if (o.lengthSq() < 1e-8) o.set(0, 0, 1); R.p = t.add(o.setLength(v)).toArray().map(r5); }
+    if (rigView) rigApply(); req();
+  }, v => (+v).toFixed(1) + 'm'));
+  sl.appendChild(slider(R.mode === 'follow' ? '高度（比他脚下高）' : '高度', -2, 40, .05, () => R.mode === 'follow' && R.off ? R.off[1] : R.p[1], v => { if (R.mode === 'follow' && R.off) R.off[1] = r5(v); else R.p[1] = r5(v); if (rigView) rigApply(); req(); }, v => (+v).toFixed(2) + 'm'));
+  sl.appendChild(slider('焦距', 14, 135, 1, () => R.f || 35, v => { R.f = v; if (rigView) rigApply(); req(); }, v => Math.round(v) + 'mm'));
+  const sk = [h('h3', { text: '摆机位' }), vr, sl];
+  if (R.mode === 'follow' && P) {
+    const fr = h('div', { class: 'row' });
+    for (const [k, n] of FOLLOW_N) fr.appendChild(btn(n, () => { const d0 = R.off ? new V3().fromArray(R.off).sub(new V3().fromArray(R.look)).length() : 4 * P.S.s, h0 = R.off ? R.off[1] : 1.4 * P.S.s, a = FOLLOW_ANG[k] * D;
+      R.off = [Math.sin(a) * d0, h0, Math.cos(a) * d0].map(r5); R.look = [0, r5(.95 * P.S.s), 0]; rigChanged(); commit(); }));
+    sk.push(h('div', { class: 'tip', text: '一键摆到（距离、高度不变）：' }), fr);
+  }
+  sk.push(h('div', { class: 'tip', text: '「进入机位视角」后，主画面就是机位：左键转、右键平移、滚轮推拉，和平时一样，摆好点「退出机位视角」。也可以在场景里拖橙色相机上的箭头挪位置。右上角小窗随时显示机位拍到的画面。前后两帧的机位都是「固定」而位置不同，播放和导出时机位会从前一个位置慢慢移到后一个（推拉摇移）。' }));
+  el.appendChild(h('section', {}, sk));
+  el.appendChild(h('section', {}, [h('div', { class: 'row' }, [btn('删除机位', rigDelete, 'danger')])]));
+}
 // route lines + the camera, drawn in the editor only (never in thumbnails, exports or the preview window)
 function runViz() {
   const parts = []; for (const P of people) if (P.d.run && P.d.run.pts && (P.d.run.pts.length || runDraw && runDraw.P === P)) parts.push([P.d.id, P.root.position.toArray().map(v => v.toFixed(3)), P.d.run, P.d.color, P.S.s]);
-  const fc = editorFollow(), key = JSON.stringify([parts, fc, persp.aspect, runDraw && runDraw.P.d.id]);
+  const fc = editorRig(), key = JSON.stringify([parts, fc, persp.aspect, runDraw && runDraw.P.d.id, sel && sel.type === 'rig']);
   if (key === runKey) return fc; runKey = key;
   if (runG) { stage.scene.remove(runG); runG.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); runG = null; }
   if (!parts.length && !fc) return fc;
-  runG = new THREE.Group(); const B = c => new THREE.MeshBasicMaterial({ color: c, depthTest: true, transparent: true, opacity: .9 });
+  runG = new THREE.Group(); const B = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o || .9 });
   for (const P of people) {
     const r = P.d.run; if (!r || !r.pts || !(r.pts.length || runDraw && runDraw.P === P)) continue;
     const g = groundOf(P), y = g.y + .03, col = runDraw && runDraw.P === P ? '#F0A33C' : P.d.color;
     const ring = new THREE.Mesh(new THREE.RingGeometry(.22 * P.S.s, .3 * P.S.s, 28), B(col)); ring.rotation.x = -Math.PI / 2; ring.position.set(g.x, y, g.z); runG.add(ring);
     if (!r.pts.length) continue;
-    const p = runPath(P.root.position.x, P.root.position.z, r, P.S.s), pts = p.curve.getSpacedPoints(Math.max(8, Math.ceil(p.L * 6))).map(v => new V3(v.x, y, v.z));
-    runG.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length * 2, .03 * Math.max(1, P.S.s * .6), 6), B(col)));
+    const p = runPath(P.root.position.x, P.root.position.z, r, P.S.s), n = Math.max(8, Math.ceil(p.L * 6)), sp = p.curve.getSpacedPoints(n), rad = .03 * Math.max(1, P.S.s * .6);
+    const tube = pts => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length * 2, rad, 6);
+    runG.add(new THREE.Mesh(tube(sp.map(v => new V3(v.x, y, v.z))), B(col, p.fly ? .35 : .9)));
+    let end = new V3(sp[n].x, y, sp[n].z);
+    if (p.fly) { // the flight line in the air: up at the start, down at the end if he lands
+      const alt = flyAlt(r, P.S.s), air = sp.map((v, i) => new V3(v.x, g.y + BASE_Y * P.S.s + alt * flyLift(p, r, p.T * i / n), v.z));
+      runG.add(new THREE.Mesh(tube(air), B(col))); end = air[n];
+    }
     for (const q of r.pts) { const m = new THREE.Mesh(new THREE.SphereGeometry(.08, 12, 8), B(col)); m.position.set(q[0], y, q[1]); runG.add(m); }
-    const end = pts[pts.length - 1], tg = p.curve.getTangentAt(1), ar = new THREE.Mesh(new THREE.ConeGeometry(.16, .4, 16), B(col));
+    const tg = p.curve.getTangentAt(1), ar = new THREE.Mesh(new THREE.ConeGeometry(.16, .4, 16), B(col));
     ar.position.copy(end); ar.quaternion.setFromUnitVectors(Y_UP, new V3(tg.x, 0, tg.z).normalize()); runG.add(ar);
+    if (p.fall) { const x = new THREE.Mesh(new THREE.TorusGeometry(.3, .03, 8, 24), B('#C4462A')); x.rotation.x = -Math.PI / 2; x.position.set(end.x, y, end.z); runG.add(x); }
   }
-  if (fc) { // a little camera + its view cone, like the one on set
-    const cg = new THREE.Group(), M = B('#F0A33C'); cg.add(new THREE.Mesh(new THREE.BoxGeometry(.22, .16, .3), M));
-    const lens = new THREE.Mesh(new THREE.CylinderGeometry(.06, .08, .12, 16), B('#3A3330')); lens.rotation.x = Math.PI / 2; lens.position.z = .2; cg.add(lens);
+  if (fc) { // a little camera + its view cone, like the one on set; click it to select, drag its arrows to move it
+    const on = sel && sel.type === 'rig', cg = new THREE.Group(), M = B(on ? '#F7C25C' : '#F0A33C', 1), body = new THREE.Mesh(new THREE.BoxGeometry(.26, .2, .34), M);
+    const lens = new THREE.Mesh(new THREE.CylinderGeometry(.07, .09, .14, 16), B('#3A3330', 1)); lens.rotation.x = Math.PI / 2; lens.position.z = .23;
+    const reel = new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, .05, 16), M); reel.rotation.z = Math.PI / 2; reel.position.set(0, .17, -.04);
+    for (const m of [body, lens, reel]) { m.userData = { pick: 'rig' }; cg.add(m); }
     const L = 1.1, fh = 35 / Math.max(persp.aspect, 1) / 2 / (fc.f || 35) * L, fw = fh * persp.aspect, c = [[-fw, -fh], [fw, -fh], [fw, fh], [-fw, fh]], v = [];
-    for (const [x, yy] of c) v.push(0, 0, .26, x, yy, L); for (let i = 0; i < 4; i++) { const a = c[i], b = c[(i + 1) % 4]; v.push(a[0], a[1], L, b[0], b[1], L); }
+    for (const [x, yy] of c) v.push(0, 0, .3, x, yy, L); for (let i = 0; i < 4; i++) { const a = c[i], b = c[(i + 1) % 4]; v.push(a[0], a[1], L, b[0], b[1], L); }
     const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); cg.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: '#E0661A' })));
     cg.position.fromArray(fc.p); cg.lookAt(new V3().fromArray(fc.t)); runG.add(cg); runG.userData.cam = cg;
   }
   runG.traverse(o => { o.renderOrder = 2; }); stage.scene.add(runG); return fc;
 }
-// the preview window: the follow camera's picture in the top-right corner of the view
+// the preview window: the camera's picture in the top-right corner of the view
 function pipRender(scene, c, editor) {
   const box = $('#pipBox'); if (!c || !pipRect.w) { box.hidden = true; return; }
-  const P = play ? null : people.find(x => camFollow && x.d.id === camFollow.id), nm = P ? P.d.name : '';
-  box.hidden = false; $('#pipTag').textContent = '机位预览' + (nm ? '（跟拍 ' + nm + '）' : '');
+  const P = !play && rigTarget(), how = !camRig || play ? '' : camRig.mode === 'follow' && P ? '（跟着 ' + P.d.name + '）' : camRig.mode === 'look' && P ? '（盯着 ' + P.d.name + '）' : '（固定）';
+  box.hidden = false; $('#pipTag').textContent = '机位预览' + how;
   applyCam(pipCam, c, persp.aspect);
   const hid = editor ? [tc, runG].filter(o => o && o.visible) : []; hid.forEach(o => o.visible = false); if (editor) hiMeshes.forEach(m => { m.material = m.userData._mat; });
   const ch = renderer.domElement.clientHeight, y = ch - pipRect.y - pipRect.h;
@@ -4839,9 +4999,9 @@ function runAddPoint(r) {
   P.d.run.pts.push([r5(hit.x), r5(hit.z)]); syncDurIn(); renderInspector(); req(); commit();
 }
 function runDrawStart(P) {
-  if (topView === false && camMode === 'look') setCamMode('orbit');
+  rigViewExit(); if (camMode === 'look') setCamMode('orbit');
   P.d.run = P.d.run || { pts: [], mode: 'run' }; runDraw = { P }; document.body.classList.add('rundraw'); tc.detach();
-  toast('在地上一下一下点出路线（从他脚下出发）。点完按「✓ 画完了」或回车；退格键撤回一个点。用「俯视站位」画更准'); renderInspector(); req();
+  toast('在地上一下一下点出路线（从他脚下出发，飞也是点在地上）。点完按「✓ 画完了」或回车；退格键撤回一个点。用「俯视站位」画更准'); renderInspector(); req();
 }
 function runDrawEnd() {
   if (!runDraw) return; const P = runDraw.P; runDraw = null; document.body.classList.remove('rundraw');
@@ -4849,50 +5009,44 @@ function runDrawEnd() {
   else if (P.d.run) runSyncNext(P);
   attachGizmo(); syncDurIn(); if (sel && sel.P === P) renderInspector(); req(); commit();
 }
-// the next frame (if he is in it) starts where the run ends
+// the next frame (if he is in it) starts where the route leaves him
 function runSyncNext(P) {
   const nx = doc.frames[cur + 1], pd = nx && nx.people.find(p => p.id === P.d.id); if (!pd || pd.run) return;
-  const e = runEnd(serPerson(P)); pd.root.p[0] = e.p[0]; pd.root.p[2] = e.p[2]; pd.root.q = e.q; thumbSoon(cur + 1);
+  const e = runEnd(serPerson(P)); pd.root = e.root; if (e.joints) pd.joints = e.joints; thumbSoon(cur + 1);
 }
 window.addEventListener('keydown', e => {
-  if (!runDraw || e.target.tagName === 'INPUT' && e.target.type === 'text') return;
+  if (e.target.tagName === 'INPUT' && e.target.type === 'text') return;
+  if (rigView && !runDraw && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); rigViewExit(); return; }
+  if (!runDraw) return;
   if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); runDrawEnd(); }
   else if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); e.stopImmediatePropagation(); runDraw.P.d.run.pts.pop(); syncDurIn(); renderInspector(); req(); commit(); }
 }, true);
-function setFollow(P, dir) {
-  if (!dir) camFollow = null;
-  else if (dir === 'keep') { const b = editorFollowBase(P), inv = -b.yaw; camFollow = { id: P.d.id, dir: 'keep', off: persp.position.clone().sub(b.g).applyAxisAngle(Y_UP, inv).toArray().map(r5), look: orbit.target.clone().sub(b.g).applyAxisAngle(Y_UP, inv).toArray().map(r5), f: camF }; }
-  else { const o = camFollow && camFollow.id === P.d.id && camFollow.dir !== 'keep' ? camFollow : null; camFollow = { id: P.d.id, dir, dist: o ? o.dist : r5(4 * P.S.s), h: o ? o.h : r5(1.4 * P.S.s), f: o ? o.f : 35 }; }
-  renderInspector(); req(); commit();
-}
 function runInspector(el, P) {
-  const r = P.d.run, drawing = runDraw && runDraw.P === P, has = r && r.pts && r.pts.length, m = (r && r.mode) || 'run';
+  const r = P.d.run, drawing = runDraw && runDraw.P === P, has = r && r.pts && r.pts.length, m = r && RUNM[r.mode] ? r.mode : 'run', M = RUNM[m];
   const row = h('div', { class: 'row' });
   row.appendChild(btn(drawing ? '✓ 画完了' : has ? '✏️ 接着画路线' : '✏️ 画路线', () => drawing ? runDrawEnd() : runDrawStart(P), drawing ? 'on' : ''));
   if (has) row.appendChild(btn('撤回一个点', () => { r.pts.pop(); if (!r.pts.length && !drawing) delete P.d.run; syncDurIn(); renderInspector(); req(); commit(); }));
   if (has || drawing) row.appendChild(btn('清除路线', () => { if (drawing) { runDraw = null; document.body.classList.remove('rundraw'); attachGizmo(); } delete P.d.run; syncDurIn(); renderInspector(); req(); commit(); }, 'danger'));
-  const kids = [h('h3', { text: '走位（沿路线跑 / 走）' }), row];
+  const kids = [h('h3', { text: '走位（沿路线跑 / 走 / 飞）' }), row];
+  const chk = (text, on, fn) => { const l = h('label', { class: 'chk' }, [h('input', { type: 'checkbox' }), document.createTextNode(' ' + text)]); l.firstChild.checked = on; l.firstChild.onchange = e => { fn(e.target.checked); syncDurIn(); renderInspector(); req(); commit(); }; return l; };
   if (r) {
-    const ms = h('div', { class: 'seg' }); for (const k of ['run', 'walk']) { const b = h('button', { text: RUNM[k].name, 'aria-pressed': String(m === k) }); b.onclick = () => { r.mode = k; delete r.v; syncDurIn(); renderInspector(); req(); commit(); }; ms.appendChild(b); }
-    const sl = h('div', { class: 'sliders' }); sl.appendChild(slider('速度', .5, m === 'run' ? 10 : 3, .1, () => +r.v || RUNM[m].v * P.S.s, v => { r.v = v; syncDurIn(); }, v => (+v).toFixed(1) + ' 米/秒'));
-    const kp = h('label', { class: 'chk' }, [h('input', { type: 'checkbox' }), document.createTextNode(' 保留上半身姿势（比如举着剑跑，只动腿）')]); kp.firstChild.checked = !!r.keep; kp.firstChild.onchange = e => { if (e.target.checked) r.keep = true; else delete r.keep; commit(); };
-    kids.push(ms, sl, kp);
-    if (has) { const p = runPath(P.root.position.x, P.root.position.z, r, P.S.s); kids.push(h('div', { class: 'tip', text: `路线长 ${p.L.toFixed(1)} 米，${RUNM[m].name}完约 ${p.T.toFixed(1)} 秒。点「▶ 播放动作」看效果；这一帧的时长自动按这个算。点「＋ 下一帧」，下一帧的他就站在路线终点。` })); }
+    const ms = h('div', { class: 'seg' }); for (const k in RUNM) { const b = h('button', { text: RUNM[k].name, 'aria-pressed': String(m === k) }); b.onclick = () => { r.mode = k; delete r.v; syncDurIn(); renderInspector(); req(); commit(); }; ms.appendChild(b); }
+    const sl = h('div', { class: 'sliders' }); sl.appendChild(slider('速度', .5, M.max, .1, () => +r.v || M.v * P.S.s, v => { r.v = v; syncDurIn(); }, v => (+v).toFixed(1) + ' 米/秒'));
+    if (M.fly) sl.appendChild(slider('飞多高', 0, 30, .1, () => flyAlt(r, P.S.s), v => { r.alt = v; }, v => (+v).toFixed(1) + 'm'));
+    kids.push(ms, sl);
+    if (M.fly) kids.push(chk('飞到终点落地（不勾就停在空中）', r.land !== false, on => { if (on) delete r.land; else r.land = false; }));
+    else kids.push(chk((m === 'walk' ? '走' : '跑') + '到终点摔一跤（绊倒扑在地上）', !!r.fall, on => { if (on) r.fall = true; else delete r.fall; }));
+    kids.push(chk(M.fly ? '保留上半身姿势（比如御剑、结手印，手不动）' : '保留上半身姿势（比如举着剑跑，只动腿）', !!r.keep, on => { if (on) r.keep = true; else delete r.keep; }));
+    if (has) { const p = runPath(P.root.position.x, P.root.position.z, r, P.S.s); kids.push(h('div', { class: 'tip', text: `路线长 ${p.L.toFixed(1)} 米，${M.name}完约 ${p.T.toFixed(1)} 秒${p.fall ? '（最后一段摔倒滑到终点）' : ''}。点「▶ 播放动作」看效果；这一帧的时长自动按这个算。点「＋ 下一帧」，下一帧的他就在路线终点${p.fall ? '趴着' : M.fly && r.land === false ? '的空中' : ''}。` })); }
   }
-  if (!has && !drawing) kids.push(h('div', { class: 'tip', text: '点「画路线」，再在地上一下一下点，他就会沿着这条线跑过去，腿和手臂自动摆。' }));
-  // follow camera
-  const fl = camFollow, mine = fl && fl.id === P.d.id, fr = h('div', { class: 'row' });
-  fr.appendChild(btn('关', () => setFollow(P, null), !fl ? 'on' : ''));
-  for (const [k, n] of FOLLOW_N) fr.appendChild(btn(n, () => setFollow(P, k), mine && fl.dir === k ? 'on' : ''));
-  fr.appendChild(btn('按现在的视角', () => setFollow(P, 'keep'), mine && fl.dir === 'keep' ? 'on' : ''));
-  kids.push(h('h3', { text: '跟拍机位（导出视频用这个机位拍）' + (fl && !mine ? '　现在跟拍：' + ((people.find(x => x.d.id === fl.id) || { d: {} }).d.name || '别人') : '') }), fr);
-  if (mine) {
-    const sl = h('div', { class: 'sliders' });
-    if (fl.dir !== 'keep') { sl.appendChild(slider('距离', .5, 20, .1, () => fl.dist, v => { fl.dist = v; }, v => (+v).toFixed(1) + 'm')); sl.appendChild(slider('高度', .1, 8, .05, () => fl.h, v => { fl.h = v; }, v => (+v).toFixed(2) + 'm')); }
-    sl.appendChild(slider('焦距', 14, 135, 1, () => fl.f || 35, v => { fl.f = v; }, v => Math.round(v) + 'mm'));
-    kids.push(sl, h('div', { class: 'row' }, [btn('主画面切到机位视角', () => { const c = editorFollow(); if (!c) return; if (topView) setTop(false); camMode = 'orbit'; orbit.enableZoom = true; orbit.rotateSpeed = 1; syncCamMode(); persp.position.fromArray(c.p); orbit.target.fromArray(c.t); camF = c.f; camRoll = 0; persp.setFocalLength(camF); persp.updateProjectionMatrix(); orbit.update(); syncCamUI(); req(); commit(); })]),
-      h('div', { class: 'tip', text: '右上角小窗就是机位拍到的画面，播放时跟着他一起动；导出「动作视频 MP4」就是这个画面。主画面随便转着看不影响它。想自己摆机位：把主画面转到想要的角度，再点「按现在的视角」，机位就一直保持这个角度跟着他。' }));
-  }
+  if (!has && !drawing) kids.push(h('div', { class: 'tip', text: '点「画路线」，再在地上一下一下点，他就沿着这条线跑过去（也可以改成走、飞），动作自动生成。' }));
+  // the camera, from his side
+  const R = camRig, tP = R && R.mode !== 'fixed' && R.id === P.d.id;
+  const cr = h('div', { class: 'row' }, [
+    btn('机位锁定跟着他', () => { if (!camRig) addRig(); setRigMode('follow', P); toast('机位锁定了现在的距离和角度，跟着 ' + P.d.name + ' 一起动。想换角度：点「🎥 机位」→「进入机位视角」'); }, tP && R.mode === 'follow' ? 'on' : ''),
+    btn('机位盯着他', () => { if (!camRig) addRig(); setRigMode('look', P); }, tP && R.mode === 'look' ? 'on' : ''),
+    btn(R ? '机位设置' : '＋ 加机位', () => { if (!camRig) { addRig(); commit(); } select({ type: 'rig' }); })]);
+  kids.push(h('h3', { text: '机位' + (R ? (R.mode === 'fixed' ? '（现在固定不动）' : tP ? '' : '（现在跟着别人）') : '') }), cr);
   el.appendChild(h('section', {}, kids));
 }
 
@@ -4920,7 +5074,7 @@ function buildSeg(A, B, clean) {
   for (const Pr of o.props) { const b = bPr[Pr.d.id]; if (!b || !sameAttach(aPr[Pr.d.id].attach, b.attach)) early.push(Pr.obj); }
   const qa = new Q(), qb = new Q(), va = new V3(), vb = new V3();
   const runs = A.people.filter(p => p.run && p.run.pts && p.run.pts.length).map(p => ({ id: p.id, r: p.run, path: runPath(p.root.p[0], p.root.p[2], p.run, pScale(p)) })), segT = Math.max(0, ...runs.map(R => R.path.T));
-  const held = (id, hs) => A.props.some(d => d.attach && d.attach.person === id && d.attach.hand === hs);
+  const held = (id, hs) => A.props.some(d => d.attach && d.attach.person === id && d.attach.hand === hs), runIds = new Set(runs.map(R => R.id)), rA = A.cam.rig || null, rB = B !== A && B.cam.rig || null;
   const cA = A.cam, cB = B.cam, pA = new V3().fromArray(cA.p), pB = new V3().fromArray(cB.p);
   const dA = new V3().fromArray(cA.t).sub(pA).normalize(), dB = new V3().fromArray(cB.t).sub(pB).normalize(), qd = new Q().setFromUnitVectors(dA, dB);
   return {
@@ -4928,15 +5082,15 @@ function buildSeg(A, B, clean) {
     set(t) {
       const e = easeIO(Math.max(0, Math.min(1, t))), late = t >= .5;
       for (const P of o.people) {
-        const b = bP[P.d.id], a = aP[P.d.id]; if (!b) continue;
+        const a = aP[P.d.id], b = runIds.has(P.d.id) ? a : bP[P.d.id]; if (!b) continue; // someone on a route keeps this frame's pose; the route does the moving
         P.root.position.copy(va.fromArray(a.root.p).lerp(vb.fromArray(b.root.p), e));
         P.root.quaternion.slerpQuaternions(qa.fromArray(a.root.q), qb.fromArray(b.root.q), e);
         for (const n in a.joints) if (b.joints[n] && P.joints[n]) P.joints[n].quaternion.slerpQuaternions(qa.fromArray(a.joints[n]), qb.fromArray(b.joints[n]), e);
         for (const hs of ['l', 'r']) { const ca = handCurls(a, hs), cb = handCurls(b, hs); showHand(P, hs, ca.map((v, i) => v + (cb[i] - v) * e)); }
       }
       const rinfo = {};
-      for (const R of runs) { const P = ppl[R.id], a = aP[R.id], b = bP[R.id] || a; if (!P || !a) continue; const amp = runApply(P, R.r, R.path, t * segT, rinfo[R.id] = {});
-        if (!R.r.keep && R.path.mode === 'run') for (const hs of ['l', 'r']) if (!held(R.id, hs) && !(a.grab && a.grab[hs])) { const ca = handCurls(a, hs), cb = handCurls(b, hs); showHand(P, hs, ca.map((v, i) => { const x = v + (cb[i] - v) * e; return x + (HAND_FIST[i] - x) * amp; })); } }
+      for (const R of runs) { const P = ppl[R.id], a = aP[R.id]; if (!P || !a) continue; const res = runApply(P, R.r, R.path, t * segT, rinfo[R.id] = {});
+        if (res.amp) for (const hs of res.hands) if (!held(R.id, hs) && !(a.grab && a.grab[hs])) { const ca = handCurls(a, hs); showHand(P, hs, ca.map((x, i) => x + (HAND_FIST[i] - x) * res.amp)); } }
       for (const Pr of o.props) {
         const b = bPr[Pr.d.id], a = aPr[Pr.d.id]; if (!b || !sameAttach(a.attach, b.attach)) continue;
         Pr.obj.position.copy(va.fromArray(a.p).lerp(vb.fromArray(b.p), e));
@@ -4958,9 +5112,11 @@ function buildSeg(A, B, clean) {
       for (const P of lateP) P.root.visible = late;
       for (const Pr of lateProps) Pr.obj.visible = late;
       const pos = pA.clone().lerp(pB, e), dir = dA.clone().applyQuaternion(new Q().slerp(qd, e));
-      let follow = null; const fl = cA.follow, FP = fl && ppl[fl.id];
-      if (FP && FP.root.visible !== false) { const ri = rinfo[fl.id]; follow = followPose(fl, ri && ri.g ? ri.g : groundOf(FP), ri && ri.g ? ri.yaw : yawOf(FP), FP.S.s); }
-      return { p: pos.toArray(), t: pos.clone().add(dir).toArray(), f: (cA.f || 35) + ((cB.f || 35) - (cA.f || 35)) * e, roll: (cA.roll || 0) + ((cB.roll || 0) - (cA.roll || 0)) * e, follow };
+      let rig = null;
+      if (rA) { const RP = rA.id && ppl[rA.id] && ppl[rA.id].root.visible !== false ? ppl[rA.id] : null, ri = RP && rinfo[rA.id];
+        rig = rigPoseWith(rA, RP, RP ? (ri && ri.g ? ri : { g: groundOf(RP), yaw: yawOf(RP) }) : null);
+        if (rB && rB.mode === rA.mode && rA.mode !== 'follow') { const P2 = new V3().fromArray(rA.p).lerp(new V3().fromArray(rB.p), e); rig.p = P2.toArray(); if (rA.mode === 'fixed') rig.t = new V3().fromArray(rA.t).lerp(new V3().fromArray(rB.t), e).toArray(); rig.f = (rA.f || 35) + ((rB.f || 35) - (rA.f || 35)) * e; } } // camera moves between two frames
+      return { p: pos.toArray(), t: pos.clone().add(dir).toArray(), f: (cA.f || 35) + ((cB.f || 35) - (cA.f || 35)) * e, roll: (cA.roll || 0) + ((cB.roll || 0) - (cA.roll || 0)) * e, rig };
     }
   };
 }
@@ -4980,7 +5136,7 @@ function makePlayer(scene, trails, clean, gray) {
 }
 let play = null;
 function startPlay() {
-  snap(); if (nSeg() < 1) { toast('至少要两帧才能动起来：点「＋ 下一帧」复制一帧，再把人摆成下一个动作（或者给人物画一条走位路线）'); return; }
+  rigViewExit(); snap(); if (nSeg() < 1) { toast('至少要两帧才能动起来：点「＋ 下一帧」复制一帧，再把人摆成下一个动作（或者给人物画一条走位路线）'); return; }
   runDrawEnd(); if (topView) setTop(false); clearScene(); tc.detach();
   const st = makeStage(doc.grid !== false);
   play = { st, player: makePlayer(st.scene, true), t0: performance.now(), total: totalDur(), lastI: -1 };
@@ -4997,7 +5153,7 @@ function tickPlay() {
   if (T > play.total + .7) { if ($('#loopChk').checked) { play.t0 = performance.now(); T = 0; } else { stopPlay(); return; } }
   const r = play.player.show(Math.min(T, play.total)), shown = r.t >= .5 && T < play.total ? r.i + 1 : (T >= play.total ? doc.frames.length - 1 : r.i);
   if (shown !== play.lastI) { play.lastI = shown; document.querySelectorAll('.fr').forEach(b => b.setAttribute('aria-current', String(+b.dataset.i === shown))); }
-  applyCam(persp, r.cam, persp.aspect); renderer.shadowMap.needsUpdate = true; renderer.render(play.st.scene, persp); pipRender(play.st.scene, r.cam.follow, false);
+  applyCam(persp, r.cam, persp.aspect); renderer.shadowMap.needsUpdate = true; renderer.render(play.st.scene, persp); pipRender(play.st.scene, r.cam.rig, false);
 }
 $('#playBtn').onclick = () => play ? stopPlay() : startPlay();
 $('#noteIn').onchange = e => { snap(); const v = e.target.value.trim(); if (v) doc.frames[cur].note = v; else delete doc.frames[cur].note; commit(); };
@@ -5024,7 +5180,7 @@ async function exportVideo(q, opt, onProg) {
       if (err) throw err;
       const T = Math.min(k / fps, totalDur()), s = player.show(T);
       r.setPixelRatio(1.5); r.setSize(W, H, false); // thumbnails share this renderer between awaits
-      applyCam(cam, s.cam.follow || s.cam, W / H); r.render(st.scene, cam); ctx.drawImage(r.domElement, 0, 0, W, H);
+      applyCam(cam, s.cam.rig || s.cam, W / H); r.render(st.scene, cam); ctx.drawImage(r.domElement, 0, 0, W, H);
       const vf = new VideoFrame(c2, { timestamp: Math.round(k * 1e6 / fps), duration: Math.round(1e6 / fps) });
       enc.encode(vf, { keyFrame: k % (fps * 2) === 0 }); vf.close();
       if (enc.encodeQueueSize > 6) await new Promise(res => setTimeout(res, 0));
@@ -5122,6 +5278,7 @@ document.addEventListener('keydown', e => {
     moveCam(v); clearTimeout(wheelT); wheelT = setTimeout(commit, 400); return;
   }
   if (!sel) return;
+  if (sel.type === 'rig') { if (k === 'delete' || k === 'backspace') { e.preventDefault(); rigDelete(); } return; }
   if (sel.type === 'ropept' && (k === 'delete' || k === 'backspace')) { e.preventDefault(); const Pr = sel.Pr, i = sel.idx; if (ropeNow(Pr).length > 2) { ropeEdit(Pr, (pts, pins) => { pts.splice(i, 1); const sp = ropeShift(pins, i, -1); for (const q in pins) delete pins[q]; Object.assign(pins, sp); }); select({ type: 'prop', Pr }); commit(); } return; }
   if (sel.type === 'ropept' && k === 'f') return;
   if (k === 'delete' || k === 'backspace') { e.preventDefault(); if (sel.type === 'prop') deleteProp(sel.Pr); else deletePerson(sel.P); select(null); commit(); return; }
