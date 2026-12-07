@@ -71,6 +71,9 @@ header{grid-area:head;display:flex;align-items:center;gap:8px;min-width:0;flex-w
 #view{flex:1;min-height:0;position:relative}
 #view canvas{position:absolute;inset:0;margin:auto;border-radius:3px;box-shadow:var(--shadow);touch-action:none;display:block}
 #labels{position:absolute;pointer-events:none;overflow:hidden}
+#pipBox{position:absolute;z-index:4;pointer-events:none;border:2px solid #F0A33C;border-radius:3px;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+#pipBox span{position:absolute;left:0;top:0;font-size:12px;line-height:1;padding:3px 6px;background:#F0A33C;color:#1C1F24;border-bottom-right-radius:4px;white-space:nowrap}
+body.rundraw #view{cursor:crosshair}
 #labels div{position:absolute;transform:translate(-50%,-100%);font-family:var(--hand);font-size:15px;color:#1C1F24;background:rgba(255,255,255,.82);padding:0 6px;border-radius:6px;white-space:nowrap}
 #kpLayer{position:absolute;z-index:3;cursor:crosshair;touch-action:none}
 #kpLayer .kp{position:absolute;transform:translate(-50%,-50%);min-width:26px;height:26px;border-radius:13px;padding:0 6px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:#1C1F24;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45);cursor:grab;user-select:none}
@@ -234,7 +237,7 @@ body.playing #left,body.playing #right,body.playing #cambar,body.playing .facts,
   </aside>
 
   <section id="mid">
-    <div id="view"><img id="refImg" alt="" hidden><div id="kpLayer" hidden></div><div id="kpBar" hidden><div class="r"><b id="kpMsg"></b></div><div class="r"><button id="kpSkip">跳过这个点</button><button id="kpUndo">撤回上一点</button><label>转向 <input type="range" id="kpYaw" min="-180" max="180" step="5" value="0"><output id="kpYawO">0°</output></label><label>大小 <input type="range" id="kpK" min="50" max="170" step="2" value="100"><output id="kpKO">100%</output></label><button id="kpFlip" title="人物的左右手反了就点这个">左右互换</button><button class="ok" id="kpOk">确定</button><button id="kpNo">取消</button></div></div><div id="labels"></div><canvas id="arrowLayer"></canvas><div id="topTag" hidden>俯视站位：拖动平移，滚轮缩放。再点「俯视站位」回到机位</div></div>
+    <div id="view"><img id="refImg" alt="" hidden><div id="kpLayer" hidden></div><div id="kpBar" hidden><div class="r"><b id="kpMsg"></b></div><div class="r"><button id="kpSkip">跳过这个点</button><button id="kpUndo">撤回上一点</button><label>转向 <input type="range" id="kpYaw" min="-180" max="180" step="5" value="0"><output id="kpYawO">0°</output></label><label>大小 <input type="range" id="kpK" min="50" max="170" step="2" value="100"><output id="kpKO">100%</output></label><button id="kpFlip" title="人物的左右手反了就点这个">左右互换</button><button class="ok" id="kpOk">确定</button><button id="kpNo">取消</button></div></div><div id="labels"></div><div id="pipBox" hidden><span id="pipTag">机位预览</span></div><canvas id="arrowLayer"></canvas><div id="topTag" hidden>俯视站位：拖动平移，滚轮缩放。再点「俯视站位」回到机位</div></div>
     <div id="cambar">
       <label class="rng" title="焦段越大越像特写，越小越广">焦段 <input type="range" id="focal" min="14" max="135" step="1"><output id="focalO"></output></label>
       <label class="rng" title="镜头左右倾斜（荷兰角）">倾斜 <input type="range" id="roll" min="-35" max="35" step="1"><output id="rollO"></output></label>
@@ -417,7 +420,7 @@ function buildPerson(d) {
 function setFist(P, s, v) { setHand(P, s, v ? HAND_FIST : HAND_OPEN); }
 function serPerson(P) {
   const j = {}; for (const n of JOINTS) if (n !== 'root') j[n] = P.joints[n].quaternion.toArray().map(r5);
-  return { id: P.d.id, sex: P.d.sex, name: P.d.name, color: P.d.color, big: P.d.big > 1 ? P.d.big : undefined, fist: Object.assign({}, P.d.fist), fing: P.d.fing ? JSON.parse(JSON.stringify(P.d.fing)) : undefined, grab: P.d.grab && Object.keys(P.d.grab).length ? JSON.parse(JSON.stringify(P.d.grab)) : undefined, root: { p: P.root.position.toArray().map(r5), q: P.root.quaternion.toArray().map(r5) }, joints: j };
+  return { id: P.d.id, sex: P.d.sex, name: P.d.name, color: P.d.color, big: P.d.big > 1 ? P.d.big : undefined, fist: Object.assign({}, P.d.fist), fing: P.d.fing ? JSON.parse(JSON.stringify(P.d.fing)) : undefined, grab: P.d.grab && Object.keys(P.d.grab).length ? JSON.parse(JSON.stringify(P.d.grab)) : undefined, run: P.d.run && P.d.run.pts && P.d.run.pts.length ? JSON.parse(JSON.stringify(P.d.run)) : undefined, root: { p: P.root.position.toArray().map(r5), q: P.root.quaternion.toArray().map(r5) }, joints: j };
 }
 
 /* two-bone IK: put the hand/foot of a limb at a world position */
@@ -2431,6 +2434,7 @@ function fit() {
   Object.assign($('#kpLayer').style, { left: (r.width - w) / 2 + 'px', top: (r.height - h) / 2 + 'px', width: w + 'px', height: h + 'px' });
   Object.assign($('#refImg').style, { left: (r.width - w) / 2 + 'px', top: (r.height - h) / 2 + 'px', width: w + 'px', height: h + 'px' });
   const al = $('#arrowLayer'), dpr = Math.min(window.devicePixelRatio || 1, 2); al.width = w * dpr; al.height = h * dpr;
+  { const pw = Math.round(Math.min(Math.max(w * .3, Math.min(150, w * .4)), 420)), ph = Math.round(pw * h / w); pipRect = { x: w - pw - 10, y: 10, w: pw, h: ph }; Object.assign($('#pipBox').style, { left: (r.width - w) / 2 + pipRect.x - 2 + 'px', top: (r.height - h) / 2 + pipRect.y - 2 + 'px', width: pw + 'px', height: ph + 'px' }); }
   Object.assign(al.style, { width: w + 'px', height: h + 'px' }); drawArrowLayer(); // centred exactly like the 3D canvas (inset:0 + margin:auto)
   req();
 }
@@ -2442,13 +2446,14 @@ function updLabels(cam) {
   for (const P of people) {
     if (!P.d.name) continue; P.joints.head.getWorldPosition(_p); _p.y += .32 * P.S.s; _p.project(cam);
     if (_p.z > 1 || Math.abs(_p.x) > 1.1 || Math.abs(_p.y) > 1.1) continue;
-    const el = document.createElement('div'); el.textContent = P.d.name; el.style.left = (_p.x + 1) / 2 * w + 'px'; el.style.top = (1 - _p.y) / 2 * h + 'px'; labelsEl.appendChild(el);
+    const lx = (_p.x + 1) / 2 * w, ly = (1 - _p.y) / 2 * h; if (!$('#pipBox').hidden && lx > pipRect.x - 30 && ly > pipRect.y && ly < pipRect.y + pipRect.h + 20) continue; // not on top of the preview window
+    const el = document.createElement('div'); el.textContent = P.d.name; el.style.left = lx + 'px'; el.style.top = ly + 'px'; labelsEl.appendChild(el);
   }
 }
 function loop() {
   requestAnimationFrame(loop); if (play) { tickPlay(); return; } if (!needs) return; needs = false;
   if (!topView) { persp.up.set(0, 1, 0); persp.lookAt(orbit.target); persp.rotateZ(camRoll * D); persp.updateMatrixWorld(); }
-  ropeLive(); const ph = props.find(Pr => Pr.d.type === 'photo'); photoLook(stage.scene, ph && ph.d); renderer.render(stage.scene, activeCam()); updLabels(activeCam());
+  ropeLive(); const ph = props.find(Pr => Pr.d.type === 'photo'); photoLook(stage.scene, ph && ph.d); const fc = runViz(); if (runG && runG.userData.cam) runG.userData.cam.visible = topView || persp.position.distanceTo(runG.userData.cam.position) > .7; /* standing at the camera: don't look out through its own icon */ renderer.render(stage.scene, activeCam()); updLabels(activeCam()); pipRender(stage.scene, fc, true);
 }
 
 /* selection highlight */
@@ -2462,7 +2467,7 @@ function setHighlight() {
   }
 }
 function attachGizmo() {
-  tc.detach();
+  tc.detach(); if (runDraw) { req(); return; } // drawing a route: clicks drop points, no arrows to grab by mistake
   if (!sel || (topView && sel.type === 'joint' && sel.joint !== 'root')) { req(); return; }
   if (sel.type === 'joint') {
     const j = sel.P.joints[sel.joint];
@@ -2478,6 +2483,7 @@ function attachGizmo() {
 }
 function select(s) {
   const wasRoot = sel && sel.type === 'joint' && sel.joint === 'root' && s && s.P === sel.P;
+  if (runDraw && (!s || s.P !== runDraw.P)) runDrawEnd();
   sel = s;
   if (s && s.type === 'joint') mode = s.joint === 'root' ? (wasRoot && mode === 'rotate' ? 'rotate' : 'move') : (ENDS[s.joint] && mode === 'ik' ? 'ik' : 'rotate');
   if (s && (s.type === 'prop' || s.type === 'ropept') && !['move', 'rotate', 'scale'].includes(mode)) mode = 'move';
@@ -2488,6 +2494,7 @@ function select(s) {
 let undoS = [], redoS = [], lastSnap = null, saveT = 0;
 function serFrame() {
   const fr = { people: people.map(serPerson), props: props.map(serProp), cam: { p: persp.position.toArray().map(r5), t: orbit.target.toArray().map(r5), f: camF, roll: camRoll, mode: camMode } };
+  if (camFollow) fr.cam.follow = clone(camFollow);
   const old = doc.frames[cur]; if (old && old.dur) fr.dur = old.dur; if (old && old.arrows && old.arrows.length) fr.arrows = old.arrows; if (old && old.note) fr.note = old.note; return fr;
 }
 function snap() { doc.frames[cur] = serFrame(); syncSet(); return JSON.stringify(doc); }
@@ -2514,7 +2521,8 @@ function loadFrame() {
   const fr = doc.frames[cur], o = populate(stage.scene, fr); people = o.people; props = o.props;
   camF = fr.cam.f || 35; camRoll = fr.cam.roll || 0; persp.position.fromArray(fr.cam.p); orbit.target.fromArray(fr.cam.t);
   camMode = fr.cam.mode === 'look' ? 'look' : 'orbit'; orbit.enableZoom = camMode !== 'look'; orbit.rotateSpeed = camMode === 'look' ? -.5 : 1; orbit.update(); syncCamMode();
-  arrowSel = -1; syncCamUI(); fit(); select(null); $('#durIn').value = frameDur(cur); $('#noteIn').value = fr.note || ''; trailSoon();
+  camFollow = fr.cam.follow ? clone(fr.cam.follow) : null; runDraw = null; document.body.classList.remove('rundraw');
+  arrowSel = -1; syncCamUI(); fit(); select(null); syncDurIn(); $('#noteIn').value = fr.note || ''; trailSoon();
 }
 
 /* ============ adding things ============ */
@@ -2746,6 +2754,7 @@ renderer.domElement.addEventListener('pointerup', e => {
   if (moved > 6) return;
   const r = renderer.domElement.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
   ray.setFromCamera(ndc, activeCam());
+  if (runDraw) { runAddPoint(ray); return; }
   if (ropeHandles.length) { const hh = ray.intersectObjects(ropeHandles, false)[0], Pr0 = hh && props.find(x => x.d.id === hh.object.userData.prop); if (Pr0) { select({ type: 'ropept', Pr: Pr0, idx: hh.object.userData.idx }); return; } }
   const targets = []; for (const P of people) P.root.traverse(m => { if (m.isMesh && m.userData.pick) targets.push(m); }); for (const Pr of props) Pr.obj.traverse(m => { if (m.isMesh && m.userData.pick) targets.push(m); });
   const hits = ray.intersectObjects(targets, false).filter(h => { let o = h.object; while (o) { if (!o.visible) return false; o = o.parent; } return true; });
@@ -2999,6 +3008,7 @@ function renderInspector() {
   prow.appendChild(btn('左右镜像', () => { mirrorPose(P); updSliders(); req(); commit(); }));
   prow.appendChild(btn('删除', () => { deletePerson(P); select(null); commit(); }, 'danger'));
   el.appendChild(prow);
+  runInspector(el, P);
 
   const pg = h('div', { class: 'presets' });
   PRESETS.forEach(pr => pg.appendChild(h('button', { text: pr.name, onclick: () => { applyPose(P, pr); if (mode === 'ik') attachGizmo(); updSliders(); req(); commit(); } })));
@@ -3305,7 +3315,7 @@ function buildStrip() {
   const c = s.querySelector('[aria-current="true"]'); if (c) c.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 function goFrame(i) { if (i === cur) return; snap(); cur = i; store.set('pose3d.cur', cur); loadFrame(); document.querySelectorAll('.fr').forEach(b => b.setAttribute('aria-current', String(+b.dataset.i === cur))); if (!frameInfos[cur]) frameInfos[cur] = frameInfo(doc.frames[cur]); refreshShotUI(); }
-$('#dupFrame').onclick = () => { snap(); const c = clone(doc.frames[cur]); delete c.arrows; delete c.note; doc.frames.splice(cur + 1, 0, c); cur++; loadFrame(); buildStrip(); commit(); toast('第 ' + (cur + 1) + ' 帧：接着改下一个动作'); };
+$('#dupFrame').onclick = () => { snap(); const c = clone(doc.frames[cur]); delete c.arrows; delete c.note; for (const p of c.people) if (p.run) { if (p.run.pts && p.run.pts.length) p.root = runEnd(p); delete p.run; } doc.frames.splice(cur + 1, 0, c); cur++; loadFrame(); buildStrip(); commit(); toast('第 ' + (cur + 1) + ' 帧：接着改下一个动作'); };
 $('#delFrame').onclick = e => {
   const b = e.currentTarget; if (!b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = '再点一次'; setTimeout(() => { b.classList.remove('armed'); b.textContent = '删除本帧'; }, 2500); return; }
   b.classList.remove('armed'); b.textContent = '删除本帧'; snap();
@@ -4708,11 +4718,190 @@ $('#arrowClear').onclick = () => { if (!curArrows().length) return; snap(); doc.
   });
 }
 
+/* ============ 走位 + 跟拍机位：人物沿地上画的路线跑/走（脚步自动生成），机位跟着他拍，角上小窗实时看机位画面 ============ */
+const Y_UP = new V3(0, 1, 0), LEG_J = new Set(['lHip', 'lKn', 'lAn', 'rHip', 'rKn', 'rAn']);
+const RUNM = { run: { v: 4, stride: 2.3, ta: .35, name: '跑' }, walk: { v: 1.4, stride: 1.45, ta: .3, name: '走' } };
+const FOLLOW_ANG = { front: 0, back: 180, left: 90, right: -90, fl: 40, fr: -40 };
+const FOLLOW_N = [['front', '正前'], ['fl', '左前'], ['fr', '右前'], ['left', '左侧'], ['right', '右侧'], ['back', '正后']];
+const pScale = pd => (SEX[pd.sex] || SEX.m).s * (pd.big > 1 ? pd.big : 1);
+const runPathC = new Map();
+// the route: from where the person stands, through the clicked points, as a smooth curve on the ground
+function runPath(x0, z0, r, sc) {
+  const m = RUNM[r.mode] || RUNM.run, key = JSON.stringify([x0.toFixed(4), z0.toFixed(4), r.pts, r.mode, r.v, sc]);
+  let c = runPathC.get(key); if (c) return c;
+  const pts = [new V3(x0, 0, z0)]; for (const q of r.pts) { const v = new V3(q[0], 0, q[1]); if (v.distanceTo(pts[pts.length - 1]) > .05) pts.push(v); }
+  if (pts.length < 2) pts.push(pts[0].clone().add(new V3(0, 0, .01)));
+  const curve = pts.length === 2 ? new THREE.LineCurve3(pts[0], pts[1]) : new THREE.CatmullRomCurve3(pts, false, 'centripetal', .5);
+  const L = curve.getLength(), v = Math.max(.2, +r.v || m.v * sc), ta = Math.min(m.ta, L / v);
+  c = { curve, L, v, ta, T: L / v + ta, stride: m.stride * sc, mode: r.mode === 'walk' ? 'walk' : 'run' };
+  if (runPathC.size > 60) runPathC.clear(); runPathC.set(key, c); return c;
+}
+// speed up at the start, slow down at the end; distance along the route at time t
+function runDist(p, t) { if (t <= 0) return 0; if (t >= p.T) return p.L; const { v, ta, T } = p; if (t < ta) return v * t * t / (2 * ta); if (t > T - ta) { const r = T - t; return p.L - v * r * r / (2 * ta); } return v * ta / 2 + v * (t - ta); }
+const runAmp = (p, t) => p.ta < 1e-4 ? 0 : Math.max(0, Math.min(1, t / p.ta, (p.T - t) / p.ta));
+function frameRunT(fr) { let T = 0; for (const p of fr.people) if (p.run && p.run.pts && p.run.pts.length) T = Math.max(T, runPath(p.root.p[0], p.root.p[2], p.run, pScale(p)).T); return T; }
+function liveRunT() { let T = 0; for (const P of people) if (P.d.run && P.d.run.pts && P.d.run.pts.length) T = Math.max(T, runPath(P.root.position.x, P.root.position.z, P.d.run, P.S.s).T); return T; }
+function syncDurIn() { const T = liveRunT(), el = $('#durIn'); el.disabled = !!T; el.value = T ? T.toFixed(1) : frameDur(cur); el.title = T ? '这一帧有人走位：时长按路线长短和速度自动算（' + T.toFixed(1) + ' 秒）' : ''; }
+// one step cycle (degrees), ph = phase, legs and arms swing opposite
+function gait(mode, ph) {
+  const s = Math.sin(ph), R = mode === 'run', kc = k => Math.pow(.5 + .5 * Math.cos(k), 2);
+  const h0 = R ? -18 : -4, hA = R ? 44 : 24, k0 = R ? 18 : 6, kA = R ? 80 : 48, sA = R ? 42 : 18;
+  return {
+    y: R ? -.05 + .035 * Math.abs(s) : -.02 + .02 * (1 - Math.abs(s)),
+    j: {
+      lHip: [h0 - hA * s, 0, 0], rHip: [h0 + hA * s, 0, 0],
+      lKn: [k0 + kA * kc(ph + .3), 0, 0], rKn: [k0 + kA * kc(ph + Math.PI + .3), 0, 0],
+      lAn: R ? [10 + 20 * (.5 - .5 * s), 0, 0] : [1 - 11 * s, 0, 0], rAn: R ? [10 + 20 * (.5 + .5 * s), 0, 0] : [1 + 11 * s, 0, 0],
+      lSh: [sA * s, 0, R ? 6 : 4], rSh: [-sA * s, 0, R ? -6 : -4],
+      lEl: R ? [-86 + 10 * s, 0, 0] : [-14 - 12 * Math.max(0, -s), 0, 0], rEl: R ? [-86 - 10 * s, 0, 0] : [-14 - 12 * Math.max(0, s), 0, 0],
+      spine: [R ? 11 : 3, 0, 0], chest: [R ? 4 : 0, (R ? 6 : 3) * s, 0], head: [R ? -10 : -3, -(R ? 6 : 3) * s, 0]
+    }
+  };
+}
+const _qr = new Q(), _eu = new THREE.Euler();
+function smoothYaw(p, d, sc) { const w = 1.1 * sc, a = p.curve.getPointAt(Math.max(0, Math.min(1, (d - w) / p.L))), b = p.curve.getPointAt(Math.max(0, Math.min(1, (d + w) / p.L))); if (a.distanceToSquared(b) < 1e-6) { const tg = p.curve.getTangentAt(Math.min(1, d / p.L)); return Math.atan2(tg.x, tg.z); } return Math.atan2(b.x - a.x, b.z - a.z); }
+// pose P (already set to the frame's in-between) at time t of its run; returns the stride amount 0..1, fills info with where the camera should follow
+function runApply(P, r, p, t, info) {
+  const d = runDist(p, t), amp = runAmp(p, t), u = p.L > 1e-6 ? d / p.L : 0, pt = p.curve.getPointAt(u), tg = p.curve.getTangentAt(u), yaw = Math.atan2(tg.x, tg.z), sc = P.S.s;
+  const G = gait(p.mode, 2 * Math.PI * d / p.stride), y0 = P.root.position.y;
+  P.root.position.set(pt.x, y0 + G.y * sc * amp, pt.z);
+  const ey = new THREE.Euler().setFromQuaternion(P.root.quaternion, 'YXZ').y, turned = P.root.quaternion.clone().premultiply(_qr.setFromAxisAngle(Y_UP, yaw - ey));
+  P.root.quaternion.slerp(turned, Math.min(1, t / .25));
+  for (const n in G.j) if (!r.keep || LEG_J.has(n)) { const v = G.j[n]; P.joints[n].quaternion.slerp(_qr.setFromEuler(_eu.set(v[0] * D, v[1] * D, v[2] * D)), amp); }
+  info.g = new V3(pt.x, y0 - BASE_Y * sc, pt.z); info.yaw = smoothYaw(p, d, sc);
+  return amp;
+}
+// where the run ends: for the next frame
+function runEnd(pd) {
+  const p = runPath(pd.root.p[0], pd.root.p[2], pd.run, pScale(pd)), pt = p.curve.getPointAt(1), tg = p.curve.getTangentAt(1), q = new Q().fromArray(pd.root.q);
+  const ey = new THREE.Euler().setFromQuaternion(q, 'YXZ').y; q.premultiply(new Q().setFromAxisAngle(Y_UP, Math.atan2(tg.x, tg.z) - ey));
+  return { p: [pt.x, pd.root.p[1], pt.z].map(r5), q: q.toArray().map(r5) };
+}
+const groundOf = P => new V3(P.root.position.x, P.root.position.y - BASE_Y * P.S.s, P.root.position.z);
+const yawOf = P => new THREE.Euler().setFromQuaternion(P.root.quaternion, 'YXZ').y;
+// the follow camera: an offset in the person's own frame (forward = where the route goes)
+function followPose(fl, g, yaw, sc) {
+  let off, look;
+  if (fl.dir === 'keep' && fl.off) { off = new V3().fromArray(fl.off); look = new V3().fromArray(fl.look); }
+  else { const a = (FOLLOW_ANG[fl.dir] || 0) * D, dd = fl.dist || 4 * sc; off = new V3(Math.sin(a) * dd, fl.h == null ? 1.4 * sc : fl.h, Math.cos(a) * dd); look = new V3(0, .95 * sc, 0); }
+  return { p: off.applyAxisAngle(Y_UP, yaw).add(g).toArray(), t: look.applyAxisAngle(Y_UP, yaw).add(g).toArray(), f: fl.f || 35, roll: 0 };
+}
+let camFollow = null, runDraw = null, runG = null, runKey = '', pipRect = { x: 0, y: 0, w: 0, h: 0 };
+const pipCam = new THREE.PerspectiveCamera(40, 16 / 9, .05, 400);
+function editorFollowBase(P) { const g = groundOf(P); if (P.d.run && P.d.run.pts && P.d.run.pts.length) return { g, yaw: smoothYaw(runPath(P.root.position.x, P.root.position.z, P.d.run, P.S.s), 0, P.S.s) }; return { g, yaw: yawOf(P) }; }
+function editorFollow() { if (!camFollow) return null; const P = people.find(x => x.d.id === camFollow.id); if (!P) return null; const b = editorFollowBase(P); return followPose(camFollow, b.g, b.yaw, P.S.s); }
+// route lines + the camera, drawn in the editor only (never in thumbnails, exports or the preview window)
+function runViz() {
+  const parts = []; for (const P of people) if (P.d.run && P.d.run.pts && (P.d.run.pts.length || runDraw && runDraw.P === P)) parts.push([P.d.id, P.root.position.toArray().map(v => v.toFixed(3)), P.d.run, P.d.color, P.S.s]);
+  const fc = editorFollow(), key = JSON.stringify([parts, fc, persp.aspect, runDraw && runDraw.P.d.id]);
+  if (key === runKey) return fc; runKey = key;
+  if (runG) { stage.scene.remove(runG); runG.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); runG = null; }
+  if (!parts.length && !fc) return fc;
+  runG = new THREE.Group(); const B = c => new THREE.MeshBasicMaterial({ color: c, depthTest: true, transparent: true, opacity: .9 });
+  for (const P of people) {
+    const r = P.d.run; if (!r || !r.pts || !(r.pts.length || runDraw && runDraw.P === P)) continue;
+    const g = groundOf(P), y = g.y + .03, col = runDraw && runDraw.P === P ? '#F0A33C' : P.d.color;
+    const ring = new THREE.Mesh(new THREE.RingGeometry(.22 * P.S.s, .3 * P.S.s, 28), B(col)); ring.rotation.x = -Math.PI / 2; ring.position.set(g.x, y, g.z); runG.add(ring);
+    if (!r.pts.length) continue;
+    const p = runPath(P.root.position.x, P.root.position.z, r, P.S.s), pts = p.curve.getSpacedPoints(Math.max(8, Math.ceil(p.L * 6))).map(v => new V3(v.x, y, v.z));
+    runG.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length * 2, .03 * Math.max(1, P.S.s * .6), 6), B(col)));
+    for (const q of r.pts) { const m = new THREE.Mesh(new THREE.SphereGeometry(.08, 12, 8), B(col)); m.position.set(q[0], y, q[1]); runG.add(m); }
+    const end = pts[pts.length - 1], tg = p.curve.getTangentAt(1), ar = new THREE.Mesh(new THREE.ConeGeometry(.16, .4, 16), B(col));
+    ar.position.copy(end); ar.quaternion.setFromUnitVectors(Y_UP, new V3(tg.x, 0, tg.z).normalize()); runG.add(ar);
+  }
+  if (fc) { // a little camera + its view cone, like the one on set
+    const cg = new THREE.Group(), M = B('#F0A33C'); cg.add(new THREE.Mesh(new THREE.BoxGeometry(.22, .16, .3), M));
+    const lens = new THREE.Mesh(new THREE.CylinderGeometry(.06, .08, .12, 16), B('#3A3330')); lens.rotation.x = Math.PI / 2; lens.position.z = .2; cg.add(lens);
+    const L = 1.1, fh = 35 / Math.max(persp.aspect, 1) / 2 / (fc.f || 35) * L, fw = fh * persp.aspect, c = [[-fw, -fh], [fw, -fh], [fw, fh], [-fw, fh]], v = [];
+    for (const [x, yy] of c) v.push(0, 0, .26, x, yy, L); for (let i = 0; i < 4; i++) { const a = c[i], b = c[(i + 1) % 4]; v.push(a[0], a[1], L, b[0], b[1], L); }
+    const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); cg.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: '#E0661A' })));
+    cg.position.fromArray(fc.p); cg.lookAt(new V3().fromArray(fc.t)); runG.add(cg); runG.userData.cam = cg;
+  }
+  runG.traverse(o => { o.renderOrder = 2; }); stage.scene.add(runG); return fc;
+}
+// the preview window: the follow camera's picture in the top-right corner of the view
+function pipRender(scene, c, editor) {
+  const box = $('#pipBox'); if (!c || !pipRect.w) { box.hidden = true; return; }
+  const P = play ? null : people.find(x => camFollow && x.d.id === camFollow.id), nm = P ? P.d.name : '';
+  box.hidden = false; $('#pipTag').textContent = '机位预览' + (nm ? '（跟拍 ' + nm + '）' : '');
+  applyCam(pipCam, c, persp.aspect);
+  const hid = editor ? [tc, runG].filter(o => o && o.visible) : []; hid.forEach(o => o.visible = false); if (editor) hiMeshes.forEach(m => { m.material = m.userData._mat; });
+  const ch = renderer.domElement.clientHeight, y = ch - pipRect.y - pipRect.h;
+  renderer.setScissorTest(true); renderer.setScissor(pipRect.x, y, pipRect.w, pipRect.h); renderer.setViewport(pipRect.x, y, pipRect.w, pipRect.h);
+  renderer.render(scene, pipCam);
+  renderer.setScissorTest(false); renderer.setViewport(0, 0, renderer.domElement.clientWidth, ch);
+  hid.forEach(o => o.visible = true); if (editor) hiMeshes.forEach(m => { m.material = hiMat; });
+}
+// drawing the route: click on the ground, point after point
+function runAddPoint(r) {
+  const P = runDraw.P, g = groundOf(P), hit = r.ray.intersectPlane(new THREE.Plane(Y_UP, -g.y), new V3());
+  if (!hit) { toast('点在地上（别点到天上）'); return; }
+  P.d.run.pts.push([r5(hit.x), r5(hit.z)]); syncDurIn(); renderInspector(); req(); commit();
+}
+function runDrawStart(P) {
+  if (topView === false && camMode === 'look') setCamMode('orbit');
+  P.d.run = P.d.run || { pts: [], mode: 'run' }; runDraw = { P }; document.body.classList.add('rundraw'); tc.detach();
+  toast('在地上一下一下点出路线（从他脚下出发）。点完按「✓ 画完了」或回车；退格键撤回一个点。用「俯视站位」画更准'); renderInspector(); req();
+}
+function runDrawEnd() {
+  if (!runDraw) return; const P = runDraw.P; runDraw = null; document.body.classList.remove('rundraw');
+  if (P.d.run && !P.d.run.pts.length) delete P.d.run;
+  else if (P.d.run) runSyncNext(P);
+  attachGizmo(); syncDurIn(); if (sel && sel.P === P) renderInspector(); req(); commit();
+}
+// the next frame (if he is in it) starts where the run ends
+function runSyncNext(P) {
+  const nx = doc.frames[cur + 1], pd = nx && nx.people.find(p => p.id === P.d.id); if (!pd || pd.run) return;
+  const e = runEnd(serPerson(P)); pd.root.p[0] = e.p[0]; pd.root.p[2] = e.p[2]; pd.root.q = e.q; thumbSoon(cur + 1);
+}
+window.addEventListener('keydown', e => {
+  if (!runDraw || e.target.tagName === 'INPUT' && e.target.type === 'text') return;
+  if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); runDrawEnd(); }
+  else if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); e.stopImmediatePropagation(); runDraw.P.d.run.pts.pop(); syncDurIn(); renderInspector(); req(); commit(); }
+}, true);
+function setFollow(P, dir) {
+  if (!dir) camFollow = null;
+  else if (dir === 'keep') { const b = editorFollowBase(P), inv = -b.yaw; camFollow = { id: P.d.id, dir: 'keep', off: persp.position.clone().sub(b.g).applyAxisAngle(Y_UP, inv).toArray().map(r5), look: orbit.target.clone().sub(b.g).applyAxisAngle(Y_UP, inv).toArray().map(r5), f: camF }; }
+  else { const o = camFollow && camFollow.id === P.d.id && camFollow.dir !== 'keep' ? camFollow : null; camFollow = { id: P.d.id, dir, dist: o ? o.dist : r5(4 * P.S.s), h: o ? o.h : r5(1.4 * P.S.s), f: o ? o.f : 35 }; }
+  renderInspector(); req(); commit();
+}
+function runInspector(el, P) {
+  const r = P.d.run, drawing = runDraw && runDraw.P === P, has = r && r.pts && r.pts.length, m = (r && r.mode) || 'run';
+  const row = h('div', { class: 'row' });
+  row.appendChild(btn(drawing ? '✓ 画完了' : has ? '✏️ 接着画路线' : '✏️ 画路线', () => drawing ? runDrawEnd() : runDrawStart(P), drawing ? 'on' : ''));
+  if (has) row.appendChild(btn('撤回一个点', () => { r.pts.pop(); if (!r.pts.length && !drawing) delete P.d.run; syncDurIn(); renderInspector(); req(); commit(); }));
+  if (has || drawing) row.appendChild(btn('清除路线', () => { if (drawing) { runDraw = null; document.body.classList.remove('rundraw'); attachGizmo(); } delete P.d.run; syncDurIn(); renderInspector(); req(); commit(); }, 'danger'));
+  const kids = [h('h3', { text: '走位（沿路线跑 / 走）' }), row];
+  if (r) {
+    const ms = h('div', { class: 'seg' }); for (const k of ['run', 'walk']) { const b = h('button', { text: RUNM[k].name, 'aria-pressed': String(m === k) }); b.onclick = () => { r.mode = k; delete r.v; syncDurIn(); renderInspector(); req(); commit(); }; ms.appendChild(b); }
+    const sl = h('div', { class: 'sliders' }); sl.appendChild(slider('速度', .5, m === 'run' ? 10 : 3, .1, () => +r.v || RUNM[m].v * P.S.s, v => { r.v = v; syncDurIn(); }, v => (+v).toFixed(1) + ' 米/秒'));
+    const kp = h('label', { class: 'chk' }, [h('input', { type: 'checkbox' }), document.createTextNode(' 保留上半身姿势（比如举着剑跑，只动腿）')]); kp.firstChild.checked = !!r.keep; kp.firstChild.onchange = e => { if (e.target.checked) r.keep = true; else delete r.keep; commit(); };
+    kids.push(ms, sl, kp);
+    if (has) { const p = runPath(P.root.position.x, P.root.position.z, r, P.S.s); kids.push(h('div', { class: 'tip', text: `路线长 ${p.L.toFixed(1)} 米，${RUNM[m].name}完约 ${p.T.toFixed(1)} 秒。点「▶ 播放动作」看效果；这一帧的时长自动按这个算。点「＋ 下一帧」，下一帧的他就站在路线终点。` })); }
+  }
+  if (!has && !drawing) kids.push(h('div', { class: 'tip', text: '点「画路线」，再在地上一下一下点，他就会沿着这条线跑过去，腿和手臂自动摆。' }));
+  // follow camera
+  const fl = camFollow, mine = fl && fl.id === P.d.id, fr = h('div', { class: 'row' });
+  fr.appendChild(btn('关', () => setFollow(P, null), !fl ? 'on' : ''));
+  for (const [k, n] of FOLLOW_N) fr.appendChild(btn(n, () => setFollow(P, k), mine && fl.dir === k ? 'on' : ''));
+  fr.appendChild(btn('按现在的视角', () => setFollow(P, 'keep'), mine && fl.dir === 'keep' ? 'on' : ''));
+  kids.push(h('h3', { text: '跟拍机位（导出视频用这个机位拍）' + (fl && !mine ? '　现在跟拍：' + ((people.find(x => x.d.id === fl.id) || { d: {} }).d.name || '别人') : '') }), fr);
+  if (mine) {
+    const sl = h('div', { class: 'sliders' });
+    if (fl.dir !== 'keep') { sl.appendChild(slider('距离', .5, 20, .1, () => fl.dist, v => { fl.dist = v; }, v => (+v).toFixed(1) + 'm')); sl.appendChild(slider('高度', .1, 8, .05, () => fl.h, v => { fl.h = v; }, v => (+v).toFixed(2) + 'm')); }
+    sl.appendChild(slider('焦距', 14, 135, 1, () => fl.f || 35, v => { fl.f = v; }, v => Math.round(v) + 'mm'));
+    kids.push(sl, h('div', { class: 'row' }, [btn('主画面切到机位视角', () => { const c = editorFollow(); if (!c) return; if (topView) setTop(false); camMode = 'orbit'; orbit.enableZoom = true; orbit.rotateSpeed = 1; syncCamMode(); persp.position.fromArray(c.p); orbit.target.fromArray(c.t); camF = c.f; camRoll = 0; persp.setFocalLength(camF); persp.updateProjectionMatrix(); orbit.update(); syncCamUI(); req(); commit(); })]),
+      h('div', { class: 'tip', text: '右上角小窗就是机位拍到的画面，播放时跟着他一起动；导出「动作视频 MP4」就是这个画面。主画面随便转着看不影响它。想自己摆机位：把主画面转到想要的角度，再点「按现在的视角」，机位就一直保持这个角度跟着他。' }));
+  }
+  el.appendChild(h('section', {}, kids));
+}
+
 /* ============ animation: frames are key poses, the in-betweens are filled in ============ */
 const easeIO = t => t * t * (3 - 2 * t);
-function frameDur(i) { const d = doc.frames[i] && +doc.frames[i].dur; return d > 0 ? d : 1; }
-function totalDur() { let s = 0; for (let i = 0; i < doc.frames.length - 1; i++) s += frameDur(i); return s; }
-function segAt(time) { let acc = 0; for (let i = 0; i < doc.frames.length - 1; i++) { const d = frameDur(i); if (time < acc + d) return [i, (time - acc) / d]; acc += d; } return [Math.max(0, doc.frames.length - 2), 1]; }
+function frameDur(i) { const fr = doc.frames[i], rt = fr && frameRunT(fr); if (rt) return rt; const d = fr && +fr.dur; return d > 0 ? d : 1; }
+function nSeg() { const n = doc.frames.length, L = doc.frames[n - 1]; return n - 1 + (L && frameRunT(L) ? 1 : 0); }
+function totalDur() { let s = 0; for (let i = 0; i < nSeg(); i++) s += frameDur(i); return s; }
+function segAt(time) { let acc = 0; const n = nSeg(); for (let i = 0; i < n; i++) { const d = frameDur(i); if (time < acc + d) return [i, (time - acc) / d]; acc += d; } return [Math.max(0, n - 1), 1]; }
 const sameAttach = (a, b) => (!a && !b) || (a && b && a.person === b.person && a.hand === b.hand);
 // Build frame A in a group, plus whatever only exists in frame B (hidden until halfway). set(t) poses everything for 0..1.
 function buildSeg(A, B, clean) {
@@ -4727,9 +4916,11 @@ function buildSeg(A, B, clean) {
     if (host) hostJ(host, d.attach.hand).add(Pr.obj); else g.add(Pr.obj);
     Pr.obj.visible = false; lateProps.push(Pr);
   }
-  for (const P of o.people) if (!bP[P.d.id]) early.push(P.root);
+  for (const P of o.people) { const a0 = aP[P.d.id]; if (!bP[P.d.id] && !(a0 && a0.run && a0.run.pts && a0.run.pts.length)) early.push(P.root); } // a runner stays on screen till the end of the run
   for (const Pr of o.props) { const b = bPr[Pr.d.id]; if (!b || !sameAttach(aPr[Pr.d.id].attach, b.attach)) early.push(Pr.obj); }
   const qa = new Q(), qb = new Q(), va = new V3(), vb = new V3();
+  const runs = A.people.filter(p => p.run && p.run.pts && p.run.pts.length).map(p => ({ id: p.id, r: p.run, path: runPath(p.root.p[0], p.root.p[2], p.run, pScale(p)) })), segT = Math.max(0, ...runs.map(R => R.path.T));
+  const held = (id, hs) => A.props.some(d => d.attach && d.attach.person === id && d.attach.hand === hs);
   const cA = A.cam, cB = B.cam, pA = new V3().fromArray(cA.p), pB = new V3().fromArray(cB.p);
   const dA = new V3().fromArray(cA.t).sub(pA).normalize(), dB = new V3().fromArray(cB.t).sub(pB).normalize(), qd = new Q().setFromUnitVectors(dA, dB);
   return {
@@ -4743,6 +4934,9 @@ function buildSeg(A, B, clean) {
         for (const n in a.joints) if (b.joints[n] && P.joints[n]) P.joints[n].quaternion.slerpQuaternions(qa.fromArray(a.joints[n]), qb.fromArray(b.joints[n]), e);
         for (const hs of ['l', 'r']) { const ca = handCurls(a, hs), cb = handCurls(b, hs); showHand(P, hs, ca.map((v, i) => v + (cb[i] - v) * e)); }
       }
+      const rinfo = {};
+      for (const R of runs) { const P = ppl[R.id], a = aP[R.id], b = bP[R.id] || a; if (!P || !a) continue; const amp = runApply(P, R.r, R.path, t * segT, rinfo[R.id] = {});
+        if (!R.r.keep && R.path.mode === 'run') for (const hs of ['l', 'r']) if (!held(R.id, hs) && !(a.grab && a.grab[hs])) { const ca = handCurls(a, hs), cb = handCurls(b, hs); showHand(P, hs, ca.map((v, i) => { const x = v + (cb[i] - v) * e; return x + (HAND_FIST[i] - x) * amp; })); } }
       for (const Pr of o.props) {
         const b = bPr[Pr.d.id], a = aPr[Pr.d.id]; if (!b || !sameAttach(a.attach, b.attach)) continue;
         Pr.obj.position.copy(va.fromArray(a.p).lerp(vb.fromArray(b.p), e));
@@ -4764,7 +4958,9 @@ function buildSeg(A, B, clean) {
       for (const P of lateP) P.root.visible = late;
       for (const Pr of lateProps) Pr.obj.visible = late;
       const pos = pA.clone().lerp(pB, e), dir = dA.clone().applyQuaternion(new Q().slerp(qd, e));
-      return { p: pos.toArray(), t: pos.clone().add(dir).toArray(), f: (cA.f || 35) + ((cB.f || 35) - (cA.f || 35)) * e, roll: (cA.roll || 0) + ((cB.roll || 0) - (cA.roll || 0)) * e };
+      let follow = null; const fl = cA.follow, FP = fl && ppl[fl.id];
+      if (FP && FP.root.visible !== false) { const ri = rinfo[fl.id]; follow = followPose(fl, ri && ri.g ? ri.g : groundOf(FP), ri && ri.g ? ri.yaw : yawOf(FP), FP.S.s); }
+      return { p: pos.toArray(), t: pos.clone().add(dir).toArray(), f: (cA.f || 35) + ((cB.f || 35) - (cA.f || 35)) * e, roll: (cA.roll || 0) + ((cB.roll || 0) - (cA.roll || 0)) * e, follow };
     }
   };
 }
@@ -4784,14 +4980,14 @@ function makePlayer(scene, trails, clean, gray) {
 }
 let play = null;
 function startPlay() {
-  if (doc.frames.length < 2) { toast('至少要两帧才能动起来：点「＋ 下一帧」复制一帧，再把人摆成下一个动作'); return; }
-  snap(); if (topView) setTop(false); clearScene(); tc.detach();
+  snap(); if (nSeg() < 1) { toast('至少要两帧才能动起来：点「＋ 下一帧」复制一帧，再把人摆成下一个动作（或者给人物画一条走位路线）'); return; }
+  runDrawEnd(); if (topView) setTop(false); clearScene(); tc.detach();
   const st = makeStage(doc.grid !== false);
   play = { st, player: makePlayer(st.scene, true), t0: performance.now(), total: totalDur(), lastI: -1 };
   orbit.enabled = false; labelsEl.innerHTML = ''; document.body.classList.add('playing'); $('#playBtn').textContent = '■ 停止';
 }
 function stopPlay() {
-  if (!play) return; play.player.done(); dispose(play.st.scene); play = null;
+  if (!play) return; play.player.done(); dispose(play.st.scene); play = null; $('#pipBox').hidden = true;
   orbit.enabled = true; document.body.classList.remove('playing'); $('#playBtn').textContent = '▶ 播放动作';
   document.querySelectorAll('.fr').forEach(b => b.setAttribute('aria-current', String(+b.dataset.i === cur)));
   loadFrame();
@@ -4801,11 +4997,11 @@ function tickPlay() {
   if (T > play.total + .7) { if ($('#loopChk').checked) { play.t0 = performance.now(); T = 0; } else { stopPlay(); return; } }
   const r = play.player.show(Math.min(T, play.total)), shown = r.t >= .5 && T < play.total ? r.i + 1 : (T >= play.total ? doc.frames.length - 1 : r.i);
   if (shown !== play.lastI) { play.lastI = shown; document.querySelectorAll('.fr').forEach(b => b.setAttribute('aria-current', String(+b.dataset.i === shown))); }
-  applyCam(persp, r.cam, persp.aspect); renderer.shadowMap.needsUpdate = true; renderer.render(play.st.scene, persp);
+  applyCam(persp, r.cam, persp.aspect); renderer.shadowMap.needsUpdate = true; renderer.render(play.st.scene, persp); pipRender(play.st.scene, r.cam.follow, false);
 }
 $('#playBtn').onclick = () => play ? stopPlay() : startPlay();
 $('#noteIn').onchange = e => { snap(); const v = e.target.value.trim(); if (v) doc.frames[cur].note = v; else delete doc.frames[cur].note; commit(); };
-$('#durIn').onchange = e => { const v = Math.max(.1, Math.min(10, +e.target.value || 1)); e.target.value = v; snap(); doc.frames[cur].dur = v; commit(); };
+$('#durIn').onchange = e => { if (liveRunT()) { syncDurIn(); return; } const v = Math.max(.1, Math.min(10, +e.target.value || 1)); e.target.value = v; snap(); doc.frames[cur].dur = v; commit(); };
 
 /* MP4: render every video frame offscreen and encode it (WebCodecs + mp4-muxer), so it never drops frames */
 async function exportVideo(q, opt, onProg) {
@@ -4828,7 +5024,7 @@ async function exportVideo(q, opt, onProg) {
       if (err) throw err;
       const T = Math.min(k / fps, totalDur()), s = player.show(T);
       r.setPixelRatio(1.5); r.setSize(W, H, false); // thumbnails share this renderer between awaits
-      applyCam(cam, s.cam, W / H); r.render(st.scene, cam); ctx.drawImage(r.domElement, 0, 0, W, H);
+      applyCam(cam, s.cam.follow || s.cam, W / H); r.render(st.scene, cam); ctx.drawImage(r.domElement, 0, 0, W, H);
       const vf = new VideoFrame(c2, { timestamp: Math.round(k * 1e6 / fps), duration: Math.round(1e6 / fps) });
       enc.encode(vf, { keyFrame: k % (fps * 2) === 0 }); vf.close();
       if (enc.encodeQueueSize > 6) await new Promise(res => setTimeout(res, 0));
@@ -4867,7 +5063,7 @@ async function runExport() {
   snap(); await ensureModels(doc.frames); doc.frames.forEach((fr, i) => { frameInfos[i] = frameInfo(fr); });
   if ($('#expClean').checked) { const hid = [...new Set(doc.frames.flatMap(f => f.props.filter(cleanHides).map(d => PROPS[d.type].name)))]; if (hid.length) toast('干净版：没画 ' + hid.join('、') + '（镜头说明里仍有文字）'); }
   if (expMode === 'video') {
-    if (doc.frames.length < 2) { toast('至少要两帧才能做成动作视频'); return; }
+    if (nSeg() < 1) { toast('至少要两帧才能做成动作视频（或者给人物画一条走位路线）'); return; }
     const go = $('#expGo');
     try {
       const v = await exportVideo(+expQ || 1.5, expOpt(), f => { go.textContent = '生成中 ' + Math.round(f * 100) + '%'; });
